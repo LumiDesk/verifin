@@ -680,6 +680,19 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       }
     } else {
       controller.rebaseAccountBalance(account, amount);
+      // 余额命令改的是 Controller 的 initialBalance；草稿必须同步，
+      // 否则后续任意自动保存（图标/开关/备注）会带着旧余额把校正覆盖掉。
+      final updated = controller.accounts.firstWhere(
+        (item) => item.id == account.id,
+        orElse: () => account,
+      );
+      if (mounted) {
+        setState(() {
+          _draftAccount = _draftAccount.copyWith(
+            initialBalance: updated.initialBalance,
+          );
+        });
+      }
       VeriHaptics.commit();
     }
   }
@@ -923,7 +936,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<bool> _save() async {
     final controller = VeriFinScope.of(context);
     final account = _draftAccount;
+    // initialBalance 只由「调整余额」命令维护；普通字段自动保存若携带草稿里的
+    // 旧值，会把刚完成的校正覆盖回去。这里始终以已落库账户为准。
+    final persisted = controller.accounts.firstWhere(
+      (item) => item.id == account.id,
+      orElse: () => account,
+    );
     final normalized = account.copyWith(
+      initialBalance: persisted.initialBalance,
       cardLast4: account.type.supportsCardLast4 ? account.cardLast4 : '',
       cardNumber: account.type.supportsCardLast4 ? account.cardNumber : '',
       clearCreditLimit: !account.type.supportsCredit,

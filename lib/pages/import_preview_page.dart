@@ -356,7 +356,11 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
         mapSectionLabel: l10n.mappingMapToExistingAccount,
         keepNewSelected: !_accountMapTo.containsKey(provisional.id),
         options: <_DecisionOption>[
-          for (final account in existing.where((a) => !a.hidden))
+          // 只允许映射到同币种账户：映射只替换 id、不重算 accountAmount /
+          // baseAmount，异币种映射会把原币数字按目标币种静默解释。
+          for (final account in existing.where(
+            (a) => !a.hidden && a.currencyCode == provisional.currencyCode,
+          ))
             _DecisionOption(
               id: account.id,
               label: account.name,

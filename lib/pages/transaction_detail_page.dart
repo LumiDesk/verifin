@@ -58,6 +58,10 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
   late double _fee;
   late bool _reimbursable;
   late bool _excludedFromBudget;
+
+  /// 已保存的单边转账（转入账户为空）不能被详情页的自动补全悄悄改成双边；
+  /// 只有用户显式选择转入账户或切换类型后才恢复自动补全。
+  bool _keepSingleSidedTransfer = false;
   late final TextEditingController _noteController;
   late List<LedgerEntry> _refunds;
   late List<Attachment> _attachments;
@@ -87,6 +91,9 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     _accountId = entry.accountId;
     _noAccount = entry.accountId.isEmpty;
     _toAccountId = entry.toAccountId;
+    _keepSingleSidedTransfer =
+        entry.type == EntryType.transfer &&
+        (entry.toAccountId == null || entry.toAccountId!.isEmpty);
     _occurredAt = entry.occurredAt;
     _tagIds = List<String>.of(entry.tagIds);
     _fee = entry.fee;
@@ -292,7 +299,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                         DetailInfoRow(
                           label: AppLocalizations.of(context).transferInAccount,
                           value: toAccount == null
-                              ? AppLocalizations.of(context).pleaseSelect
+                              ? AppLocalizations.of(context).noAccountLabel
                               : '${toAccount.name} (${formatUserMoney(controller.accountBalance(toAccount), toAccount.currencyCode)})',
                           placeholder: toAccount == null,
                           onTap:
@@ -936,6 +943,8 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     if (_type == selected || _refunds.isNotEmpty) return;
     setState(() {
       _type = selected;
+      // 切到其它类型再切回转账时允许重新自动补全转入账户。
+      _keepSingleSidedTransfer = false;
       final controller = VeriFinScope.of(context);
       if (controller.categoryById(_categoryId).type != _type) {
         _categoryId = controller.categoriesForType(_type).first.id;
@@ -1032,6 +1041,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       balanceOf: VeriFinScope.of(context).accountBalance,
     );
     if (selected != null && mounted) {
+      _keepSingleSidedTransfer = false;
       final previous = _findAccount(accounts, _toAccountId);
       if (_type == EntryType.transfer &&
           _accountId.isEmpty &&
@@ -1144,6 +1154,9 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       _toAccountId = null;
       return;
     }
+    if (_keepSingleSidedTransfer && _toAccountId == null) {
+      return;
+    }
     if (_toAccountId == null ||
         _toAccountId == _accountId ||
         !candidates.any((account) => account.id == _toAccountId)) {
@@ -1243,7 +1256,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                   _currencyCode,
             )
           : null,
-      clearToAccountAmount: _type != EntryType.transfer,
+      clearToAccountAmount: _type != EntryType.transfer || _toAccountId == null,
       baseAmount: _type == EntryType.transfer
           ? 0
           : normalizeCurrencyAmount(
@@ -1277,8 +1290,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     if (_initialEntry == null) {
       return false;
     }
-    if (_type == EntryType.transfer &&
-        (_toAccountId == null || _toAccountId == _accountId)) {
+    if (_type == EntryType.transfer && _toAccountId == _accountId) {
       return false;
     }
     final refundExceedsExpense =

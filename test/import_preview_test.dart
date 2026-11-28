@@ -415,6 +415,41 @@ void main() {
       );
     });
 
+    testWidgets('异币种账户不出现在映射候选里', (tester) async {
+      final controller = await makeController();
+      final cash = Account(
+        id: 'cash1',
+        bookId: controller.activeBook.id,
+        name: '现金',
+        type: AccountType.cash,
+        groupId: null,
+        initialBalance: 0,
+        iconCode: 'wallet',
+        note: '',
+        includeInAssets: true,
+        hidden: false,
+        currencyCode: controller.activeBook.baseCurrencyCode,
+      );
+      controller.addAccount(cash);
+      final plan = controller.parsePlatformImport(
+        ImportPlatform.csvTemplate,
+        _csvBytes(
+          '日期,类型,金额,分类,账户,转入账户,备注,币种,账户金额,本位币金额,账户币种\n'
+          '2026-02-01,支出,10,测试餐饮,美元钱包,,a,USD,10,72,USD\n',
+        ),
+      );
+      expect(plan.newAccounts.single.currencyCode, 'USD');
+
+      await _openPreview(tester, controller, plan);
+      await tester.tap(find.text('导入账户'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.unfold_more));
+      await tester.pumpAndSettle();
+
+      expect(find.text('现金'), findsNothing, reason: 'CNY 账户不能承接 USD 计划里的原币金额');
+      expect(find.text('新建此账户'), findsOneWidget);
+    });
+
     testWidgets('缺失分类兜底「未分类」：分类映射区默认展开、可整体映射到现有分类', (tester) async {
       final controller = await makeController();
       final plan = controller.parsePlatformImport(
