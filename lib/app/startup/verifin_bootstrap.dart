@@ -7,6 +7,7 @@ import '../../l10n/app_localizations.dart';
 import '../app_version.dart';
 import '../app_theme.dart';
 import '../common_widgets.dart';
+import '../logging/app_logger.dart';
 import 'startup_coordinator.dart';
 import 'startup_error_sink.dart';
 
@@ -348,7 +349,7 @@ class _StartupPageState extends State<_StartupPage> {
     final error = coordinator.error;
     final buffer = StringBuffer('stage: ${coordinator.failedStage?.name}');
     if (error != null) {
-      buffer.write('\n$error');
+      buffer.write('\n${redactErrorForLog('$error')}');
     }
     final stack = coordinator.errorStack;
     if (stack != null) {
