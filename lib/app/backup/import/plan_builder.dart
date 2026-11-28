@@ -3,6 +3,7 @@ import '../../currency_catalog.dart';
 import '../../currency_math.dart';
 import '../../ledger_math.dart';
 import '../../models.dart';
+import '../../money.dart';
 import 'raw_import.dart';
 
 /// 导入计划：待新增的交易，以及为匹配名称需要新建的账户/分类/标签，和逐行错误。
@@ -373,14 +374,14 @@ ImportPlan buildImportPlanFromRecords({
     ];
   }
 
-  double? convertedRecordAmount({
+  int? convertedRecordAmount({
     required RawImportRecord record,
     required String sourceCurrencyCode,
     required String targetCurrencyCode,
     required ExchangeRate? providedRate,
   }) {
     final result = convertCurrencyAmount(
-      amount: normalizeCurrencyAmount(record.amount, sourceCurrencyCode),
+      amount: minorUnitsFromMajor(record.amount, sourceCurrencyCode),
       sourceCurrencyCode: sourceCurrencyCode,
       targetCurrencyCode: targetCurrencyCode,
       baseCurrencyCode: baseCurrencyCode,
@@ -454,10 +455,7 @@ ImportPlan buildImportPlanFromRecords({
       errors.add(ImportRowError(line: line, message: '换算金额无效'));
       continue;
     }
-    final normalizedAmount = normalizeCurrencyAmount(
-      record.amount,
-      currencyCode,
-    );
+    final normalizedAmount = minorUnitsFromMajor(record.amount, currencyCode);
 
     ExchangeRate? providedRate;
     String? candidateRateKey;
@@ -538,26 +536,28 @@ ImportPlan buildImportPlanFromRecords({
           : accountByResolvedId(toId)?.currencyCode;
       final accountAmount = fromCurrency == null
           ? null
-          : record.accountAmount ??
-                (fromCurrency == currencyCode
-                    ? normalizedAmount
-                    : convertedRecordAmount(
-                        record: record,
-                        sourceCurrencyCode: currencyCode,
-                        targetCurrencyCode: fromCurrency,
-                        providedRate: providedRate,
-                      ));
+          : record.accountAmount == null
+          ? (fromCurrency == currencyCode
+                ? normalizedAmount
+                : convertedRecordAmount(
+                    record: record,
+                    sourceCurrencyCode: currencyCode,
+                    targetCurrencyCode: fromCurrency,
+                    providedRate: providedRate,
+                  ))
+          : minorUnitsFromMajor(record.accountAmount!, fromCurrency);
       final toAccountAmount = toCurrency == null
           ? null
-          : record.toAccountAmount ??
-                (toCurrency == currencyCode
-                    ? normalizedAmount
-                    : convertedRecordAmount(
-                        record: record,
-                        sourceCurrencyCode: currencyCode,
-                        targetCurrencyCode: toCurrency,
-                        providedRate: providedRate,
-                      ));
+          : record.toAccountAmount == null
+          ? (toCurrency == currencyCode
+                ? normalizedAmount
+                : convertedRecordAmount(
+                    record: record,
+                    sourceCurrencyCode: currencyCode,
+                    targetCurrencyCode: toCurrency,
+                    providedRate: providedRate,
+                  ))
+          : minorUnitsFromMajor(record.toAccountAmount!, toCurrency);
       if (fromCurrency != null && accountAmount == null) {
         addConversionIssue(record, currencyCode, '缺少转出账户实际扣款金额或可用汇率');
         continue;
@@ -572,12 +572,8 @@ ImportPlan buildImportPlanFromRecords({
         type: EntryType.transfer,
         amount: normalizedAmount,
         currencyCode: currencyCode,
-        accountAmount: accountAmount == null
-            ? null
-            : normalizeCurrencyAmount(accountAmount, fromCurrency!),
-        toAccountAmount: toAccountAmount == null
-            ? null
-            : normalizeCurrencyAmount(toAccountAmount, toCurrency!),
+        accountAmount: accountAmount,
+        toAccountAmount: toAccountAmount,
         baseAmount: 0,
         conversionSource: ConversionSource.imported,
         categoryId: transferCategoryId,
@@ -585,7 +581,7 @@ ImportPlan buildImportPlanFromRecords({
         toAccountId: toId,
         note: record.note,
         occurredAt: record.date,
-        fee: normalizeCurrencyAmount(record.fee, fromCurrency ?? currencyCode),
+        fee: minorUnitsFromMajor(record.fee, fromCurrency ?? currencyCode),
         tagIds: tagIds,
       );
       entries.add(entry);
@@ -611,41 +607,43 @@ ImportPlan buildImportPlanFromRecords({
         : accountByResolvedId(accountId)?.currencyCode;
     final accountAmount = accountCurrency == null
         ? null
-        : record.accountAmount ??
-              (accountCurrency == currencyCode
-                  ? normalizedAmount
-                  : convertedRecordAmount(
-                      record: record,
-                      sourceCurrencyCode: currencyCode,
-                      targetCurrencyCode: accountCurrency,
-                      providedRate: providedRate,
-                    ));
+        : record.accountAmount == null
+        ? (accountCurrency == currencyCode
+              ? normalizedAmount
+              : convertedRecordAmount(
+                  record: record,
+                  sourceCurrencyCode: currencyCode,
+                  targetCurrencyCode: accountCurrency,
+                  providedRate: providedRate,
+                ))
+        : minorUnitsFromMajor(record.accountAmount!, accountCurrency);
     if (accountCurrency != null && accountAmount == null) {
       addConversionIssue(record, currencyCode, '缺少账户实际金额或可用汇率');
       continue;
     }
     final convertedBaseAmount = currencyCode == baseCurrencyCode
-        ? normalizeCurrencyAmount(record.amount, baseCurrencyCode)
+        ? normalizedAmount
         : convertedRecordAmount(
             record: record,
             sourceCurrencyCode: currencyCode,
             targetCurrencyCode: baseCurrencyCode,
             providedRate: providedRate,
           );
-    final rawBaseAmount = record.baseAmount ?? convertedBaseAmount;
-    if (rawBaseAmount == null) {
+    final recordBaseAmount = record.baseAmount == null
+        ? null
+        : minorUnitsFromMajor(record.baseAmount!, baseCurrencyCode);
+    final baseAmount = recordBaseAmount ?? convertedBaseAmount;
+    if (baseAmount == null) {
       addConversionIssue(record, currencyCode, '缺少本位币金额或可用汇率');
       continue;
     }
-    if (!rawBaseAmount.isFinite || rawBaseAmount <= 0) {
+    if (baseAmount <= 0) {
       errors.add(ImportRowError(line: line, message: '本位币金额无效'));
       continue;
     }
-    final baseAmount = normalizeCurrencyAmount(rawBaseAmount, baseCurrencyCode);
-    if (record.baseAmount != null &&
+    if (recordBaseAmount != null &&
         convertedBaseAmount != null &&
-        (record.baseAmount! - convertedBaseAmount).abs() >=
-            currencyAmountTolerance(baseCurrencyCode)) {
+        (recordBaseAmount - convertedBaseAmount).abs() > 1) {
       addConversionIssue(record, currencyCode, '本位币金额与汇率换算结果不一致');
       continue;
     }
@@ -662,26 +660,22 @@ ImportPlan buildImportPlanFromRecords({
         recordId.isNotEmpty && explicitRefundRootIds.contains(recordId);
     final refundedOriginal =
         record.type == EntryType.expense && !hasExplicitRefunds
-        ? normalizeCurrencyAmount(
-            record.refunded.clamp(0, normalizedAmount),
-            currencyCode,
+        ? clampMinorUnits(
+            minorUnitsFromMajor(record.refunded, currencyCode),
+            0,
+            normalizedAmount,
           )
-        : 0.0;
+        : 0;
     final refundedBase = normalizedAmount == 0
-        ? 0.0
-        : normalizeCurrencyAmount(
-            refundedOriginal / normalizedAmount * baseAmount,
-            baseCurrencyCode,
-          );
+        ? 0
+        : proratedMinorUnits(baseAmount, refundedOriginal, normalizedAmount);
     final entry = LedgerEntry(
       id: nextId('entry'),
       bookId: bookId,
       type: record.type,
       amount: normalizedAmount,
       currencyCode: currencyCode,
-      accountAmount: accountAmount == null
-          ? null
-          : normalizeCurrencyAmount(accountAmount, accountCurrency!),
+      accountAmount: accountAmount,
       baseAmount: baseAmount,
       conversionSource: ConversionSource.imported,
       categoryId: categoryId,
@@ -697,7 +691,6 @@ ImportPlan buildImportPlanFromRecords({
       importedRootIndexByRecordId[recordId] = entries.length - 1;
     }
     if (refundedOriginal > 0) {
-      final ratio = refundedOriginal / normalizedAmount;
       entries.add(
         LedgerEntry(
           id: nextId('refund'),
@@ -707,9 +700,10 @@ ImportPlan buildImportPlanFromRecords({
           currencyCode: currencyCode,
           accountAmount: accountAmount == null
               ? null
-              : normalizeCurrencyAmount(
-                  accountAmount * ratio,
-                  accountCurrency!,
+              : proratedMinorUnits(
+                  accountAmount,
+                  refundedOriginal,
+                  normalizedAmount,
                 ),
           baseAmount: refundedBase,
           conversionSource: ConversionSource.imported,
@@ -726,8 +720,8 @@ ImportPlan buildImportPlanFromRecords({
   }
 
   // 显式退款行：原支出全部落位后再关联，保留多笔、待到账、跨账户到账和双日期。
-  final refundedAmountByRoot = <String, double>{};
-  final settledBaseByRoot = <String, double>{};
+  final refundedAmountByRoot = <String, int>{};
+  final settledBaseByRoot = <String, int>{};
   for (final record in refundRecords) {
     final line = record.sourceLine ?? 0;
     final rootKey = record.refundOfRecordId?.trim() ?? '';
@@ -769,13 +763,9 @@ ImportPlan buildImportPlanFromRecords({
       errors.add(ImportRowError(line: line, message: '退款不能填写转入账户或转入金额'));
       continue;
     }
-    final normalizedAmount = normalizeCurrencyAmount(
-      record.amount,
-      currencyCode,
-    );
+    final normalizedAmount = minorUnitsFromMajor(record.amount, currencyCode);
     final refundedSoFar = refundedAmountByRoot[rootKey] ?? 0;
-    if (refundedSoFar + normalizedAmount >
-        expense.amount + currencyAmountTolerance(currencyCode)) {
+    if (refundedSoFar + normalizedAmount > expense.amount) {
       errors.add(ImportRowError(line: line, message: '退款累计金额超过原支出可退金额'));
       continue;
     }
@@ -836,42 +826,44 @@ ImportPlan buildImportPlanFromRecords({
         : accountByResolvedId(accountId)?.currencyCode;
     final accountAmount = accountCurrency == null
         ? null
-        : record.accountAmount ??
-              (accountCurrency == currencyCode
-                  ? normalizedAmount
-                  : convertedRecordAmount(
-                      record: record,
-                      sourceCurrencyCode: currencyCode,
-                      targetCurrencyCode: accountCurrency,
-                      providedRate: providedRate,
-                    ));
+        : record.accountAmount == null
+        ? (accountCurrency == currencyCode
+              ? normalizedAmount
+              : convertedRecordAmount(
+                  record: record,
+                  sourceCurrencyCode: currencyCode,
+                  targetCurrencyCode: accountCurrency,
+                  providedRate: providedRate,
+                ))
+        : minorUnitsFromMajor(record.accountAmount!, accountCurrency);
     if (accountCurrency != null && accountAmount == null) {
       addConversionIssue(record, currencyCode, '缺少退款到账金额或可用汇率');
       continue;
     }
     final convertedBaseAmount = currencyCode == baseCurrencyCode
-        ? normalizeCurrencyAmount(record.amount, baseCurrencyCode)
+        ? normalizedAmount
         : convertedRecordAmount(
             record: record,
             sourceCurrencyCode: currencyCode,
             targetCurrencyCode: baseCurrencyCode,
             providedRate: providedRate,
           );
-    final rawBaseAmount = record.baseAmount ?? convertedBaseAmount;
-    if (rawBaseAmount == null) {
+    final recordBaseAmount = record.baseAmount == null
+        ? null
+        : minorUnitsFromMajor(record.baseAmount!, baseCurrencyCode);
+    final baseAmount = recordBaseAmount ?? convertedBaseAmount;
+    if (baseAmount == null) {
       addConversionIssue(record, currencyCode, '缺少退款本位币金额或可用汇率');
       continue;
     }
-    if (!rawBaseAmount.isFinite || rawBaseAmount <= 0) {
+    if (baseAmount <= 0) {
       errors.add(ImportRowError(line: line, message: '退款本位币金额无效'));
       continue;
     }
-    final baseAmount = normalizeCurrencyAmount(rawBaseAmount, baseCurrencyCode);
-    if (record.baseAmount != null &&
+    if (recordBaseAmount != null &&
         record.rateToBase != null &&
         convertedBaseAmount != null &&
-        (record.baseAmount! - convertedBaseAmount).abs() >=
-            currencyAmountTolerance(baseCurrencyCode)) {
+        (recordBaseAmount - convertedBaseAmount).abs() > 1) {
       addConversionIssue(record, currencyCode, '退款本位币金额与汇率换算结果不一致');
       continue;
     }
@@ -881,9 +873,7 @@ ImportPlan buildImportPlanFromRecords({
       type: EntryType.refund,
       amount: normalizedAmount,
       currencyCode: currencyCode,
-      accountAmount: accountAmount == null
-          ? null
-          : normalizeCurrencyAmount(accountAmount, accountCurrency!),
+      accountAmount: accountAmount,
       baseAmount: baseAmount,
       conversionSource: ConversionSource.imported,
       categoryId: expense.categoryId,
@@ -907,9 +897,11 @@ ImportPlan buildImportPlanFromRecords({
     if (rootIndex == null) continue;
     final expense = entries[rootIndex];
     if (expense.type != EntryType.expense) continue;
-    final settledBase = (settledBaseByRoot[rootKey] ?? 0)
-        .clamp(0.0, expense.baseAmount)
-        .toDouble();
+    final settledBase = clampMinorUnits(
+      settledBaseByRoot[rootKey] ?? 0,
+      0,
+      expense.baseAmount,
+    );
     entries[rootIndex] = expense.copyWith(refundedBaseAmount: settledBase);
   }
 
@@ -965,7 +957,7 @@ Set<String> _applyAccountMetadata({
   }
 
   // 各账户在本次导入交易中的余额增量合计（按最终账户 id 聚合）。
-  final deltaByAccount = <String, double>{};
+  final deltaByAccount = <String, int>{};
   for (final entry in entries) {
     for (final id in <String?>[entry.accountId, entry.toAccountId]) {
       if (id != null && id.isNotEmpty) {
@@ -995,10 +987,8 @@ Set<String> _applyAccountMetadata({
       final account = newAccounts[newIndex];
       final delta = deltaByAccount[account.id] ?? 0;
       newAccounts[newIndex] = account.copyWith(
-        initialBalance: normalizeCurrencyAmount(
-          asset.signedBalance - delta,
-          currencyCode,
-        ),
+        initialBalance:
+            minorUnitsFromMajor(asset.signedBalance, currencyCode) - delta,
         includeInAssets: asset.includeInAssets,
         type: asset.type,
       );
@@ -1021,10 +1011,7 @@ Set<String> _applyAccountMetadata({
         name: assetName,
         type: asset.type,
         groupId: null,
-        initialBalance: normalizeCurrencyAmount(
-          asset.signedBalance,
-          currencyCode,
-        ),
+        initialBalance: minorUnitsFromMajor(asset.signedBalance, currencyCode),
         iconCode: 'wallet',
         note: '',
         includeInAssets: asset.includeInAssets,

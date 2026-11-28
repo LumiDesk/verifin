@@ -19,7 +19,7 @@ class AccountSectionCard extends StatelessWidget {
 
   final String title;
   final List<Account> accounts;
-  final Map<Account, double> balances;
+  final Map<Account, int> balances;
   final String? totalText;
   final bool collapsed;
   final int? sectionDragIndex;
@@ -30,7 +30,7 @@ class AccountSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = accounts.fold<double>(
+    final total = accounts.fold<int>(
       0,
       (sum, account) =>
           account.includeInAssets ? sum + (balances[account] ?? 0) : sum,
@@ -203,11 +203,7 @@ class AccountSectionCard extends StatelessWidget {
 
 /// 资产列表中的余额颜色：不计入资产的账户用弱化色，零余额用主题中性色，
 /// 负余额红色，正余额青绿色。
-Color accountBalanceColor(
-  BuildContext context,
-  Account account,
-  double balance,
-) {
+Color accountBalanceColor(BuildContext context, Account account, int balance) {
   if (!account.includeInAssets) {
     return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.42);
   }
@@ -228,7 +224,7 @@ class _AccountRow extends StatelessWidget {
   });
 
   final Account account;
-  final double balance;
+  final int balance;
   final VoidCallback? onTap;
 
   @override
@@ -347,8 +343,8 @@ class _CalendarPreviewState extends State<CalendarPreview> {
     final leadingBlanks =
         DateTime(_visibleMonth.year, _visibleMonth.month).weekday - 1;
     // 先按天分桶一次，避免每格各扫一遍全部交易。
-    final incomeByDay = <int, double>{};
-    final expenseByDay = <int, double>{};
+    final incomeByDay = <int, int>{};
+    final expenseByDay = <int, int>{};
     for (final entry in widget.entries) {
       final at = entry.occurredAt;
       if (at.year != _visibleMonth.year || at.month != _visibleMonth.month) {

@@ -53,7 +53,7 @@ void main() {
       id: '1',
       bookId: defaultLedgerBookId,
       type: EntryType.expense,
-      amount: 12.5,
+      amount: 1250,
       categoryId: 'dining',
       accountId: 'alipay',
       note: '午饭',
@@ -77,7 +77,7 @@ void main() {
     expect(loaded.first.type, EntryType.transfer);
     expect(loaded.first.toAccountId, 'wechat');
     expect(loaded.first.occurredAt, DateTime(2026, 2, 1, 9));
-    expect(loaded.last.amount, 12.5);
+    expect(loaded.last.amount, 1250);
     expect(await repo.hasAnyData(), isTrue);
   });
 
@@ -321,11 +321,11 @@ void main() {
         ),
       ],
       recurringRules: const <RecurringRule>[],
-      monthlyBudgets: const <String, double>{
-        '$defaultLedgerBookId:2026-02': 500,
+      monthlyBudgets: const <String, int>{
+        '$defaultLedgerBookId:2026-02': 50000,
       },
-      categoryBudgets: const <String, double>{},
-      dailyBudgets: const <String, double>{},
+      categoryBudgets: const <String, int>{},
+      dailyBudgets: const <String, int>{},
     );
     await repo.replaceAllLedgerData(snapshot);
 
@@ -335,8 +335,8 @@ void main() {
     final accounts = await repo.loadAccounts();
     expect(accounts.map((a) => a.id).toList(), <String>['new_acc']);
     expect(entries.single.accountId, accounts.single.id);
-    expect(await repo.loadMonthlyBudgets(), <String, double>{
-      '$defaultLedgerBookId:2026-02': 500,
+    expect(await repo.loadMonthlyBudgets(), <String, int>{
+      '$defaultLedgerBookId:2026-02': 50000,
     });
   });
 
@@ -669,10 +669,10 @@ void main() {
       toAccountId: 'b',
       note: '',
       occurredAt: DateTime(2026, 7, 4),
-      fee: 2.5,
+      fee: 250,
     );
     await repo.saveEntries(<LedgerEntry>[entry]);
-    expect((await repo.loadEntries()).single.fee, 2.5);
+    expect((await repo.loadEntries()).single.fee, 250);
   });
 
   test('v4 数据库升级到 v5 后 entries 有 fee 列（旧行默认 0）', () async {
@@ -893,15 +893,15 @@ void main() {
 
   test('预算键值映射保存读回', () async {
     final repo = await openRepo();
-    await repo.saveMonthlyBudgets(<String, double>{'default:2026-01': 800});
-    await repo.saveCategoryBudgets(<String, double>{
-      'default:2026-01:dining': 300,
+    await repo.saveMonthlyBudgets(<String, int>{'default:2026-01': 80000});
+    await repo.saveCategoryBudgets(<String, int>{
+      'default:2026-01:dining': 30000,
     });
-    expect(await repo.loadMonthlyBudgets(), <String, double>{
-      'default:2026-01': 800,
+    expect(await repo.loadMonthlyBudgets(), <String, int>{
+      'default:2026-01': 80000,
     });
-    expect(await repo.loadCategoryBudgets(), <String, double>{
-      'default:2026-01:dining': 300,
+    expect(await repo.loadCategoryBudgets(), <String, int>{
+      'default:2026-01:dining': 30000,
     });
   });
 }

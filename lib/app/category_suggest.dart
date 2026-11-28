@@ -107,7 +107,7 @@ EntrySuggestion suggestEntry({
   required Set<String> expenseCategoryIds,
   required Set<String> incomeCategoryIds,
   required String note,
-  required double amount,
+  required int amount,
   required String currencyCode,
   required int hour,
   EntryType? forcedType,
@@ -258,11 +258,14 @@ String? lastUsedAccountIdForCategory({
 }
 
 /// 金额接近度（0–1）：相对差在 [_kAmountBand] 内线性衰减，精确相同为 1，超出为 0。
-double _amountAffinity(double a, double b) {
+double _amountAffinity(int a, int b) {
   if (a <= 0 || b <= 0) {
     return 0;
   }
-  final rel = (a - b).abs() / math.max(a, b);
+  // 只做相似度打分，不是账务计算：用 double 表达相对差即可。
+  final aValue = a.toDouble();
+  final bValue = b.toDouble();
+  final rel = (aValue - bValue).abs() / math.max(aValue, bValue);
   if (rel >= _kAmountBand) {
     return 0;
   }

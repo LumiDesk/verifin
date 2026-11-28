@@ -42,7 +42,7 @@ Veri Fin 不接入在线汇率服务，也不为多币种引入账号、服务�
 
 ### 货币目录 `CurrencyDefinition`
 
-`lib/app/models/currency.dart` 定义 `CurrencyDefinition`（`code` / `numericCode` / `nameZh` / `nameEn` / `symbol` / `minorUnit`）；`lib/app/currency_catalog.dart` 提供静态目录、查找、搜索与常用排序；`lib/app/currency_math.dart` 提供归一化、换算、汇率查找和结果类型。目录随安装包提交，不在运行时联网获取，以 ISO 4217 现行法定货币为准。
+`lib/app/models/currency.dart` 定义 `CurrencyDefinition`（`code` / `numericCode` / `nameZh` / `nameEn` / `symbol` / `minorUnit`）；`lib/app/currency_catalog.dart` 提供静态目录、查找、搜索与常用排序；`lib/app/money.dart` 提供主单位↔minor unit 解析/换算/比例分摊，`lib/app/currency_math.dart` 提供金额格式化、隐含换算、汇率查找和结果类型。目录随安装包提交，不在运行时联网获取，以 ISO 4217 现行法定货币为准。
 
 - 排除资金代码、贵金属、测试代码、无通用货币代码、历史停用币种和加密货币；
 - 货币符号可能重复（如 `$`、`¥`），选择器和混币页面必须显示三字母代码；
@@ -127,13 +127,14 @@ resolveRate(bookId, currencyCode, date)
 
 ### 舍入
 
-底层沿用 `double` / SQLite `REAL`（见 [known-limitations.md](known-limitations.md) L5），所有边界按币种 minor unit 归一化：
+**金额一律是整数 minor unit**（模型/SQLite/备份/统计），小数只出现在输入与展示文本：
 
 - JPY/VND 等 0 位、CNY/USD/EUR 等 2 位、KWD/BHD/OMR 等 3 位；
-- 换算先使用未舍入汇率计算，最后只对目标金额按目标币种舍入；
+- 用户输入经 `tryParseMinorUnits` 直接解析成整数（多出的小数位四舍五入一次），不再先转 `double` 再归一；
+- 换算用汇率 `double` 计算，最后只对目标金额按目标币种 minor unit 四舍五入一次（`convertMinorUnitsByRate` / `convertCurrencyAmount`）；
 - 汇率本身保留更高精度，不调用金额的 minor-unit 舍入；
-- 金额比较容差由对应币种最小单位推导，不全局写死 `0.0001/0.005`；
-- NaN、Infinity、非正汇率和溢出结果一律拒绝。
+- 金额相等比较是整数比较，不需要容差；非法文本、非正汇率和越界数量在解析/换算入口拒绝；
+- 币种切换但用户没改数字时用 `reinterpretMinorUnits` 保持主单位数值不变（CNY 12.34 → JPY 12.34，而不是 1234 日元）。
 
 ### 历史交易与当前资产
 
@@ -212,7 +213,7 @@ resolveRate(bookId, currencyCode, date)
 
 ### 退款编辑
 
-退款原币沿用原支出，不允许任意切换；显示原支出原币剩余可退金额；剩余可退金额按原币 minor unit 归一化后再用于显示和草稿，口径见 [交易聚合保存与退款金额精度](entry-save-validation.md)；选择退款到账账户后显示该账户实际到账金额；本位币冲抵额单独显示；待到账转已到账时再次确认实际到账金额；原支出详情同时展示原币退款进度和本位币净支出。
+退款原币沿用原支出，不允许任意切换；显示原支出原币剩余可退金额；剩余可退金额是原币整数 minor unit（相减即精确），可直接用于显示和草稿，口径见 [交易聚合保存与退款金额精度](entry-save-validation.md)；选择退款到账账户后显示该账户实际到账金额；本位币冲抵额单独显示；待到账转已到账时再次确认实际到账金额；原支出详情同时展示原币退款进度和本位币净支出。
 
 ### 周期记账
 
@@ -258,13 +259,13 @@ Controller 持有当前账本的汇率列表与不可变派生视图（新增派
 
 ## 备份、恢复与初始化
 
-明文 JSON 根字段 `version` 当前为 **5**（zip / `.verifin` 加密容器的字节格式见 [tech-decisions.md](tech-decisions.md)）。v5 备份把交易发生日/退款到账日/周期规则日期改为 `occurredDate`/`settledDate`/`startDate` 的 `yyyy-MM-dd` 日历日键（交易另带 `occurredTime` 当日秒偏移），换时区不再漂移；v4 及更早备份的无偏移 ISO 日期按墙钟原样读入。v4 备份携带：`ledgerBooks[].baseCurrencyCode`/`currencySetupStatus`、`accounts[].currencyCode`、`entries[]` 三层金额与 `conversionSource`、`recurringRules[]` 币种字段与 `ratePolicy`、`exchangeRates[]`、金额显示偏好枚举，以及带 `bookId` 的分类/标签。v3 及更早备份按旧数据迁移规则解释（数字为 CNY 并标 `legacyUnconfirmed`，全局分类/标签按账本各展开一份），允许一次无换算重解释；未知字段容忍，非法币种/金额拒绝并保持现有数据不被覆盖。货币静态目录不进备份。完整备份范围见 [tech-decisions.md](tech-decisions.md)，样例见 `docs/fixtures/sample-backup.json`（旧版样例）。
+明文 JSON 根字段 `version` 当前为 **6**（zip / `.verifin` 加密容器的字节格式见 [tech-decisions.md](tech-decisions.md)）。v6 备份把所有金额改成各币种整数 minor unit（旧 v5 及更早备份的金额仍是主单位 `double`，导入时按币种换算）；v5 备份把交易发生日/退款到账日/周期规则日期改为 `occurredDate`/`settledDate`/`startDate` 的 `yyyy-MM-dd` 日历日键（交易另带 `occurredTime` 当日秒偏移），换时区不再漂移；v4 及更早备份的无偏移 ISO 日期按墙钟原样读入。v4 备份携带：`ledgerBooks[].baseCurrencyCode`/`currencySetupStatus`、`accounts[].currencyCode`、`entries[]` 三层金额（v6 起为 minor unit 整数）与 `conversionSource`、`recurringRules[]` 币种字段与 `ratePolicy`、`exchangeRates[]`、金额显示偏好枚举，以及带 `bookId` 的分类/标签。v3 及更早备份按旧数据迁移规则解释（数字为 CNY 并标 `legacyUnconfirmed`，全局分类/标签按账本各展开一份），允许一次无换算重解释；未知字段容忍，非法币种/金额拒绝并保持现有数据不被覆盖。货币静态目录不进备份。完整备份范围见 [tech-decisions.md](tech-decisions.md)，样例见 `docs/fixtures/sample-backup.json`（旧版样例）。
 
 “初始化数据”清除账目时一并清除汇率表；设备本地的语言、备份凭证、AI Key 等仍按现有规则保留/清除。
 
 ## 第三方导入与本应用 CSV
 
-`RawImportRecord` 携带 `currencyCode`、可空 `accountAmount`、`toAccountAmount`、`baseAmount`、`rateToBase` 与汇率来源/日期；`RawImportAccount` 携带 `currencyCode`，账户按“名称 + 币种”匹配，同名不同币种不误合并。
+`RawImportRecord` 的金额字段是 parser 从外部账单解析出的**主单位 `double`**（外部格式天然带小数）；`buildImportPlanFromRecords` 在生成 `LedgerEntry` 时按各金额币种换算成整数 minor unit，导入预览/落库全程是整数；记录携带 `currencyCode`、可空 `accountAmount`、`toAccountAmount`、`baseAmount`、`rateToBase` 与汇率来源/日期；`RawImportAccount` 携带 `currencyCode`，账户按“名称 + 币种”匹配，同名不同币种不误合并。
 
 导入解析与预览零落库副作用。外币记录缺少完整折算信息时不构造违反不变量的 `LedgerEntry`，`ImportPlan` 保留可定位的 `conversionIssues` 和原始强类型记录；预览页允许批量选择已有日期汇率、手工输入汇率或排除这些记录，解决后重新运行 `plan_builder`，确认落库时才创建实际引用的账户、分类、标签和汇率。
 

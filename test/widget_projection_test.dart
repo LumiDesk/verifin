@@ -14,7 +14,7 @@ final LedgerBook _book = LedgerBook(
 
 Account _account({
   String id = 'cash',
-  double initialBalance = 1000,
+  int initialBalance = 100000,
   String currencyCode = 'CNY',
   bool includeInAssets = true,
   bool hidden = false,
@@ -34,10 +34,10 @@ Account _account({
 
 LedgerEntry _expense({
   required String id,
-  required double amount,
+  required int amount,
   required DateTime occurredAt,
   String accountId = 'cash',
-  double refundedAmount = 0,
+  int refundedAmount = 0,
   bool excludedFromBudget = false,
   String currencyCode = 'CNY',
 }) => LedgerEntry(
@@ -58,7 +58,7 @@ WidgetBookSnapshot _snapshot({
   List<LedgerEntry> entries = const <LedgerEntry>[],
   List<Account>? accounts,
   List<ExchangeRate> rates = const <ExchangeRate>[],
-  double budget = 0,
+  int budget = 0,
   DateWindow? budgetWindow,
   bool usesMultipleCurrencies = false,
 }) => WidgetBookSnapshot(
@@ -74,8 +74,8 @@ WidgetBookSnapshot _snapshot({
 );
 
 /// 单币种账本默认隐藏单位，所以金额就是纯数字。
-String _money(num value, {bool withUnit = false}) => formatMoney(
-  value,
+String _money(int minorUnits, {bool withUnit = false}) => formatMoney(
+  minorUnits,
   'CNY',
   display: withUnit ? MoneyCodeDisplay.symbol : MoneyCodeDisplay.none,
 );
@@ -85,17 +85,21 @@ void main() {
 
   test('今日支出与曲线共用同一份逐日聚合，且与既有口径一致', () {
     final entries = <LedgerEntry>[
-      _expense(id: 'today', amount: 37, occurredAt: DateTime(2026, 9, 12, 9)),
+      _expense(id: 'today', amount: 3700, occurredAt: DateTime(2026, 9, 12, 9)),
       _expense(
         id: 'today-refunded',
-        amount: 50,
+        amount: 5000,
         occurredAt: DateTime(2026, 9, 12, 20),
-        refundedAmount: 20,
+        refundedAmount: 2000,
       ),
-      _expense(id: 'in-window', amount: 80, occurredAt: DateTime(2026, 8, 26)),
+      _expense(
+        id: 'in-window',
+        amount: 8000,
+        occurredAt: DateTime(2026, 8, 26),
+      ),
       _expense(
         id: 'out-of-window',
-        amount: 999,
+        amount: 99900,
         occurredAt: DateTime(2026, 6, 1),
       ),
     ];
@@ -135,25 +139,25 @@ void main() {
 
   test('预算模板走预算口径：排除「不计入预算」并给出使用率', () {
     final entries = <LedgerEntry>[
-      _expense(id: 'a', amount: 37, occurredAt: DateTime(2026, 9, 3)),
+      _expense(id: 'a', amount: 3700, occurredAt: DateTime(2026, 9, 3)),
       _expense(
         id: 'borrowed',
-        amount: 500,
+        amount: 50000,
         occurredAt: DateTime(2026, 9, 4),
         excludedFromBudget: true,
       ),
       _expense(
         id: 'last-month',
-        amount: 200,
+        amount: 20000,
         occurredAt: DateTime(2026, 8, 20),
       ),
     ];
     final projection = buildWidgetBookProjection(
-      snapshot: _snapshot(entries: entries, budget: 100),
+      snapshot: _snapshot(entries: entries, budget: 10000),
       now: now,
     );
     final budget = projection.templates[WidgetTemplate.budget]!;
-    expect(budget.amount, _money(63));
+    expect(budget.amount, _money(6300));
     expect(budget.usage, closeTo(.37, 1e-9));
     expect(budget.points, isNull);
 
@@ -170,13 +174,17 @@ void main() {
 
   test('净资产曲线按期初余额 + 逐日生效日推进，已到账退款在到账日入账', () {
     final entries = <LedgerEntry>[
-      _expense(id: 'before', amount: 100, occurredAt: DateTime(2026, 8, 1)),
-      _expense(id: 'today', amount: 37, occurredAt: DateTime(2026, 9, 12, 23)),
+      _expense(id: 'before', amount: 10000, occurredAt: DateTime(2026, 8, 1)),
+      _expense(
+        id: 'today',
+        amount: 3700,
+        occurredAt: DateTime(2026, 9, 12, 23),
+      ),
       LedgerEntry(
         id: 'pending-refund',
         bookId: _book.id,
         type: EntryType.refund,
-        amount: 20,
+        amount: 2000,
         categoryId: 'dining',
         accountId: 'cash',
         note: '',
@@ -187,7 +195,7 @@ void main() {
         id: 'settled-refund',
         bookId: _book.id,
         type: EntryType.refund,
-        amount: 20,
+        amount: 2000,
         categoryId: 'dining',
         accountId: 'cash',
         note: '',
@@ -202,7 +210,10 @@ void main() {
     );
     final points = projection.templates[WidgetTemplate.netWorth]!.points!;
     // 期初 1000 − 100（8/1）− 37（9/12 支出）+ 20（9/12 到账退款）= 883。
-    expect(projection.templates[WidgetTemplate.netWorth]!.amount, _money(883));
+    expect(
+      projection.templates[WidgetTemplate.netWorth]!.amount,
+      _money(88300),
+    );
     expect(points.length, widgetChartDays);
     expect(points.last, 883);
     // 待到账退款不动余额：到账日之前应当是 900。
@@ -215,7 +226,7 @@ void main() {
       snapshot: _snapshot(
         accounts: <Account>[
           _account(),
-          _account(id: 'usd', initialBalance: 100, currencyCode: 'USD'),
+          _account(id: 'usd', initialBalance: 10000, currencyCode: 'USD'),
         ],
       ),
       now: now,
@@ -229,7 +240,7 @@ void main() {
     final projection = buildWidgetBookProjection(
       snapshot: _snapshot(
         entries: <LedgerEntry>[
-          _expense(id: 'a', amount: 30, occurredAt: DateTime(2026, 9, 12)),
+          _expense(id: 'a', amount: 3000, occurredAt: DateTime(2026, 9, 12)),
         ],
         accounts: <Account>[
           _account(hidden: true),
@@ -239,7 +250,10 @@ void main() {
       now: now,
     );
     expect(projection.templates[WidgetTemplate.netWorth]!.amount, _money(0));
-    expect(projection.templates[WidgetTemplate.quickEntry]!.amount, _money(30));
+    expect(
+      projection.templates[WidgetTemplate.quickEntry]!.amount,
+      _money(3000),
+    );
   });
 
   test('窗口跨月、跨年、月末都与日历日对齐', () {
@@ -248,15 +262,15 @@ void main() {
         entries: <LedgerEntry>[
           _expense(
             id: 'edge-in',
-            amount: 10,
+            amount: 1000,
             occurredAt: DateTime(2026, 1, 31),
           ),
           _expense(
             id: 'edge-out',
-            amount: 99,
+            amount: 9900,
             occurredAt: DateTime(2026, 1, 30),
           ),
-          _expense(id: 'today', amount: 5, occurredAt: DateTime(2026, 3, 1)),
+          _expense(id: 'today', amount: 500, occurredAt: DateTime(2026, 3, 1)),
         ],
       ),
       now: DateTime(2026, 3, 1, 8),
@@ -272,10 +286,10 @@ void main() {
     final january = buildWidgetBookProjection(
       snapshot: _snapshot(
         entries: <LedgerEntry>[
-          _expense(id: 'dec', amount: 12, occurredAt: DateTime(2026, 12, 7)),
+          _expense(id: 'dec', amount: 1200, occurredAt: DateTime(2026, 12, 7)),
           _expense(
             id: 'too-old',
-            amount: 88,
+            amount: 8800,
             occurredAt: DateTime(2026, 12, 6),
           ),
         ],
@@ -290,7 +304,7 @@ void main() {
     final single = buildWidgetBookProjection(
       snapshot: _snapshot(
         entries: <LedgerEntry>[
-          _expense(id: 'a', amount: 37, occurredAt: DateTime(2026, 9, 12)),
+          _expense(id: 'a', amount: 3700, occurredAt: DateTime(2026, 9, 12)),
         ],
       ),
       now: now,
@@ -298,16 +312,16 @@ void main() {
     final multi = buildWidgetBookProjection(
       snapshot: _snapshot(
         entries: <LedgerEntry>[
-          _expense(id: 'a', amount: 37, occurredAt: DateTime(2026, 9, 12)),
+          _expense(id: 'a', amount: 3700, occurredAt: DateTime(2026, 9, 12)),
         ],
         usesMultipleCurrencies: true,
       ),
       now: now,
     );
-    expect(single.templates[WidgetTemplate.quickEntry]!.amount, _money(37));
+    expect(single.templates[WidgetTemplate.quickEntry]!.amount, _money(3700));
     expect(
       multi.templates[WidgetTemplate.quickEntry]!.amount,
-      _money(37, withUnit: true),
+      _money(3700, withUnit: true),
     );
   });
 }

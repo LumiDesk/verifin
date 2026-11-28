@@ -2,6 +2,7 @@ import '../amount_format.dart' as amount_format;
 import '../currency_math.dart';
 import '../ledger_math.dart';
 import '../models.dart';
+import '../money.dart';
 import 'widget_catalog.dart';
 
 /// 单个账本的投影输入。读取其它账本不会切换活动账本，也不改写任何数据。
@@ -21,7 +22,9 @@ class WidgetBookSnapshot {
   final List<Account> accounts;
   final List<ExchangeRate> rates;
   final DateWindow budgetWindow;
-  final double budget;
+
+  /// 预算金额（账本本位币 minor unit 整数）。
+  final int budget;
 
   /// 该账本自身是否涉及多币种，决定金额是否省略重复单位（**不读活动账本的闸门**）。
   final bool usesMultipleCurrencies;
@@ -101,18 +104,18 @@ WidgetBookProjection buildWidgetBookProjection({
     for (var i = 0; i < widgetChartDays; i++) _dayKey(dates[i]): i,
   };
   final display = _amountDisplayFor(snapshot);
-  String format(num value) =>
-      formatMoney(value, snapshot.book.baseCurrencyCode, display: display);
+  String format(int minorUnits) =>
+      formatMoney(minorUnits, snapshot.book.baseCurrencyCode, display: display);
 
   // 一次遍历得到逐日支出桶：曲线、窗口合计与「今日支出」都由它派生。
-  final expenseByDay = List<double>.filled(widgetChartDays, 0);
+  final expenseByDay = List<int>.filled(widgetChartDays, 0);
   for (final entry in snapshot.entries) {
     if (entry.type != EntryType.expense) continue;
     final index = dayIndex[_dayKey(entry.occurredAt)];
     if (index == null) continue;
     expenseByDay[index] += statAmountForEntry(entry);
   }
-  final windowExpense = expenseByDay.fold<double>(0, (sum, v) => sum + v);
+  final windowExpense = expenseByDay.fold<int>(0, (sum, v) => sum + v);
   final todayExpense = expenseByDay.last;
   final budgetSpent = budgetExpenseTotal(
     entriesInWindow(snapshot.entries, snapshot.budgetWindow),
@@ -128,10 +131,19 @@ WidgetBookProjection buildWidgetBookProjection({
   final hasVisibleAccount = snapshot.accounts.any(
     (account) => account.includeInAssets && !account.hidden,
   );
-  final netWorthPoints =
-      hasVisibleAccount && netWorthSeries.every((value) => value != null)
-      ? netWorthSeries.cast<double>()
+  // 原生组件仍按主单位 double 画曲线；只在推送边界换算，账务计算保持整数。
+  final baseCurrencyCode = snapshot.book.baseCurrencyCode;
+  final netWorthPoints = hasVisibleAccount
+      ? netWorthSeries
+            .map(
+              (value) => value == null
+                  ? null
+                  : majorUnitsFromMinor(value, baseCurrencyCode),
+            )
+            .toList(growable: false)
       : null;
+  final hasAllNetWorthPoints =
+      netWorthPoints != null && netWorthPoints.every((value) => value != null);
 
   return WidgetBookProjection(
     dateKey: widgetDateKey(now),
@@ -147,13 +159,15 @@ WidgetBookProjection buildWidgetBookProjection({
       ),
       WidgetTemplate.trend: WidgetTemplateProjection(
         amount: format(windowExpense),
-        points: expenseByDay,
+        points: expenseByDay
+            .map((value) => majorUnitsFromMinor(value, baseCurrencyCode))
+            .toList(growable: false),
       ),
       WidgetTemplate.netWorth: WidgetTemplateProjection(
         amount: netWorthToday == null
             ? widgetMissingAmount
             : format(netWorthToday),
-        points: netWorthPoints,
+        points: hasAllNetWorthPoints ? netWorthPoints.cast<double>() : null,
       ),
     },
   );
@@ -163,7 +177,7 @@ WidgetBookProjection buildWidgetBookProjection({
 ///
 /// 每个可见账户先按生效日聚合增量、再逐日前缀求和，最后交给既有的
 /// [convertAccountBalancesToBase] 做多币种换算，保证与首页资产口径完全一致。
-List<double?> _netWorthSeries({
+List<int?> _netWorthSeries({
   required WidgetBookSnapshot snapshot,
   required List<DateTime> dates,
   required Map<int, int> dayIndex,
@@ -173,18 +187,18 @@ List<double?> _netWorthSeries({
       .where((account) => account.includeInAssets && !account.hidden)
       .toList(growable: false);
   if (visible.isEmpty) {
-    return List<double?>.filled(dates.length, 0);
+    return List<int?>.filled(dates.length, 0);
   }
   final positionOf = <String, int>{
     for (var i = 0; i < visible.length; i++) visible[i].id: i,
   };
-  final baseline = List<double>.generate(
+  final baseline = List<int>.generate(
     visible.length,
     (i) => visible[i].initialBalance,
   );
-  final dailyDelta = List<List<double>>.generate(
+  final dailyDelta = List<List<int>>.generate(
     visible.length,
-    (_) => List<double>.filled(dates.length, 0),
+    (_) => List<int>.filled(dates.length, 0),
   );
   for (final entry in snapshot.entries) {
     // 待到账退款不动余额，直接跳过。
@@ -211,20 +225,20 @@ List<double?> _netWorthSeries({
     }
   }
 
-  final running = List<double>.of(baseline);
+  final running = List<int>.of(baseline);
   // 常见情形（账本只有一个币种）直接求和：既省掉每天一次的换算，结果也完全一致——
   // 本位币账户不需要汇率，[ConvertedAccountBalances] 在缺率时才会返回 null。
   final baseCurrencyCode = snapshot.book.baseCurrencyCode;
   final allBaseCurrency = visible.every(
     (account) => account.currencyCode == baseCurrencyCode,
   );
-  final series = <double?>[];
+  final series = <int?>[];
   for (var day = 0; day < dates.length; day++) {
     for (var i = 0; i < visible.length; i++) {
       running[i] += dailyDelta[i][day];
     }
     if (allBaseCurrency) {
-      series.add(running.fold<double>(0, (sum, value) => sum + value));
+      series.add(running.fold<int>(0, (sum, value) => sum + value));
       continue;
     }
     final converted = convertAccountBalancesToBase(

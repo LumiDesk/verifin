@@ -47,8 +47,8 @@ class _DailyBudgetCard extends StatelessWidget {
     required this.todayExpense,
   });
 
-  final double dailyBudget;
-  final double todayExpense;
+  final int dailyBudget;
+  final int todayExpense;
 
   @override
   Widget build(BuildContext context) {
@@ -258,10 +258,10 @@ class _BudgetHistoryCard extends StatelessWidget {
 
   final DateTime currentMonth;
   final DateTime previousMonth;
-  final double currentExpense;
-  final double previousExpense;
-  final double currentBudget;
-  final double previousBudget;
+  final int currentExpense;
+  final int previousExpense;
+  final int currentBudget;
+  final int previousBudget;
   final VoidCallback onHistoryTap;
 
   @override
@@ -852,9 +852,9 @@ class _BudgetInsightCard extends StatelessWidget {
     required this.remainingDays,
   });
 
-  final double budget;
-  final double expense;
-  final double remaining;
+  final int budget;
+  final int expense;
+  final int remaining;
   final double ratio;
   final int remainingDays;
 
@@ -922,7 +922,7 @@ class _MonthBudgetStatusChip extends StatelessWidget {
   });
 
   final bool isOverride;
-  final double defaultBudget;
+  final int defaultBudget;
   final bool customPeriod;
   final VoidCallback onTap;
 
@@ -986,8 +986,8 @@ class _MonthBudgetStatusChip extends StatelessWidget {
 }
 
 Color budgetProgressColor(
-  double budget,
-  double remaining,
+  int budget,
+  int remaining,
   double ratio,
   Brightness brightness, [
   Color accent = veriRoyal,

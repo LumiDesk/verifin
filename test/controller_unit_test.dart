@@ -312,7 +312,7 @@ void main() {
     },
   );
 
-  test('account balance normalizes floating-point residue to zero', () async {
+  test('account balance uses exact integer minor units, no residue', () async {
     final controller = await makeController();
     final account = Account(
       id: 'floating-zero-account',
@@ -320,7 +320,7 @@ void main() {
       name: '零钱账户',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 0.3,
+      initialBalance: 30,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
@@ -333,7 +333,7 @@ void main() {
           id: 'floating-zero-expense-1',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 0.1,
+          amount: 10,
           categoryId: 'dining',
           accountId: account.id,
           note: '',
@@ -345,7 +345,7 @@ void main() {
           id: 'floating-zero-expense-2',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 0.2,
+          amount: 20,
           categoryId: 'dining',
           accountId: account.id,
           note: '',

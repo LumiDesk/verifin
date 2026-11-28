@@ -40,8 +40,8 @@ class LegacyBookScopeExpansion {
 
   /// 把分类预算键 `<bookId>:<yyyy-MM|default>:<旧分类 id>` 的末段换成新 id。
   /// 解析不了或该账本没有对应分类的键原样保留。
-  Map<String, double> rewriteCategoryBudgetKeys(Map<String, double> budgets) {
-    final result = <String, double>{};
+  Map<String, int> rewriteCategoryBudgetKeys(Map<String, int> budgets) {
+    final result = <String, int>{};
     budgets.forEach((key, value) {
       final parts = key.split(':');
       if (parts.length == 3) {

@@ -79,12 +79,12 @@ class ReportSummary {
     required this.expenseCount,
   });
 
-  final double income;
-  final double expense;
+  final int income;
+  final int expense;
   final int incomeCount;
   final int expenseCount;
 
-  double get net => income - expense;
+  int get net => income - expense;
   int get entryCount => incomeCount + expenseCount;
 
   static const empty = ReportSummary(
@@ -97,8 +97,8 @@ class ReportSummary {
 
 /// 汇总一批交易的收入 / 支出净额与笔数（按 [LedgerEntry.netAmount]）。
 ReportSummary reportSummary(Iterable<LedgerEntry> entries) {
-  var income = 0.0;
-  var expense = 0.0;
+  var income = 0;
+  var expense = 0;
   var incomeCount = 0;
   var expenseCount = 0;
   for (final entry in entries) {
@@ -160,8 +160,8 @@ ReportComparison reportMonthlyComparison(
 
 /// 变化率（当前相对基准）。基准为 0 时无法计算百分比，返回 null。
 /// 以基准的绝对值为分母，保证金额符号语义正确。
-double? changeRatio(double current, double previous) {
-  if (previous.abs() < 0.005) {
+double? changeRatio(int current, int previous) {
+  if (previous == 0) {
     return null;
   }
   return (current - previous) / previous.abs();
@@ -196,7 +196,7 @@ class ReportCategoryStat {
   /// 是「已删除分类」占位、其 id 不等于本 key，用占位 id 下钻会 scope 到错误的分类树。
   final String categoryId;
   final Category category;
-  final double amount;
+  final int amount;
   final double percent;
   final int count;
 }
@@ -207,7 +207,7 @@ List<ReportCategoryStat> reportCategoryStats(
   List<Category> categories,
   EntryType type,
 ) {
-  final totals = <String, double>{};
+  final totals = <String, int>{};
   final counts = <String, int>{};
   for (final entry in entries) {
     if (entry.type != type) {
@@ -221,7 +221,7 @@ List<ReportCategoryStat> reportCategoryStats(
     );
     counts.update(rootId, (value) => value + 1, ifAbsent: () => 1);
   }
-  final total = totals.values.fold<double>(0, (sum, value) => sum + value);
+  final total = totals.values.fold<int>(0, (sum, value) => sum + value);
   final stats =
       totals.entries
           .map(
@@ -245,7 +245,7 @@ List<ReportCategoryStat> reportCategoryStatsByOwn(
   List<Category> categories,
   EntryType type,
 ) {
-  final totals = <String, double>{};
+  final totals = <String, int>{};
   final counts = <String, int>{};
   for (final entry in entries) {
     if (entry.type != type) {
@@ -258,7 +258,7 @@ List<ReportCategoryStat> reportCategoryStatsByOwn(
     );
     counts.update(entry.categoryId, (value) => value + 1, ifAbsent: () => 1);
   }
-  final total = totals.values.fold<double>(0, (sum, value) => sum + value);
+  final total = totals.values.fold<int>(0, (sum, value) => sum + value);
   final stats =
       totals.entries
           .map(
@@ -303,7 +303,7 @@ class ReportTagStat {
   });
 
   final Tag tag;
-  final double amount;
+  final int amount;
   final double percent;
   final int count;
 }
@@ -315,9 +315,9 @@ List<ReportTagStat> reportTagStats(
   EntryType type,
 ) {
   final tagById = <String, Tag>{for (final tag in tags) tag.id: tag};
-  final totals = <String, double>{};
+  final totals = <String, int>{};
   final counts = <String, int>{};
-  var dimensionTotal = 0.0;
+  var dimensionTotal = 0;
   for (final entry in entries) {
     if (entry.type != type) {
       continue;
@@ -362,7 +362,9 @@ class ReportTrendPoint {
   });
 
   final DateTime date;
-  final double value;
+
+  /// 金额（minor unit 整数）。
+  final int value;
 
   /// 坐标轴短标签。
   final String label;
@@ -377,10 +379,11 @@ class ReportTrend {
   final ReportTrendGranularity granularity;
   final List<ReportTrendPoint> points;
 
-  List<double> get values =>
+  /// 金额序列（minor unit 整数）；图表坐标在调用点转 `double`。
+  List<int> get values =>
       points.map((point) => point.value).toList(growable: false);
 
-  double get maxValue => points.fold<double>(
+  int get maxValue => points.fold<int>(
     0,
     (max, point) => point.value > max ? point.value : max,
   );
@@ -409,7 +412,7 @@ ReportTrend _dailyTrend(
   EntryType type,
 ) {
   final days = range.window.days;
-  final values = List<double>.filled(days.length, 0);
+  final values = List<int>.filled(days.length, 0);
   final index = <int, int>{};
   for (var i = 0; i < days.length; i += 1) {
     final day = days[i];
@@ -451,7 +454,7 @@ ReportTrend _monthlyTrend(
     cursor = DateTime(cursor.year, cursor.month + 1, 1);
     guard += 1;
   }
-  final values = List<double>.filled(months.length, 0);
+  final values = List<int>.filled(months.length, 0);
   final index = <int, int>{};
   for (var i = 0; i < months.length; i += 1) {
     index[_monthKey(months[i].year, months[i].month)] = i;

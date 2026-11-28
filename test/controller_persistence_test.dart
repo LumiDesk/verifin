@@ -32,7 +32,7 @@ void main() {
     return SqliteLedgerRepository(db);
   }
 
-  LedgerEntry entry(String id, {double amount = 10}) => LedgerEntry(
+  LedgerEntry entry(String id, {int amount = 10}) => LedgerEntry(
     id: id,
     bookId: defaultLedgerBookId,
     type: EntryType.expense,

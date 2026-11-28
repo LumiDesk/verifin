@@ -1,6 +1,5 @@
 // 信用类账户（信用卡 / 信用账户）的纯函数：账单日/还款日推进、额度与本期账单。
 
-import 'currency_math.dart';
 import 'ledger_math.dart';
 import 'models.dart';
 
@@ -22,12 +21,11 @@ int daysUntilDue(int dueDay, DateTime now) {
 }
 
 /// 已用额度（当前欠款）：账户负余额的绝对值，非负；余额为正（存入/超额还款）时为 0。
-double usedCredit(double balance) {
-  return balance < 0 ? -balance : 0;
-}
+int usedCredit(int balance) => balance < 0 ? -balance : 0;
 
-/// 可用额度 = 额度 − 已用。未设额度返回 null。可能因超额还款而接近或等于额度上限。
-double? availableCredit(double? creditLimit, double balance) {
+/// 可用额度 = 额度 − 已用（账户币种 minor unit 整数）。未设额度返回 null。
+/// 可能因超额还款而接近或等于额度上限。
+int? availableCredit(int? creditLimit, int balance) {
   if (creditLimit == null) {
     return null;
   }
@@ -59,7 +57,7 @@ DateWindow currentBillingCycle(int statementDay, DateTime now) {
 
 /// 本期账单金额：本账单周期内、该账户支出的净额合计（退款冲抵后）。
 /// 还款是转账、不计入支出，故不影响本值；本值与「当前欠款」是两个互不矛盾的口径。
-double billingCycleExpense(
+int billingCycleExpense(
   Iterable<LedgerEntry> entries,
   String accountId,
   DateWindow cycle,
@@ -74,7 +72,7 @@ double billingCycleExpense(
             !dateOnly(entry.occurredAt).isBefore(start) &&
             !dateOnly(entry.occurredAt).isAfter(end),
       )
-      .fold<double>(0, (sum, entry) => sum + entry.netAmount);
+      .fold<int>(0, (sum, entry) => sum + entry.netAmount);
 }
 
 /// 指定账单周期内、按**账户币种**计的消费与已到账退款净额。
@@ -82,7 +80,7 @@ double billingCycleExpense(
 /// [billingCycleExpense] 汇总的是冻结本位币金额，用于账本口径统计；信用卡
 /// 「本期账单」展示的是该卡要还的钱，必须用账户实际金额，否则 CNY 账本里的
 /// USD 卡会把 72 CNY 显示成 USD 72。
-double billingCycleExpenseInAccountCurrency(
+int billingCycleExpenseInAccountCurrency(
   Iterable<LedgerEntry> entries,
   String accountId,
   DateWindow cycle,
@@ -102,7 +100,7 @@ double billingCycleExpenseInAccountCurrency(
       )
       .toList(growable: false);
   final expenseIds = <String>{for (final entry in expenses) entry.id};
-  var total = expenses.fold<double>(
+  var total = expenses.fold<int>(
     0,
     (sum, entry) => sum + (entry.accountAmount ?? entry.amount),
   );
@@ -119,5 +117,5 @@ double billingCycleExpenseInAccountCurrency(
   if (total < 0) {
     return 0;
   }
-  return normalizeCurrencyAmount(total, accountCurrencyCode);
+  return total;
 }

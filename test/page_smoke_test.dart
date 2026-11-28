@@ -31,7 +31,7 @@ void main() {
         await tester.tap(save);
         await tester.pumpAndSettle();
         await controller.waitForPendingWrites();
-        expect(controller.entries.single.amount, 45);
+        expect(controller.entries.single.amount, 4500);
         expect(tester.takeException(), isNull);
       });
     }

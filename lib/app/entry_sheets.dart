@@ -6,7 +6,9 @@ import 'app_theme.dart';
 import 'calc_expression.dart';
 import 'category_tree.dart';
 import 'common_widgets.dart';
+import 'amount_format.dart';
 import 'currency_math.dart';
+import 'money.dart';
 import 'haptics.dart';
 import 'ledger_math.dart';
 import 'models.dart';
@@ -164,9 +166,17 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
                   child: Text(
                     AppLocalizations.of(context).numberPadMax(
                       widget.currencyCode == null
-                          ? formatAmount(widget.maxAmount!)
+                          ? formatAmount(
+                              minorUnitsFromMajor(
+                                widget.maxAmount!,
+                                activeBaseCurrencyCode,
+                              ),
+                            )
                           : formatCurrencyNumber(
-                              widget.maxAmount!,
+                              minorUnitsFromMajor(
+                                widget.maxAmount!,
+                                widget.currencyCode!,
+                              ),
                               widget.currencyCode!,
                             ),
                     ),
@@ -356,17 +366,20 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
       return _input.isEmpty && widget.allowZero;
     }
     if (widget.allowNegative) {
-      final isZero = widget.currencyCode == null
-          ? isZeroAmount(result)
-          : isZeroCurrencyAmount(result, widget.currencyCode!);
+      final isZero = result.abs() < _maxTolerance;
       return widget.allowZero || !isZero;
     }
     return widget.allowZero ? result >= 0 : result > 0;
   }
 
-  double get _maxTolerance => widget.currencyCode == null
-      ? 0.0001
-      : currencyAmountTolerance(widget.currencyCode!);
+  /// 主单位数值上「半个最小货币单位」的容差；没有币种时按 2 位小数兜底。
+  double get _maxTolerance {
+    final code = widget.currencyCode;
+    if (code == null) {
+      return 0.0001;
+    }
+    return 0.5 / currencyMinorFactor(code);
+  }
 
   static const String _operators = '+-×÷';
 

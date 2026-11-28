@@ -13,6 +13,7 @@ import '../app/common_widgets.dart';
 import '../app/haptics.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
@@ -100,8 +101,8 @@ class _BudgetOverviewPageState extends State<BudgetOverviewPage> {
               .clamp(1, daysInCycle)
         : daysInCycle;
     final dailyAvailable = remainingDays <= 0 || remaining <= 0
-        ? 0.0
-        : remaining / remainingDays;
+        ? 0
+        : roundMinorUnitsDivision(remaining, remainingDays);
     // 自定义周期时标签展示日期范围（如「7月22日 至 8月21日」）而非「2026年7月」。
     final cycleLabel = cyclic
         ? l10n.budgetCycleRange(window.start, window.end)
@@ -525,7 +526,7 @@ class _BudgetOverviewPageState extends State<BudgetOverviewPage> {
     final scope = controller.budgetCycleIsCustom
         ? l10n.budgetOverrideScopePeriod
         : l10n.budgetOverrideScopeMonth;
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: l10n.budgetOverrideAmountTitle(scope),
       initialAmount: controller.categoryBudget(_month, category.id),

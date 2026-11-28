@@ -28,7 +28,7 @@ Account _account(
   String id,
   String bookId, {
   String currencyCode = defaultCurrencyCode,
-  double initialBalance = 0,
+  int initialBalance = 0,
 }) => Account(
   id: id,
   bookId: bookId,
@@ -247,6 +247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 新的账户选择器每行显示余额（旧的扁平弹窗只有账户名）。
-    expect(find.text('12340'), findsOneWidget);
+    // 余额是 minor unit 整数：12340 分 = 123.4 元（单币种账本隐藏货币单位）。
+    expect(find.text('123.4'), findsOneWidget);
   });
 }

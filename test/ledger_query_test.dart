@@ -6,13 +6,13 @@ import 'package:verifin/app/models.dart';
 LedgerEntry _entry({
   required String id,
   EntryType type = EntryType.expense,
-  double amount = 100,
+  int amount = 10000,
   String categoryId = 'cat',
   String accountId = 'acc',
   String? toAccountId,
   String note = '',
   List<String> tagIds = const <String>[],
-  double refunded = 0,
+  int refunded = 0,
   DateTime? at,
 }) {
   return LedgerEntry(
@@ -69,14 +69,14 @@ void main() {
 
     test('金额区间按净额（支出扣退款）', () {
       final entries = <LedgerEntry>[
-        _entry(id: 'small', amount: 30),
-        _entry(id: 'mid', amount: 100),
-        _entry(id: 'big', amount: 500),
-        _entry(id: 'netdown', amount: 500, refunded: 480), // 净 20
+        _entry(id: 'small', amount: 3000),
+        _entry(id: 'mid', amount: 10000),
+        _entry(id: 'big', amount: 50000),
+        _entry(id: 'netdown', amount: 50000, refunded: 48000), // 净 20
       ];
       final result = queryLedgerEntries(
         entries,
-        const LedgerQuery(minAmount: 50, maxAmount: 200),
+        const LedgerQuery(minAmount: 5000, maxAmount: 20000),
       );
       expect(result.map((e) => e.id).toSet(), <String>{'mid'});
     });
@@ -140,10 +140,10 @@ void main() {
 
     test('按金额降序 + Top N', () {
       final entries = <LedgerEntry>[
-        _entry(id: 'a', amount: 100),
-        _entry(id: 'b', amount: 500),
-        _entry(id: 'c', amount: 300),
-        _entry(id: 'd', amount: 50),
+        _entry(id: 'a', amount: 10000),
+        _entry(id: 'b', amount: 50000),
+        _entry(id: 'c', amount: 30000),
+        _entry(id: 'd', amount: 500),
       ];
       final result = queryLedgerEntries(
         entries,
@@ -154,9 +154,9 @@ void main() {
 
     test('升序排序', () {
       final entries = <LedgerEntry>[
-        _entry(id: 'a', amount: 100),
-        _entry(id: 'b', amount: 500),
-        _entry(id: 'c', amount: 300),
+        _entry(id: 'a', amount: 10000),
+        _entry(id: 'b', amount: 50000),
+        _entry(id: 'c', amount: 30000),
       ];
       final result = queryLedgerEntries(
         entries,
@@ -170,21 +170,21 @@ void main() {
         _entry(
           id: 'hit',
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'food',
           at: DateTime(2026, 6, 5),
         ),
         _entry(
           id: 'wrongcat',
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'travel',
           at: DateTime(2026, 6, 5),
         ),
         _entry(
           id: 'wrongmonth',
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'food',
           at: DateTime(2026, 5, 5),
         ),
@@ -194,7 +194,7 @@ void main() {
         LedgerQuery(
           types: const <EntryType>{EntryType.expense},
           categoryIds: const <String>{'food'},
-          minAmount: 50,
+          minAmount: 5000,
           window: monthWindowFor(DateTime(2026, 6, 1)),
         ),
       );
@@ -206,7 +206,7 @@ void main() {
         200,
         (index) => _entry(
           id: 'e$index',
-          amount: (index * 37 % 211).toDouble(),
+          amount: index * 37 % 211,
           at: DateTime(2026, 1, 1).add(Duration(days: index % 30)),
         ),
       );

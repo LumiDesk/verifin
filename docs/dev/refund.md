@@ -5,7 +5,7 @@
 ## 数据模型
 
 - `EntryType.refund`；`refundOf` 指向原支出 `id`（必填），`settledAt` 为到账日期（`null` = 待到账）。
-- 三层金额：`amount`/`currencyCode` 保存退款原币，`accountAmount` 保存实际入账账户金额，`baseAmount` 保存冻结的本位币冲减金额。
+- 三层金额（都是各自币种的整数 minor unit）：`amount`/`currencyCode` 保存退款原币，`accountAmount` 保存实际入账账户金额，`baseAmount` 保存冻结的本位币冲减金额。
 - 到账账户 `accountId` 可与原支付账户不同；`occurredAt` 为发起日期；`note` 为备注。
 - 原支出缓存 `refundedBaseAmount = Σ已到账退款.baseAmount`，是派生缓存。
 
@@ -15,7 +15,7 @@
 - 统计使用 `netBaseAmount = max(baseAmount - refundedBaseAmount, 0)`；账户余额使用退款自己的 `accountAmount`。
 - 退款不计收入，冲减原支出所在月份与分类；余额/资产趋势按退款 `settledAt` 生效，收支统计按原支出 `occurredAt`。
 - 禁止超额：Σ退款不得超过原金额，超出时提示并截到「剩余可退」。
-- 默认剩余可退金额与退款草稿金额必须按原币 minor unit 归一化；`expense.amount − Σ退款.amount` 的浮点结果不得直接作为金额。唯一口径见 [交易聚合保存与退款金额精度](entry-save-validation.md)。
+- 剩余可退金额是原币整数 minor unit 直接相减（`remainingRefundableAmount`），退款草稿金额只经数字键盘的整数输入；不存在“浮点结果直接当金额”的状态。唯一口径见 [交易聚合保存与退款金额精度](entry-save-validation.md)。
 
 ## 生命周期
 

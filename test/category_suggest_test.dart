@@ -6,7 +6,7 @@ LedgerEntry _e({
   required EntryType type,
   required String categoryId,
   required String note,
-  double amount = 30,
+  int amount = 3000,
   String currencyCode = 'CNY',
   int hour = 12,
   List<String> tagIds = const <String>[],
@@ -31,7 +31,7 @@ const _incomeIds = <String>{'salary', 'redpacket', 'interest'};
 EntrySuggestion _suggest({
   required List<LedgerEntry> history,
   String note = '',
-  required double amount,
+  required int amount,
   String currencyCode = 'CNY',
   int hour = 12,
   EntryType? forcedType,
@@ -61,7 +61,7 @@ void main() {
             currencyCode: 'JPY',
           ),
         ],
-        amount: 100,
+        amount: 10000,
         currencyCode: 'CNY',
       );
 
@@ -74,12 +74,12 @@ void main() {
           type: EntryType.expense,
           categoryId: 'coffee',
           note: '水',
-          amount: 2.8,
+          amount: 280,
           tagIds: <String>['tag-drink'],
         ),
       ];
       // 再次输入 2.8：应带出支出 + 咖啡分类 + 标签 + 备注「水」。
-      final s = _suggest(history: history, amount: 2.8);
+      final s = _suggest(history: history, amount: 280);
       expect(s.type, EntryType.expense);
       expect(s.categoryId, 'coffee');
       expect(s.tagIds, <String>['tag-drink']);
@@ -92,10 +92,10 @@ void main() {
           type: EntryType.income,
           categoryId: 'redpacket',
           note: '红包',
-          amount: 0.01,
+          amount: 1,
         ),
       ];
-      final s = _suggest(history: history, amount: 0.01);
+      final s = _suggest(history: history, amount: 1);
       expect(s.type, EntryType.income);
       expect(s.categoryId, 'redpacket');
     });
@@ -104,7 +104,7 @@ void main() {
       final history = <LedgerEntry>[
         _e(type: EntryType.expense, categoryId: 'transport', note: '打车回家'),
       ];
-      final s = _suggest(history: history, note: '打车去公司', amount: 25);
+      final s = _suggest(history: history, note: '打车去公司', amount: 2500);
       expect(s.type, EntryType.expense);
       expect(s.categoryId, 'transport');
     });
@@ -115,34 +115,54 @@ void main() {
           type: EntryType.expense,
           categoryId: 'dining',
           note: '午饭',
-          amount: 40,
+          amount: 4000,
         ),
       ];
       // 金额与备注都对不上 → 不猜。
-      final s = _suggest(history: history, amount: 7, note: '不相关');
+      final s = _suggest(history: history, amount: 700, note: '不相关');
       expect(s.isEmpty, isTrue);
     });
 
     test('a single non-exact loose amount match does not flip type', () {
       final history = <LedgerEntry>[
         // 唯一一笔 ~50 是收入，但金额并非精确复现（当前 55）。
-        _e(type: EntryType.income, categoryId: 'salary', note: '', amount: 50),
+        _e(
+          type: EntryType.income,
+          categoryId: 'salary',
+          note: '',
+          amount: 5000,
+        ),
       ];
-      final s = _suggest(history: history, amount: 55);
+      final s = _suggest(history: history, amount: 5500);
       // 单笔且非精确 → 不敢定类型。
       expect(s.type, isNull);
     });
 
     test('forcedType keeps type and suggests category within it', () {
       final history = <LedgerEntry>[
-        _e(type: EntryType.income, categoryId: 'salary', note: '', amount: 50),
-        _e(type: EntryType.expense, categoryId: 'dining', note: '', amount: 50),
-        _e(type: EntryType.expense, categoryId: 'dining', note: '', amount: 50),
+        _e(
+          type: EntryType.income,
+          categoryId: 'salary',
+          note: '',
+          amount: 5000,
+        ),
+        _e(
+          type: EntryType.expense,
+          categoryId: 'dining',
+          note: '',
+          amount: 5000,
+        ),
+        _e(
+          type: EntryType.expense,
+          categoryId: 'dining',
+          note: '',
+          amount: 5000,
+        ),
       ];
       // 用户已选定支出：即便历史里也有 50 的收入，也只在支出内识别。
       final s = _suggest(
         history: history,
-        amount: 50,
+        amount: 5000,
         forcedType: EntryType.expense,
       );
       expect(s.type, EntryType.expense);
@@ -157,18 +177,18 @@ void main() {
           type: EntryType.refund,
           categoryId: '',
           note: '退款到账',
-          amount: 4.85,
+          amount: 485,
           tagIds: <String>['tag-refund'],
         ),
         _e(
           type: EntryType.refund,
           categoryId: '',
           note: '退款到账',
-          amount: 4.9,
+          amount: 490,
           tagIds: <String>['tag-refund'],
         ),
       ];
-      final s = _suggest(history: history, amount: 4.85);
+      final s = _suggest(history: history, amount: 485);
       expect(s.type, isNull);
       // 备注/标签同样不该从退款条目带出。
       expect(s.note, isNull);
@@ -178,24 +198,24 @@ void main() {
 
     test('refund history does not outvote matching expense history', () {
       final history = <LedgerEntry>[
-        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 4.85),
-        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 4.85),
-        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 4.85),
+        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 485),
+        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 485),
+        _e(type: EntryType.refund, categoryId: '', note: '退款', amount: 485),
         _e(
           type: EntryType.expense,
           categoryId: 'coffee',
           note: '',
-          amount: 4.85,
+          amount: 485,
         ),
         _e(
           type: EntryType.expense,
           categoryId: 'coffee',
           note: '',
-          amount: 4.85,
+          amount: 485,
         ),
       ];
       // 退款笔数更多，但只有支出参与投票。
-      final s = _suggest(history: history, amount: 4.85);
+      final s = _suggest(history: history, amount: 485);
       expect(s.type, EntryType.expense);
       expect(s.categoryId, 'coffee');
     });
@@ -203,10 +223,20 @@ void main() {
     // 转账不计入收支统计，仅凭金额接近就自动翻成转账错得隐蔽（金额从统计里消失）。
     test('transfer history is not auto-inferred as the type', () {
       final history = <LedgerEntry>[
-        _e(type: EntryType.transfer, categoryId: '', note: '还信用卡', amount: 200),
-        _e(type: EntryType.transfer, categoryId: '', note: '还信用卡', amount: 200),
+        _e(
+          type: EntryType.transfer,
+          categoryId: '',
+          note: '还信用卡',
+          amount: 20000,
+        ),
+        _e(
+          type: EntryType.transfer,
+          categoryId: '',
+          note: '还信用卡',
+          amount: 20000,
+        ),
       ];
-      final s = _suggest(history: history, amount: 200);
+      final s = _suggest(history: history, amount: 20000);
       expect(s.type, isNull);
       expect(s.isEmpty, isTrue);
     });
@@ -217,15 +247,20 @@ void main() {
           type: EntryType.transfer,
           categoryId: '',
           note: '还信用卡',
-          amount: 200,
+          amount: 20000,
           tagIds: <String>['tag-card'],
         ),
-        _e(type: EntryType.transfer, categoryId: '', note: '还信用卡', amount: 200),
+        _e(
+          type: EntryType.transfer,
+          categoryId: '',
+          note: '还信用卡',
+          amount: 20000,
+        ),
       ];
       // 用户手动选了转账：仍在转账内带出备注/标签（不受自动推断白名单限制）。
       final s = _suggest(
         history: history,
-        amount: 200,
+        amount: 20000,
         forcedType: EntryType.transfer,
       );
       expect(s.type, EntryType.transfer);
@@ -245,7 +280,7 @@ void main() {
       id: id,
       bookId: 'default',
       type: type,
-      amount: 10,
+      amount: 1000,
       categoryId: categoryId,
       accountId: accountId,
       note: '',

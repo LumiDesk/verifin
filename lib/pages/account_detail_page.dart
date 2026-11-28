@@ -19,6 +19,7 @@ import '../app/haptics.dart';
 import '../app/icon_catalog.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
@@ -211,7 +212,9 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         height: 148,
                         child: InteractiveTrendChart(
                           color: veriSemantic(context, veriBlue),
-                          values: balanceTrendValues,
+                          values: balanceTrendValues
+                              .map((value) => value.toDouble())
+                              .toList(growable: false),
                           xLabels: _monthlyTrend
                               ? yearMonthAxisLabels()
                               : monthAxisLabels(DateTime.now()),
@@ -586,8 +589,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     );
   }
 
-  Future<void> _editBalance(Account account, double balance) async {
-    final amount = await showNumberPadSheet(
+  Future<void> _editBalance(Account account, int balance) async {
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).balanceAdjustTooltip,
       initialAmount: balance,
@@ -701,7 +704,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     BuildContext context,
     Account account,
   ) async {
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).quickEntry,
       currencyCode: account.currencyCode,
@@ -768,10 +771,35 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     );
     if (selected != null && mounted) {
       _apply(
-        () =>
-            _draftAccount = accountDraft.copyWith(currencyCode: selected.code),
+        () => _draftAccount = _reinterpretAccountCurrency(
+          accountDraft,
+          selected.code,
+        ),
       );
     }
+  }
+
+  /// 账户币种切换时保持主单位数值不变（CNY 100.00 → JPY 100）：把草稿里的
+  /// 初始余额 / 信用额度按新币种 minor unit 精度重算。
+  ///
+  /// 有非零余额或额度的已落库账户会被 controller 锁定、走不到这里；实际受影响的是
+  /// 「刚在草稿里填了信用额度、还没自动保存」就切换币种的场景。
+  Account _reinterpretAccountCurrency(Account account, String toCode) {
+    final fromCode = account.currencyCode;
+    if (fromCode == toCode) {
+      return account;
+    }
+    int reinterpret(int amount) => proratedMinorUnits(
+      amount,
+      currencyMinorFactor(toCode),
+      currencyMinorFactor(fromCode),
+    );
+    final limit = account.creditLimit;
+    return account.copyWith(
+      currencyCode: toCode,
+      initialBalance: reinterpret(account.initialBalance),
+      creditLimit: limit == null ? null : reinterpret(limit),
+    );
   }
 
   Future<void> _editAccountName(Account account) async {
@@ -835,7 +863,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
 
   /// 设置信用额度；输入 0 视为清除额度（不再展示可用额度）。
   Future<void> _editCreditLimit(Account account) async {
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).creditLimitEditTitle,
       initialAmount: account.creditLimit,
@@ -1079,7 +1107,9 @@ class AccountReportPage extends StatelessWidget {
                       height: 156,
                       child: InteractiveTrendChart(
                         color: Theme.of(context).colorScheme.primary,
-                        values: reportBalanceValues,
+                        values: reportBalanceValues
+                            .map((value) => value.toDouble())
+                            .toList(growable: false),
                         xLabels: monthAxisLabels(DateTime.now()),
                         yLabels: balanceAxisLabels(
                           reportBalanceValues,
@@ -1224,7 +1254,7 @@ class _CreditSummaryCard extends StatelessWidget {
   });
 
   final Account account;
-  final double balance;
+  final int balance;
   final List<LedgerEntry> entries;
 
   @override

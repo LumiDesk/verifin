@@ -27,7 +27,7 @@
 
 ## SQLite 与模型
 
-当前 schema 为 **v19**。`attachments` 表包含：
+当前 schema 为 **v21**（附件表结构自 v18 起未变；v20/v21 只改日期与金额列）。`attachments` 表包含：
 
 ```sql
 CREATE TABLE attachments (

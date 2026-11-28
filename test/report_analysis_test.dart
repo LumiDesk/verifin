@@ -6,10 +6,10 @@ import 'package:verifin/app/report_analysis.dart';
 LedgerEntry entry({
   required String id,
   required EntryType type,
-  required double amount,
+  required int amount,
   required String categoryId,
   required DateTime occurredAt,
-  double refundedAmount = 0,
+  int refundedAmount = 0,
 }) {
   return LedgerEntry(
     id: id,
@@ -64,23 +64,23 @@ void main() {
       entry(
         id: 'a',
         type: EntryType.income,
-        amount: 1000,
+        amount: 100000,
         categoryId: 'salary',
         occurredAt: DateTime(2026, 5, 1),
       ),
       entry(
         id: 'b',
         type: EntryType.expense,
-        amount: 300,
+        amount: 30000,
         categoryId: 'dining',
         occurredAt: DateTime(2026, 5, 2),
-        refundedAmount: 100,
+        refundedAmount: 10000,
       ),
       LedgerEntry(
         id: 'c',
         bookId: 'default',
         type: EntryType.transfer,
-        amount: 500,
+        amount: 50000,
         categoryId: 'transfer_out',
         accountId: 'cash',
         toAccountId: 'bank',
@@ -89,9 +89,9 @@ void main() {
       ),
     ];
     final summary = reportSummary(entries);
-    expect(summary.income, 1000);
-    expect(summary.expense, 200); // 300 - 100 refunded
-    expect(summary.net, 800);
+    expect(summary.income, 100000);
+    expect(summary.expense, 20000); // 300 - 100 refunded
+    expect(summary.net, 80000);
     expect(summary.incomeCount, 1);
     expect(summary.expenseCount, 1);
     expect(summary.entryCount, 2);
@@ -102,21 +102,21 @@ void main() {
       entry(
         id: 'e1',
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         categoryId: 'dining',
         occurredAt: DateTime(2026, 5, 1),
       ),
       entry(
         id: 'e2',
         type: EntryType.expense,
-        amount: 300,
+        amount: 30000,
         categoryId: 'transport',
         occurredAt: DateTime(2026, 5, 2),
       ),
       entry(
         id: 'i1',
         type: EntryType.income,
-        amount: 5000,
+        amount: 500000,
         categoryId: 'salary',
         occurredAt: DateTime(2026, 5, 3),
       ),
@@ -128,7 +128,7 @@ void main() {
     );
     expect(expenseStats.length, 2);
     expect(expenseStats.first.category.id, 'transport');
-    expect(expenseStats.first.amount, 300);
+    expect(expenseStats.first.amount, 30000);
     expect(expenseStats.first.percent, closeTo(0.75, 1e-9));
 
     final incomeStats = reportCategoryStats(
@@ -179,28 +179,28 @@ void main() {
       entry(
         id: 'l1',
         type: EntryType.expense,
-        amount: 30,
+        amount: 3000,
         categoryId: 'lunch',
         occurredAt: DateTime(2026, 5, 1),
       ),
       entry(
         id: 'd1',
         type: EntryType.expense,
-        amount: 50,
+        amount: 5000,
         categoryId: 'dinner',
         occurredAt: DateTime(2026, 5, 2),
       ),
       entry(
         id: 'p1',
         type: EntryType.expense,
-        amount: 20,
+        amount: 2000,
         categoryId: 'dining',
         occurredAt: DateTime(2026, 5, 3),
       ),
       entry(
         id: 't1',
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         categoryId: 'transport',
         occurredAt: DateTime(2026, 5, 4),
       ),
@@ -213,7 +213,7 @@ void main() {
         EntryType.expense,
       );
       final dining = stats.firstWhere((s) => s.category.id == 'dining');
-      expect(dining.amount, 100); // 30 + 50 + 20
+      expect(dining.amount, 10000); // 30 + 50 + 20
       expect(dining.count, 3);
     });
 
@@ -228,7 +228,7 @@ void main() {
         ids,
         containsAll(<String>['lunch', 'dinner', 'dining', 'transport']),
       );
-      expect(stats.firstWhere((s) => s.category.id == 'lunch').amount, 30);
+      expect(stats.firstWhere((s) => s.category.id == 'lunch').amount, 3000);
     });
 
     test('reportCategoryChildStats 下钻：只含餐饮下的拆分（含直接记在餐饮的）', () {
@@ -250,7 +250,7 @@ void main() {
   });
 
   group('标签统计', () {
-    LedgerEntry tagged(String id, double amount, List<String> tagIds) {
+    LedgerEntry tagged(String id, int amount, List<String> tagIds) {
       return LedgerEntry(
         id: id,
         bookId: 'default',
@@ -271,18 +271,18 @@ void main() {
 
     test('每笔计入其每个标签，占比相对维度总额（可重叠）', () {
       final entries = <LedgerEntry>[
-        tagged('a', 100, <String>['work', 'food']),
-        tagged('b', 100, <String>['work']),
-        tagged('c', 100, <String>[]),
+        tagged('a', 10000, <String>['work', 'food']),
+        tagged('b', 10000, <String>['work']),
+        tagged('c', 10000, <String>[]),
       ];
       final stats = reportTagStats(entries, tags, EntryType.expense);
       final work = stats.firstWhere((s) => s.tag.id == 'work');
       final food = stats.firstWhere((s) => s.tag.id == 'food');
-      expect(work.amount, 200); // a + b
+      expect(work.amount, 20000); // a + b
       expect(work.count, 2);
       // 维度总额 = 300（含无标签的 c）；work 占比 200/300。
       expect(work.percent, closeTo(200 / 300, 1e-9));
-      expect(food.amount, 100);
+      expect(food.amount, 10000);
       // 降序：work 在前。
       expect(stats.first.tag.id, 'work');
     });
@@ -290,9 +290,9 @@ void main() {
 
   group('reportMonthlyComparison & changeRatio', () {
     test('changeRatio uses base magnitude and guards zero base', () {
-      expect(changeRatio(120, 100), closeTo(0.2, 1e-9));
-      expect(changeRatio(80, 100), closeTo(-0.2, 1e-9));
-      expect(changeRatio(50, 0), isNull);
+      expect(changeRatio(12000, 10000), closeTo(0.2, 1e-9));
+      expect(changeRatio(8000, 10000), closeTo(-0.2, 1e-9));
+      expect(changeRatio(5000, 0), isNull);
     });
 
     test('formatChangeRatio renders sign and dash for null', () {
@@ -307,29 +307,29 @@ void main() {
         entry(
           id: 'cur',
           type: EntryType.expense,
-          amount: 300,
+          amount: 30000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 5, 10),
         ),
         entry(
           id: 'prev',
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 4, 10),
         ),
         entry(
           id: 'yoy',
           type: EntryType.expense,
-          amount: 150,
+          amount: 15000,
           categoryId: 'dining',
           occurredAt: DateTime(2025, 5, 10),
         ),
       ];
       final cmp = reportMonthlyComparison(entries, DateTime(2026, 5, 20));
-      expect(cmp.current.expense, 300);
-      expect(cmp.previousMonth.expense, 200);
-      expect(cmp.sameMonthLastYear.expense, 150);
+      expect(cmp.current.expense, 30000);
+      expect(cmp.previousMonth.expense, 20000);
+      expect(cmp.sameMonthLastYear.expense, 15000);
       expect(
         changeRatio(cmp.current.expense, cmp.previousMonth.expense),
         closeTo(0.5, 1e-9),
@@ -341,13 +341,13 @@ void main() {
         entry(
           id: 'dec',
           type: EntryType.income,
-          amount: 1000,
+          amount: 100000,
           categoryId: 'salary',
           occurredAt: DateTime(2025, 12, 5),
         ),
       ];
       final cmp = reportMonthlyComparison(entries, DateTime(2026, 1, 15));
-      expect(cmp.previousMonth.income, 1000);
+      expect(cmp.previousMonth.income, 100000);
     });
   });
 
@@ -361,21 +361,21 @@ void main() {
         entry(
           id: 'e1',
           type: EntryType.expense,
-          amount: 40,
+          amount: 4000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 5, 2, 10),
         ),
         entry(
           id: 'e2',
           type: EntryType.expense,
-          amount: 60,
+          amount: 6000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 5, 2, 20),
         ),
         entry(
           id: 'skip',
           type: EntryType.income,
-          amount: 999,
+          amount: 99900,
           categoryId: 'salary',
           occurredAt: DateTime(2026, 5, 2),
         ),
@@ -383,8 +383,8 @@ void main() {
       final trend = reportTrend(entries, range, EntryType.expense);
       expect(trend.granularity, ReportTrendGranularity.daily);
       expect(trend.points.length, 5);
-      expect(trend.values[1], 100); // May 2 = 40 + 60
-      expect(trend.maxValue, 100);
+      expect(trend.values[1], 10000); // May 2 = 40 + 60
+      expect(trend.maxValue, 10000);
     });
 
     test('year range is monthly with 12 buckets', () {
@@ -393,21 +393,21 @@ void main() {
         entry(
           id: 'jan',
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 1, 15),
         ),
         entry(
           id: 'dec',
           type: EntryType.expense,
-          amount: 500,
+          amount: 50000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 12, 31),
         ),
         entry(
           id: 'other-year',
           type: EntryType.expense,
-          amount: 999,
+          amount: 99900,
           categoryId: 'dining',
           occurredAt: DateTime(2025, 12, 31),
         ),
@@ -415,8 +415,8 @@ void main() {
       final trend = reportTrend(entries, range, EntryType.expense);
       expect(trend.granularity, ReportTrendGranularity.monthly);
       expect(trend.points.length, 12);
-      expect(trend.values.first, 200);
-      expect(trend.values.last, 500);
+      expect(trend.values.first, 20000);
+      expect(trend.values.last, 50000);
     });
 
     test('range spanning several months aggregates monthly', () {
@@ -428,7 +428,7 @@ void main() {
         entry(
           id: 'feb',
           type: EntryType.expense,
-          amount: 80,
+          amount: 8000,
           categoryId: 'dining',
           occurredAt: DateTime(2026, 2, 10),
         ),
@@ -436,7 +436,7 @@ void main() {
       final trend = reportTrend(entries, range, EntryType.expense);
       expect(trend.granularity, ReportTrendGranularity.monthly);
       expect(trend.points.length, 4);
-      expect(trend.values[1], 80);
+      expect(trend.values[1], 8000);
     });
   });
 }

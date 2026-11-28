@@ -19,7 +19,7 @@ import 'support/test_harness.dart';
 /// 预算一侧必须排除，账户余额/收支统计/报表一侧必须照常计入。
 LedgerEntry _expense({
   required String id,
-  required double amount,
+  required int amount,
   bool excluded = false,
   DateTime? occurredAt,
 }) => LedgerEntry(
@@ -50,19 +50,19 @@ void main() {
   group('纯函数口径', () {
     test('budgetExpenseTotal 排除标记的支出，sumByType 不受影响', () {
       final entries = <LedgerEntry>[
-        _expense(id: 'a', amount: 100),
-        _expense(id: 'b', amount: 50, excluded: true),
+        _expense(id: 'a', amount: 10000),
+        _expense(id: 'b', amount: 5000, excluded: true),
       ];
 
-      expect(budgetExpenseTotal(entries), 100);
+      expect(budgetExpenseTotal(entries), 10000);
       // 实际发生的支出照常算：钱确实花出去了。
-      expect(sumByType(entries, EntryType.expense), 150);
+      expect(sumByType(entries, EntryType.expense), 15000);
     });
 
     test('countsTowardBudget 只认支出且未被标记', () {
-      expect(countsTowardBudget(_expense(id: 'a', amount: 1)), isTrue);
+      expect(countsTowardBudget(_expense(id: 'a', amount: 100)), isTrue);
       expect(
-        countsTowardBudget(_expense(id: 'b', amount: 1, excluded: true)),
+        countsTowardBudget(_expense(id: 'b', amount: 100, excluded: true)),
         isFalse,
       );
       // 非支出天然不进预算，标记与否都不改变这一点。
@@ -70,7 +70,7 @@ void main() {
         id: 'c',
         bookId: defaultLedgerBookId,
         type: EntryType.income,
-        amount: 10,
+        amount: 1000,
         categoryId: 'salary',
         accountId: 'cash',
         note: '',
@@ -80,28 +80,28 @@ void main() {
     });
 
     test('标记不影响账户余额与净额（钱确实动了）', () {
-      final entry = _expense(id: 'a', amount: 100, excluded: true);
-      expect(entry.netBaseAmount, 100);
-      expect(signedAmount(entry), -100);
-      expect(accountDeltaForEntry(entry, 'cash'), -100);
+      final entry = _expense(id: 'a', amount: 10000, excluded: true);
+      expect(entry.netBaseAmount, 10000);
+      expect(signedAmount(entry), -10000);
+      expect(accountDeltaForEntry(entry, 'cash'), -10000);
     });
 
     test('按日预算排除标记，桌面小组件「今日支出」不排除', () {
       final day = DateTime(2026, 7, 4);
       final entries = <LedgerEntry>[
-        _expense(id: 'a', amount: 30, occurredAt: day),
-        _expense(id: 'b', amount: 20, excluded: true, occurredAt: day),
+        _expense(id: 'a', amount: 3000, occurredAt: day),
+        _expense(id: 'b', amount: 2000, excluded: true, occurredAt: day),
       ];
 
-      expect(dayBudgetExpenseTotal(entries, day), 30);
-      expect(dayExpenseTotal(entries, day), 50);
+      expect(dayBudgetExpenseTotal(entries, day), 3000);
+      expect(dayExpenseTotal(entries, day), 5000);
     });
   });
 
   group('交易筛选选项', () {
     test('全部 / 计入预算 / 不计入预算', () {
-      final plain = _expense(id: 'a', amount: 1);
-      final excluded = _expense(id: 'b', amount: 1, excluded: true);
+      final plain = _expense(id: 'a', amount: 100);
+      final excluded = _expense(id: 'b', amount: 100, excluded: true);
 
       expect(BudgetScopeFilter.all.matches(plain), isTrue);
       expect(BudgetScopeFilter.all.matches(excluded), isTrue);
@@ -116,30 +116,30 @@ void main() {
     test('computeBudgetStatus 的总额与分类上滚都排除标记的支出', () {
       final status = computeBudgetStatus(
         windowEntries: <LedgerEntry>[
-          _expense(id: 'a', amount: 100),
-          _expense(id: 'b', amount: 50, excluded: true),
+          _expense(id: 'a', amount: 10000),
+          _expense(id: 'b', amount: 5000, excluded: true),
         ],
         previousWindowEntries: <LedgerEntry>[
-          _expense(id: 'p', amount: 80, excluded: true),
+          _expense(id: 'p', amount: 8000, excluded: true),
         ],
         categories: _categories,
-        budget: 500,
+        budget: 50000,
         budgetOf: (Category category) => 0,
         remainingDays: 10,
       );
 
-      expect(status.expense, 100);
-      expect(status.remaining, 400);
+      expect(status.expense, 10000);
+      expect(status.remaining, 40000);
       expect(status.ratio, closeTo(0.2, 1e-9));
-      expect(status.categories.single.spent, 100);
+      expect(status.categories.single.spent, 10000);
       expect(status.previousExpense, 0);
     });
 
     test('computeCategoryBudgetSnapshots 的分类已花排除标记的支出', () async {
       final controller = await makeController();
       controller
-        ..addEntry(_expense(id: 'a', amount: 100))
-        ..addEntry(_expense(id: 'b', amount: 50, excluded: true));
+        ..addEntry(_expense(id: 'a', amount: 10000))
+        ..addEntry(_expense(id: 'b', amount: 5000, excluded: true));
 
       final snapshots = computeCategoryBudgetSnapshots(
         controller: controller,
@@ -150,7 +150,7 @@ void main() {
       final dining = snapshots.singleWhere(
         (snapshot) => snapshot.category.id == 'dining',
       );
-      expect(dining.spent, 100);
+      expect(dining.spent, 10000);
       controller.dispose();
     });
   });
@@ -160,13 +160,13 @@ void main() {
       final store = LocalKeyValueStore();
       final controller = await makeController(store);
       controller
-        ..addEntry(_expense(id: 'e1', amount: 100))
+        ..addEntry(_expense(id: 'e1', amount: 10000))
         ..addEntry(
           LedgerEntry(
             id: 'i1',
             bookId: controller.activeBook.id,
             type: EntryType.income,
-            amount: 10,
+            amount: 1000,
             categoryId: 'salary',
             accountId: 'cash',
             note: '',
@@ -206,7 +206,7 @@ void main() {
 
     test('备份往返保留标记，旧备份缺字段按「计入预算」读入', () async {
       final controller = await makeController();
-      controller.addEntry(_expense(id: 'e1', amount: 100, excluded: true));
+      controller.addEntry(_expense(id: 'e1', amount: 10000, excluded: true));
 
       final restored = await makeController();
       await restored.importDataJson(controller.exportDataJson());
@@ -232,12 +232,12 @@ void main() {
   group('界面', () {
     testWidgets('看板预算卡排除标记支出，顶部「本月支出」照常计入', (tester) async {
       final controller = await pumpApp(tester);
-      controller.setDefaultMonthlyBudget(1000);
+      controller.setDefaultMonthlyBudget(100000);
       final now = DateTime.now();
       controller
-        ..addEntry(_expense(id: 'a', amount: 100, occurredAt: now))
+        ..addEntry(_expense(id: 'a', amount: 10000, occurredAt: now))
         ..addEntry(
-          _expense(id: 'b', amount: 50, excluded: true, occurredAt: now),
+          _expense(id: 'b', amount: 5000, excluded: true, occurredAt: now),
         );
       await tester.pumpAndSettle();
 
@@ -251,12 +251,12 @@ void main() {
 
     testWidgets('首页预算卡排除标记支出', (tester) async {
       final controller = await pumpApp(tester);
-      controller.setDefaultMonthlyBudget(1000);
+      controller.setDefaultMonthlyBudget(100000);
       final now = DateTime.now();
       controller
-        ..addEntry(_expense(id: 'a', amount: 100, occurredAt: now))
+        ..addEntry(_expense(id: 'a', amount: 10000, occurredAt: now))
         ..addEntry(
-          _expense(id: 'b', amount: 50, excluded: true, occurredAt: now),
+          _expense(id: 'b', amount: 5000, excluded: true, occurredAt: now),
         );
       await tester.pumpAndSettle();
 
@@ -279,9 +279,9 @@ void main() {
       final controller = await makeController();
       final now = DateTime.now();
       controller
-        ..addEntry(_expense(id: 'a', amount: 100, occurredAt: now))
+        ..addEntry(_expense(id: 'a', amount: 10000, occurredAt: now))
         ..addEntry(
-          _expense(id: 'b', amount: 50, excluded: true, occurredAt: now),
+          _expense(id: 'b', amount: 5000, excluded: true, occurredAt: now),
         );
 
       await tester.pumpWidget(

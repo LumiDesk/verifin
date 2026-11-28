@@ -82,16 +82,22 @@ Widget _emptyHint(BuildContext context, String text) {
   );
 }
 
-/// 图表纵轴 3 档标签，自下而上：0 / max·½ / max（紧凑格式）。
-List<String> _yLabels(BuildContext context, Iterable<double> values) {
-  final max = values.fold<double>(0, (m, v) => v.abs() > m ? v.abs() : m);
+/// 图表纵轴 3 档标签，自下而上：0 / max·½ / max（紧凑格式，minor unit 整数）。
+List<String> _yLabels(BuildContext context, Iterable<int> values) {
+  var max = 0;
+  for (final value in values) {
+    final abs = value.abs();
+    if (abs > max) {
+      max = abs;
+    }
+  }
   if (max <= 0) {
     return const <String>[];
   }
   final l10n = AppLocalizations.of(context);
   return <String>[
     '0',
-    formatCompactAmount(l10n, max / 2),
+    formatCompactAmount(l10n, max ~/ 2),
     formatCompactAmount(l10n, max),
   ];
 }
@@ -194,7 +200,7 @@ class _RankingCard extends StatelessWidget {
           SizedBox(
             height: 172,
             child: InteractiveBarChart(
-              values: values,
+              values: values.map((v) => v.toDouble()).toList(growable: false),
               xLabels: labels,
               yLabels: _yLabels(context, values),
               color: veriSemantic(
@@ -300,7 +306,9 @@ class _TrendCard extends StatelessWidget {
               color: display.isExpense
                   ? veriSemantic(context, veriExpense)
                   : veriSemantic(context, veriIncome),
-              values: display.values,
+              values: display.values
+                  .map((value) => value.toDouble())
+                  .toList(growable: false),
               xLabels: display.labels,
               yLabels: _yLabels(context, display.values),
               tooltipOf: (index) => ChartTooltip(

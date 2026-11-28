@@ -5,7 +5,7 @@ import 'package:verifin/app/models.dart';
 void main() {
   LedgerEntry expense({
     String id = 'e1',
-    double amount = 250.89,
+    int amount = 25089,
     String currencyCode = 'CNY',
   }) {
     return LedgerEntry(
@@ -23,7 +23,7 @@ void main() {
 
   LedgerEntry refund(
     String id,
-    double amount, {
+    int amount, {
     String expenseId = 'e1',
     String currencyCode = 'CNY',
     bool settled = true,
@@ -45,44 +45,44 @@ void main() {
 
   test('剩余可退金额按原币 minor unit 归一化', () {
     final remaining = remainingRefundableAmount(expense(), <LedgerEntry>[
-      refund('r1', 50),
-      refund('r2', 50),
-      refund('r3', 51),
-      refund('r4', 51),
+      refund('r1', 5000),
+      refund('r2', 5000),
+      refund('r3', 5100),
+      refund('r4', 5100),
     ]);
 
-    expect(remaining, 48.89);
+    expect(remaining, 4889);
   });
 
   test('待到账退款也占用可退额度', () {
     final remaining = remainingRefundableAmount(
-      expense(amount: 200),
-      <LedgerEntry>[refund('r1', 60), refund('r2', 40, settled: false)],
+      expense(amount: 20000),
+      <LedgerEntry>[refund('r1', 6000), refund('r2', 4000, settled: false)],
     );
 
-    expect(remaining, 100);
+    expect(remaining, 10000);
   });
 
   test('编辑已有退款时排除自身', () {
     final remaining = remainingRefundableAmount(
-      expense(amount: 100),
-      <LedgerEntry>[refund('r1', 30), refund('r2', 40)],
+      expense(amount: 10000),
+      <LedgerEntry>[refund('r1', 3000), refund('r2', 4000)],
       excludeRefundId: 'r1',
     );
 
-    expect(remaining, 60);
+    expect(remaining, 6000);
   });
 
   test('超额退款钳到零，非支出返回零', () {
     expect(
-      remainingRefundableAmount(expense(amount: 100), <LedgerEntry>[
-        refund('r1', 60),
-        refund('r2', 70),
+      remainingRefundableAmount(expense(amount: 10000), <LedgerEntry>[
+        refund('r1', 6000),
+        refund('r2', 7000),
       ]),
       0,
     );
 
-    final income = expense(amount: 100);
+    final income = expense(amount: 10000);
     expect(
       remainingRefundableAmount(
         LedgerEntry(
@@ -111,10 +111,10 @@ void main() {
     );
     expect(
       remainingRefundableAmount(
-        expense(amount: 1.005, currencyCode: 'KWD'),
-        <LedgerEntry>[refund('r1', 0.001, currencyCode: 'KWD')],
+        expense(amount: 1005, currencyCode: 'KWD'),
+        <LedgerEntry>[refund('r1', 1, currencyCode: 'KWD')],
       ),
-      1.004,
+      1004,
     );
   });
 }

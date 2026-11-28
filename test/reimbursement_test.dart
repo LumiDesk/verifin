@@ -6,8 +6,8 @@ import 'package:verifin/pages/transactions_pages.dart';
 import 'support/test_harness.dart';
 
 LedgerEntry _expense({
-  required double amount,
-  double refunded = 0,
+  required int amount,
+  int refunded = 0,
   bool reimbursable = false,
   String account = 'cash',
 }) => LedgerEntry(
@@ -29,25 +29,25 @@ void main() {
   test('netAmount 与统计按净额（退款冲抵缓存）', () {
     // refundedAmount 是「已到账退款」缓存，只驱动统计净额；账户余额按支出全额扣，
     // 退款的回款由独立退款条目单独入账，故 accountDelta 为全额 -100（非净额）。
-    final entry = _expense(amount: 100, refunded: 30);
-    expect(entry.netAmount, 70);
-    expect(signedAmount(entry), -70);
-    expect(accountDeltaForEntry(entry, 'cash'), -100);
-    expect(sumByType(<LedgerEntry>[entry], EntryType.expense), 70);
+    final entry = _expense(amount: 10000, refunded: 3000);
+    expect(entry.netAmount, 7000);
+    expect(signedAmount(entry), -7000);
+    expect(accountDeltaForEntry(entry, 'cash'), -10000);
+    expect(sumByType(<LedgerEntry>[entry], EntryType.expense), 7000);
   });
 
   test('已冲抵额超过金额时净额钳制为 0，不会变负被当成收入', () {
     // 场景：待报销支出 amount=200 refunded=150，之后金额被改小到 100。
-    final entry = _expense(amount: 100, refunded: 150, reimbursable: true);
+    final entry = _expense(amount: 10000, refunded: 15000, reimbursable: true);
     expect(entry.netAmount, 0);
     expect(signedAmount(entry), 0); // 不会变成 +50「收入」
     // 账户余额按支出全额扣（-100）；净额缓存只影响统计、不影响余额。
-    expect(accountDeltaForEntry(entry, 'cash'), -100);
+    expect(accountDeltaForEntry(entry, 'cash'), -10000);
     expect(sumByType(<LedgerEntry>[entry], EntryType.expense), 0);
   });
 
   test('损坏数据金额为负时净额兜底为 0，不抛异常', () {
-    final entry = _expense(amount: -50, refunded: 0);
+    final entry = _expense(amount: -5000, refunded: 0);
     expect(entry.netAmount, 0);
   });
 
@@ -57,7 +57,7 @@ void main() {
     name: '现金',
     type: AccountType.cash,
     groupId: null,
-    initialBalance: 1000,
+    initialBalance: 100000,
     iconCode: 'cash',
     note: '',
     includeInAssets: true,
@@ -69,39 +69,39 @@ void main() {
     final bookId = controller.activeBook.id;
     controller
       ..addAccount(cashAccount(bookId))
-      ..addEntry(_expense(amount: 100).copyWith(bookId: bookId));
+      ..addEntry(_expense(amount: 10000).copyWith(bookId: bookId));
 
     final cash = controller.accounts.single;
-    expect(controller.accountBalance(cash), 900);
+    expect(controller.accountBalance(cash), 90000);
 
     // 已到账退款 40 回到现金：1000 − 100 + 40 = 940；净支出 60。
     controller.addRefund(
       expenseId: 'e1',
-      amount: 40,
+      amount: 4000,
       accountId: 'cash',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 6),
     );
     final expense = controller.entries.firstWhere((e) => e.id == 'e1');
-    expect(expense.refundedAmount, 40);
-    expect(expense.netAmount, 60);
-    expect(controller.accountBalance(cash), 940);
+    expect(expense.refundedAmount, 4000);
+    expect(expense.netAmount, 6000);
+    expect(controller.accountBalance(cash), 94000);
     controller.dispose();
   });
 
   test('addRefund 金额上限为剩余可退（禁止超额）', () async {
     final controller = await makeController();
     controller.addEntry(
-      _expense(amount: 50).copyWith(bookId: controller.activeBook.id),
+      _expense(amount: 5000).copyWith(bookId: controller.activeBook.id),
     );
     final refund = controller.addRefund(
       expenseId: 'e1',
-      amount: 999,
+      amount: 99900,
       accountId: 'cash',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 4),
     );
-    expect(refund?.amount, 50); // 截到原金额
+    expect(refund?.amount, 5000); // 截到原金额
     expect(controller.remainingRefundable('e1'), 0);
     controller.dispose();
   });
@@ -111,30 +111,30 @@ void main() {
     final bookId = controller.activeBook.id;
     controller
       ..addAccount(cashAccount(bookId))
-      ..addEntry(_expense(amount: 100).copyWith(bookId: bookId));
+      ..addEntry(_expense(amount: 10000).copyWith(bookId: bookId));
     final cash = controller.accounts.single;
 
     // 待到账（settledAt 为 null）：余额仍 900、净额仍 100。
     final refund = controller.addRefund(
       expenseId: 'e1',
-      amount: 40,
+      amount: 4000,
       accountId: 'cash',
       initiatedAt: DateTime(2026, 7, 4),
     );
-    expect(controller.accountBalance(cash), 900);
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 100);
+    expect(controller.accountBalance(cash), 90000);
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 10000);
 
     // 标记已到账：余额 940、净额 60。
     controller.setRefundSettled(refund!.id, DateTime(2026, 7, 6));
-    expect(controller.accountBalance(cash), 940);
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 60);
+    expect(controller.accountBalance(cash), 94000);
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 6000);
     controller.dispose();
   });
 
   test('setEntryReimbursable 标记待报销', () async {
     final controller = await makeController();
     controller.addEntry(
-      _expense(amount: 20).copyWith(bookId: controller.activeBook.id),
+      _expense(amount: 2000).copyWith(bookId: controller.activeBook.id),
     );
     controller.setEntryReimbursable('e1', true);
     expect(controller.entries.single.reimbursable, isTrue);
@@ -149,7 +149,7 @@ void main() {
       );
       expect(
         ReimbursementFilter.all.matches(
-          _expense(amount: 10, reimbursable: true),
+          _expense(amount: 1000, reimbursable: true),
           'CNY',
         ),
         isTrue,
@@ -160,7 +160,7 @@ void main() {
       // 已标记、未冲抵：命中。
       expect(
         ReimbursementFilter.pending.matches(
-          _expense(amount: 100, reimbursable: true),
+          _expense(amount: 10000, reimbursable: true),
           'CNY',
         ),
         isTrue,
@@ -168,7 +168,7 @@ void main() {
       // 已标记、部分冲抵：仍有余额待报，命中。
       expect(
         ReimbursementFilter.pending.matches(
-          _expense(amount: 100, reimbursable: true, refunded: 40),
+          _expense(amount: 10000, reimbursable: true, refunded: 4000),
           'CNY',
         ),
         isTrue,
@@ -176,14 +176,14 @@ void main() {
       // 已标记、完全冲抵：不再命中。
       expect(
         ReimbursementFilter.pending.matches(
-          _expense(amount: 100, reimbursable: true, refunded: 100),
+          _expense(amount: 10000, reimbursable: true, refunded: 10000),
           'CNY',
         ),
         isFalse,
       );
       // 未标记：不命中。
       expect(
-        ReimbursementFilter.pending.matches(_expense(amount: 100), 'CNY'),
+        ReimbursementFilter.pending.matches(_expense(amount: 10000), 'CNY'),
         isFalse,
       );
     });
@@ -192,7 +192,7 @@ void main() {
       // 未标记、已收到部分退款：钱已经到账，命中。
       expect(
         ReimbursementFilter.reimbursed.matches(
-          _expense(amount: 100, refunded: 30),
+          _expense(amount: 10000, refunded: 3000),
           'CNY',
         ),
         isTrue,
@@ -200,19 +200,23 @@ void main() {
       // 已标记、钱还没到：不命中。
       expect(
         ReimbursementFilter.reimbursed.matches(
-          _expense(amount: 100, refunded: 0, reimbursable: true),
+          _expense(amount: 10000, refunded: 0, reimbursable: true),
           'CNY',
         ),
         isFalse,
       );
       // 已标记、只到账一部分：仍算「待报销」，不再同时出现在「已到账」里。
-      final partial = _expense(amount: 100, refunded: 30, reimbursable: true);
+      final partial = _expense(
+        amount: 10000,
+        refunded: 3000,
+        reimbursable: true,
+      );
       expect(ReimbursementFilter.pending.matches(partial, 'CNY'), isTrue);
       expect(ReimbursementFilter.reimbursed.matches(partial, 'CNY'), isFalse);
       // 已标记、全部到账：命中「已到账」。
       expect(
         ReimbursementFilter.reimbursed.matches(
-          _expense(amount: 100, refunded: 100, reimbursable: true),
+          _expense(amount: 10000, refunded: 10000, reimbursable: true),
           'CNY',
         ),
         isTrue,
@@ -223,7 +227,7 @@ void main() {
       // 未标记待报销：命中（真实花销）。
       expect(
         ReimbursementFilter.notReimbursable.matches(
-          _expense(amount: 100),
+          _expense(amount: 10000),
           'CNY',
         ),
         isTrue,
@@ -231,7 +235,7 @@ void main() {
       // 未标记、但退过货（有冲抵）：仍命中，净额已扣退款。
       expect(
         ReimbursementFilter.notReimbursable.matches(
-          _expense(amount: 100, refunded: 30),
+          _expense(amount: 10000, refunded: 3000),
           'CNY',
         ),
         isTrue,
@@ -239,7 +243,7 @@ void main() {
       // 已标记待报销（如囤券）：排除。
       expect(
         ReimbursementFilter.notReimbursable.matches(
-          _expense(amount: 100, reimbursable: true),
+          _expense(amount: 10000, reimbursable: true),
           'CNY',
         ),
         isFalse,
@@ -248,10 +252,10 @@ void main() {
 
     test('外币待报销状态只比较本位币金额，且与已到账互斥', () {
       final entry = _expense(
-        amount: 100,
+        amount: 10000,
         reimbursable: true,
-        refunded: 360,
-      ).copyWith(baseAmount: 720);
+        refunded: 36000,
+      ).copyWith(baseAmount: 72000);
 
       // 本位币净额 720 − 360 = 360 ≠ 0：还欠着，属于「待报销」。
       expect(ReimbursementFilter.pending.matches(entry, 'CNY'), isTrue);
@@ -265,11 +269,11 @@ void main() {
     final bookId = source.activeBook.id;
     source
       ..addEntry(
-        _expense(amount: 80, reimbursable: true).copyWith(bookId: bookId),
+        _expense(amount: 8000, reimbursable: true).copyWith(bookId: bookId),
       )
       ..addRefund(
         expenseId: 'e1',
-        amount: 20,
+        amount: 2000,
         accountId: 'cash',
         initiatedAt: DateTime(2026, 7, 4),
         settledAt: DateTime(2026, 7, 6),
@@ -281,12 +285,12 @@ void main() {
     await target.importDataJson(backup);
     final entry = target.entries.firstWhere((e) => e.id == 'e1');
     expect(entry.reimbursable, isTrue);
-    expect(entry.refundedAmount, 20); // 缓存重算保留
-    expect(entry.netAmount, 60);
+    expect(entry.refundedAmount, 2000); // 缓存重算保留
+    expect(entry.netAmount, 6000);
     // 退款条目本身也往返保留，且仍为已到账。
     final refunds = target.refundsForEntry('e1');
     expect(refunds.length, 1);
-    expect(refunds.single.amount, 20);
+    expect(refunds.single.amount, 2000);
     expect(refunds.single.settledAt, isNotNull);
     target.dispose();
   });
@@ -296,8 +300,8 @@ void main() {
     final legacy = await makeController();
     legacy.addEntry(
       _expense(
-        amount: 80,
-        refunded: 20,
+        amount: 8000,
+        refunded: 2000,
         reimbursable: true,
       ).copyWith(bookId: legacy.activeBook.id),
     );
@@ -307,10 +311,10 @@ void main() {
     final target = await makeController();
     await target.importDataJson(backup);
     final entry = target.entries.firstWhere((e) => e.id == 'e1');
-    expect(entry.netAmount, 60); // 迁移后净额不变
+    expect(entry.netAmount, 6000); // 迁移后净额不变
     final refunds = target.refundsForEntry('e1');
     expect(refunds.length, 1); // 标量已合成一条退款条目
-    expect(refunds.single.amount, 20);
+    expect(refunds.single.amount, 2000);
     expect(refunds.single.settledAt, isNotNull); // 历史退款视为已到账
     target.dispose();
   });

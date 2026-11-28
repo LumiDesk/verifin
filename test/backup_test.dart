@@ -411,8 +411,8 @@ void main() {
 
       final backup = source.exportDataJson();
       final root = jsonDecode(backup) as Map<String, dynamic>;
-      // v5：交易/退款/周期规则日期存日历日键 + 当日秒偏移。
-      expect(root['version'], 5);
+      // v6：金额改存 minor unit 整数（分/元/厘）；日期仍存日历日键 + 当日秒偏移。
+      expect(root['version'], 6);
       final data = root['data'] as Map<String, dynamic>;
       expect(data['exchangeRates'], hasLength(1));
       expect(data['currencyFractionStyle'], isNotNull);
@@ -498,9 +498,10 @@ void main() {
       );
       expect(controller.accounts.single.currencyCode, 'CNY');
       final entry = controller.entries.single;
-      expect(entry.amount, 12.34);
-      expect(entry.accountAmount, 12.34);
-      expect(entry.baseAmount, 12.34);
+      // v1 备份金额是主单位 double，导入时按币种（CNY）换算成 minor unit 整数。
+      expect(entry.amount, 1234);
+      expect(entry.accountAmount, 1234);
+      expect(entry.baseAmount, 1234);
       expect(entry.conversionSource, ConversionSource.legacy);
       expect(controller.exchangeRates, isEmpty);
 
@@ -621,14 +622,14 @@ void main() {
       (entry) => entry.id == 'entry_usd_expense_001',
     );
     expect(usdExpense.currencyCode, 'USD');
-    expect(usdExpense.accountAmount, 10);
-    expect(usdExpense.baseAmount, 72);
-    expect(usdExpense.refundedBaseAmount, 14.4);
+    expect(usdExpense.accountAmount, 1000);
+    expect(usdExpense.baseAmount, 7200);
+    expect(usdExpense.refundedBaseAmount, 1440);
     final crossTransfer = controller.entries.firstWhere(
       (entry) => entry.id == 'entry_cross_transfer_001',
     );
-    expect(crossTransfer.accountAmount, 720);
-    expect(crossTransfer.toAccountAmount, 100);
+    expect(crossTransfer.accountAmount, 72000);
+    expect(crossTransfer.toAccountAmount, 10000);
     expect(controller.exchangeRates.single.currencyCode, 'USD');
     expect(controller.exchangeRates.single.rateToBase, 7.2);
     // 设备偏好：样例含默认账户、记一笔按钮行为、金额小数位风格、自动识别开关、首页指标
@@ -642,18 +643,18 @@ void main() {
     // 转账手续费：样例转账带 fee，导入后应保留。
     expect(
       controller.entries.firstWhere((e) => e.id == 'entry_20260703_003').fee,
-      2.0,
+      200,
     );
     // 报销/退款：样例首条支出标记待报销并部分退款，净额应为 28.5 - 8.5 = 20。
     final reimbursed = controller.entries.firstWhere(
       (e) => e.id == 'entry_20260703_001',
     );
     expect(reimbursed.reimbursable, isTrue);
-    expect(reimbursed.netAmount, 20.0);
+    expect(reimbursed.netAmount, 2000);
     // 样例带一条关联退款条目（新格式：refundOf + settledAt），导入后应能读回。
     final sampleRefunds = controller.refundsForEntry('entry_20260703_001');
     expect(sampleRefunds.length, 1);
-    expect(sampleRefunds.single.amount, 8.5);
+    expect(sampleRefunds.single.amount, 850);
     expect(sampleRefunds.single.settledAt, isNotNull);
     // 预算外支出：样例含一笔标记「不计入预算」的代付，导入后应保留；
     // 同账本其余未标记的交易不受影响。
@@ -668,10 +669,10 @@ void main() {
       greaterThan(0),
     );
     // 默认预算（每月自动沿用）：样例带默认月预算与分类默认预算，导入后应读回。
-    expect(controller.defaultMonthlyBudget, 6000);
-    expect(controller.defaultCategoryBudget(coffee.parentId!), 1100);
+    expect(controller.defaultMonthlyBudget, 600000);
+    expect(controller.defaultCategoryBudget(coffee.parentId!), 110000);
     // 未设单月覆盖的月份沿用默认月预算。
-    expect(controller.monthlyBudget(DateTime(2026, 9)), 6000);
+    expect(controller.monthlyBudget(DateTime(2026, 9)), 600000);
     expect(
       controller.isAssetSectionCollapsed(
         mode: AssetAccountViewMode.type,
@@ -762,8 +763,8 @@ void main() {
       }),
     );
 
-    expect(controller.monthlyBudget(DateTime(2026, 7)), 3000);
-    expect(controller.categoryBudget(DateTime(2026, 7), 'dining'), 450);
+    expect(controller.monthlyBudget(DateTime(2026, 7)), 300000);
+    expect(controller.categoryBudget(DateTime(2026, 7), 'dining'), 45000);
     controller.dispose();
   });
 }

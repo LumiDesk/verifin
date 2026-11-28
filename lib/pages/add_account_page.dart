@@ -22,8 +22,8 @@ class _AddAccountPageState extends State<AddAccountPage> {
   bool _cardLast4Follows = true;
   // 信用类账户的额度 / 账单日 / 还款日：新建时就能填，省去建完再去详情页补一次。
   // 初始余额同样走统一数字键盘（可为负），不再用系统键盘输入。
-  double? _balance;
-  double? _creditLimit;
+  int? _balance;
+  int? _creditLimit;
   int? _statementDay;
   int? _dueDay;
   bool _saved = false;
@@ -252,7 +252,12 @@ class _AddAccountPageState extends State<AddAccountPage> {
       );
       if (!mounted || !confirmed) return;
       controller = VeriFinScope.of(context);
-      setState(() => _currencyCode = controller.activeBook.baseCurrencyCode);
+      final previousCode = _currencyCode;
+      final nextCode = controller.activeBook.baseCurrencyCode;
+      setState(() {
+        _reinterpretAmounts(previousCode, nextCode);
+        _currencyCode = nextCode;
+      });
     }
     final selected = await showCurrencyPickerSheet(
       context: context,
@@ -263,8 +268,29 @@ class _AddAccountPageState extends State<AddAccountPage> {
       ),
     );
     if (selected != null && mounted) {
-      setState(() => _currencyCode = selected.code);
+      final previousCode = _currencyCode;
+      setState(() {
+        _reinterpretAmounts(previousCode, selected.code);
+        _currencyCode = selected.code;
+      });
     }
+  }
+
+  /// 切换币种但用户没有改数字时，保持主单位数值不变（CNY 100.00 → JPY 100）：
+  /// 已输入的余额/额度按新币种的 minor unit 精度重算，而不是原样当整数搬过去。
+  void _reinterpretAmounts(String? fromCode, String toCode) {
+    if (fromCode == null || fromCode == toCode) {
+      return;
+    }
+    int? reinterpret(int? amount) => amount == null
+        ? null
+        : proratedMinorUnits(
+            amount,
+            currencyMinorFactor(toCode),
+            currencyMinorFactor(fromCode),
+          );
+    _balance = reinterpret(_balance);
+    _creditLimit = reinterpret(_creditLimit);
   }
 
   void _handleNameChanged() {
@@ -358,13 +384,12 @@ class _AddAccountPageState extends State<AddAccountPage> {
 
   Future<void> _pickCreditLimit() async {
     final code = _currencyCode ?? defaultCurrencyCode;
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).creditLimitEditTitle,
+      currencyCode: code,
       initialAmount: _creditLimit,
       allowZero: true,
-      currencyCode: code,
-      maxFractionDigits: CurrencyCatalog.require(code).minorUnit,
     );
     if (value == null || !mounted) {
       return;
@@ -376,13 +401,13 @@ class _AddAccountPageState extends State<AddAccountPage> {
   Future<void> _pickBalance() async {
     final code =
         _currencyCode ?? VeriFinScope.of(context).activeBook.baseCurrencyCode;
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).accountBalanceCurrencyLabel(code),
+      currencyCode: code,
       initialAmount: _balance,
       allowNegative: true,
       allowZero: true,
-      currencyCode: code,
     );
     if (value == null || !mounted) {
       return;

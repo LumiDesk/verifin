@@ -20,7 +20,7 @@ void main() {
       name: '储蓄卡',
       type: AccountType.debitCard,
       groupId: null,
-      initialBalance: 1000,
+      initialBalance: 100000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
@@ -60,9 +60,9 @@ void main() {
       id: 'transfer-1',
       bookId: controller.activeBook.id,
       type: EntryType.transfer,
-      amount: 100,
+      amount: 10000,
       currencyCode: 'CNY',
-      toAccountAmount: 100,
+      toAccountAmount: 10000,
       baseAmount: 0,
       categoryId: categoryId,
       accountId: '',
@@ -100,7 +100,7 @@ void main() {
     expect(saved.currencyCode, 'USD');
     expect(saved.toAccountId, 'usd-card');
     expect(saved.accountId, '');
-    expect(saved.toAccountAmount, 100);
+    expect(saved.toAccountAmount, 10000);
   });
 
   testWidgets('无账户转账切换币种可选择按汇率换算', (tester) async {
@@ -130,8 +130,8 @@ void main() {
     expect(saved.currencyCode, 'USD');
     expect(saved.toAccountId, 'usd-card');
     expect(saved.accountId, '');
-    expect(saved.amount, 14.29);
-    expect(saved.toAccountAmount, 14.29);
+    expect(saved.amount, 1429);
+    expect(saved.toAccountAmount, 1429);
   });
 
   testWidgets('单边转账编辑备注后仍保持转入账户为空', (tester) async {
@@ -146,7 +146,7 @@ void main() {
         id: 'single-sided',
         bookId: controller.activeBook.id,
         type: EntryType.transfer,
-        amount: 100,
+        amount: 10000,
         currencyCode: 'CNY',
         baseAmount: 0,
         categoryId: categoryId,

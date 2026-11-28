@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../category_tree.dart';
 import '../currency_catalog.dart';
 import '../models.dart';
+import '../money.dart';
 import 'ai_client.dart';
 import 'ai_settings.dart';
 
@@ -76,7 +77,9 @@ class AiEntryDraft {
   });
 
   final EntryType type;
-  final double amount;
+
+  /// 原币金额（minor unit 整数）。
+  final int amount;
   final String currencyCode;
   final String categoryId;
 
@@ -275,8 +278,8 @@ AiEntryDraft parseAiEntryDraft(String content, AiEntryContext context) {
 
   final warnings = <AiDraftWarning>[];
   final type = _parseType(json['type']);
-  final amount = _parseAmount(json['amount']);
-  if (amount <= 0) {
+  final rawAmount = _parseAmount(json['amount']);
+  if (rawAmount <= 0) {
     throw AiEntryException(AiEntryError.noAmount);
   }
 
@@ -332,6 +335,10 @@ AiEntryDraft parseAiEntryDraft(String content, AiEntryContext context) {
     toAccountId = (raw.isNotEmpty && accountIds.contains(raw)) ? raw : null;
   }
 
+  final amount = minorUnitsFromMajor(rawAmount, currencyCode);
+  if (amount <= 0) {
+    throw AiEntryException(AiEntryError.noAmount);
+  }
   final note = _parseString(json['note']);
   final occurredAt = _resolveOccurredAt(
     json['date'],

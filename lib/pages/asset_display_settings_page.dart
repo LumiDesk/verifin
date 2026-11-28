@@ -143,7 +143,7 @@ class _AssetDisplaySettingsPageState extends State<AssetDisplaySettingsPage> {
     final l10n = AppLocalizations.of(context);
     final controller = VeriFinScope.of(context);
     final sections = _visibleSections(controller);
-    final balances = <Account, double>{
+    final balances = <Account, int>{
       for (final account in controller.accounts)
         account: controller.accountBalance(account),
     };

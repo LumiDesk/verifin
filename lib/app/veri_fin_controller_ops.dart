@@ -109,7 +109,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   CurrencyConversionResult convertAmount({
-    required num amount,
+    required int amount,
     required String sourceCurrencyCode,
     required String targetCurrencyCode,
     required DateTime date,
@@ -140,7 +140,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   bool ledgerBookHasFinancialData(String bookId) {
-    bool hasBudget(Map<String, double> budgets) => budgets.entries.any(
+    bool hasBudget(Map<String, int> budgets) => budgets.entries.any(
       (entry) => entry.key.startsWith('$bookId:') && entry.value != 0,
     );
 
@@ -222,8 +222,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       _budgetCycleStartDays[bookId] ?? naturalMonthStartDay,
     );
     final prefix = '$bookId:';
-    var defaultMonthlyBudget = 0.0;
-    final monthlyBudgetByMonth = <String, double>{};
+    var defaultMonthlyBudget = 0;
+    final monthlyBudgetByMonth = <String, int>{};
     for (final entry in _monthlyBudgets.entries) {
       if (!entry.key.startsWith(prefix)) continue;
       final suffix = entry.key.substring(prefix.length);
@@ -233,8 +233,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         monthlyBudgetByMonth[suffix] = entry.value;
       }
     }
-    final defaultCategoryBudgetByCategory = <String, double>{};
-    final categoryBudgetByMonthAndCategory = <String, double>{};
+    final defaultCategoryBudgetByCategory = <String, int>{};
+    final categoryBudgetByMonthAndCategory = <String, int>{};
     for (final entry in _categoryBudgets.entries) {
       if (!entry.key.startsWith(prefix)) continue;
       final suffix = entry.key.substring(prefix.length);
@@ -258,7 +258,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       categories: categoriesForBook(bookId),
       tags: tagsForBook(bookId),
       exchangeRates: exchangeRatesForBook(bookId),
-      balanceByAccountId: <String, double>{
+      balanceByAccountId: <String, int>{
         for (final account in accounts) account.id: accountBalance(account),
       },
       budget: AiBudgetSnapshot(
@@ -449,8 +449,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   bool _validRecurringRuleCurrencyAmounts(RecurringRule rule, LedgerBook book) {
-    bool positive(double? value) =>
-        value != null && value.isFinite && value > 0;
+    bool positive(int? value) => value != null && value > 0;
     final account = _accounts
         .where(
           (account) =>
@@ -478,7 +477,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       return false;
     }
     if (rule.type == EntryType.transfer) {
-      return isZeroCurrencyAmount(rule.baseAmount, book.baseCurrencyCode) &&
+      return rule.baseAmount == 0 &&
           rule.accountId.isNotEmpty &&
           rule.toAccountId != null &&
           rule.toAccountId!.isNotEmpty &&
@@ -672,7 +671,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     }
 
     final missing = <String>{};
-    double? converted(String targetCode) {
+    int? converted(String targetCode) {
       final result = convertCurrencyAmount(
         amount: rule.amount,
         sourceCurrencyCode: sourceCode,
@@ -694,7 +693,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         ? converted(toAccount?.currencyCode ?? sourceCode)
         : null;
     final baseAmount = rule.type == EntryType.transfer
-        ? 0.0
+        ? 0
         : converted(book.baseCurrencyCode);
     if (missing.isNotEmpty ||
         rule.accountId.isNotEmpty && accountAmount == null ||
@@ -707,7 +706,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         id: id,
         bookId: rule.bookId,
         type: rule.type,
-        amount: normalizeCurrencyAmount(rule.amount, sourceCode),
+        amount: rule.amount,
         currencyCode: sourceCode,
         accountAmount: accountAmount,
         toAccountAmount: toAccountAmount,
@@ -1026,31 +1025,27 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
 
   /// 当前账本的「默认月预算」：设一次每月自动沿用（0 = 未设默认）。存于预算表的
   /// 哨兵键 `bookId:default`，与逐月键 `bookId:yyyy-MM` 天然不冲突。
-  double get defaultMonthlyBudget =>
+  int get defaultMonthlyBudget =>
       _monthlyBudgets[_defaultMonthlyBudgetKey(_activeBookId)] ?? 0;
 
-  double _normalizeActiveBaseAmount(double amount) =>
-      normalizeCurrencyAmount(amount, activeBook.baseCurrencyCode);
-
-  void setDefaultMonthlyBudget(double amount) {
-    final normalized = _normalizeActiveBaseAmount(amount);
+  void setDefaultMonthlyBudget(int amount) {
     final key = _defaultMonthlyBudgetKey(_activeBookId);
-    if (normalized <= 0) {
+    if (amount <= 0) {
       _monthlyBudgets.remove(key);
     } else {
-      _monthlyBudgets[key] = normalized;
+      _monthlyBudgets[key] = amount;
     }
     _persistBudgets();
     notifyListeners();
   }
 
   /// 某键月的实际月预算：单月覆盖优先，否则沿用默认月预算，都没有则 0。
-  double monthlyBudget(DateTime month) =>
+  int monthlyBudget(DateTime month) =>
       _monthlyBudgets['$_activeBookId:${_monthKey(month)}'] ??
       defaultMonthlyBudget;
 
   /// 某账本某键月的实际月预算（只读）。
-  double monthlyBudgetForBook(String bookId, DateTime month) =>
+  int monthlyBudgetForBook(String bookId, DateTime month) =>
       _monthlyBudgets['$bookId:${_monthKey(month)}'] ??
       _monthlyBudgets[_defaultMonthlyBudgetKey(bookId)] ??
       0;
@@ -1061,11 +1056,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
 
   /// 设某键月的单月覆盖（amount 可为 0，表示「本月不设预算」；恢复默认沿用请用
   /// [clearMonthlyBudgetOverride]）。
-  void setMonthlyBudget(DateTime month, double amount) {
-    final normalized = _normalizeActiveBaseAmount(amount);
-    _monthlyBudgets['$_activeBookId:${_monthKey(month)}'] = normalized <= 0
+  void setMonthlyBudget(DateTime month, int amount) {
+    _monthlyBudgets['$_activeBookId:${_monthKey(month)}'] = amount <= 0
         ? 0
-        : normalized;
+        : amount;
     _persistBudgets();
     notifyListeners();
   }
@@ -1079,33 +1073,28 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   /// 当前账本某分类的「默认预算」：设一次每月自动沿用（0 = 未设）。
-  double defaultCategoryBudget(String categoryId) =>
+  int defaultCategoryBudget(String categoryId) =>
       _categoryBudgets[_defaultCategoryBudgetKey(_activeBookId, categoryId)] ??
       0;
 
-  void setDefaultCategoryBudget(String categoryId, double amount) {
-    final normalized = _normalizeActiveBaseAmount(amount);
+  void setDefaultCategoryBudget(String categoryId, int amount) {
     final key = _defaultCategoryBudgetKey(_activeBookId, categoryId);
-    if (normalized <= 0) {
+    if (amount <= 0) {
       _categoryBudgets.remove(key);
     } else {
-      _categoryBudgets[key] = normalized;
+      _categoryBudgets[key] = amount;
     }
     _persistCategoryBudgets();
     notifyListeners();
   }
 
   /// 某键月某分类的实际预算：单月覆盖优先，否则沿用分类默认，都没有则 0。
-  double categoryBudget(DateTime month, String categoryId) =>
+  int categoryBudget(DateTime month, String categoryId) =>
       _categoryBudgets[_categoryBudgetKey(_activeBookId, month, categoryId)] ??
       defaultCategoryBudget(categoryId);
 
   /// 某账本某键月某分类的实际预算（只读）。
-  double categoryBudgetForBook(
-    String bookId,
-    DateTime month,
-    String categoryId,
-  ) =>
+  int categoryBudgetForBook(String bookId, DateTime month, String categoryId) =>
       _categoryBudgets[_categoryBudgetKey(bookId, month, categoryId)] ??
       _categoryBudgets[_defaultCategoryBudgetKey(bookId, categoryId)] ??
       0;
@@ -1118,13 +1107,12 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       );
 
   /// 设某键月某分类的单月覆盖（0 = 移除覆盖，回到沿用分类默认）。
-  void setCategoryBudget(DateTime month, String categoryId, double amount) {
-    final normalized = _normalizeActiveBaseAmount(amount);
+  void setCategoryBudget(DateTime month, String categoryId, int amount) {
     final key = _categoryBudgetKey(_activeBookId, month, categoryId);
-    if (normalized <= 0) {
+    if (amount <= 0) {
       _categoryBudgets.remove(key);
     } else {
-      _categoryBudgets[key] = normalized;
+      _categoryBudgets[key] = amount;
     }
     _persistCategoryBudgets();
     notifyListeners();
@@ -1140,16 +1128,15 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   /// 当前账本的每日花销上限（0 表示未设置）。
-  double dailyBudget() {
+  int dailyBudget() {
     return _dailyBudgets[_activeBookId] ?? 0;
   }
 
-  void setDailyBudget(double amount) {
-    final normalized = _normalizeActiveBaseAmount(amount);
-    if (normalized <= 0) {
+  void setDailyBudget(int amount) {
+    if (amount <= 0) {
       _dailyBudgets.remove(_activeBookId);
     } else {
-      _dailyBudgets[_activeBookId] = normalized;
+      _dailyBudgets[_activeBookId] = amount;
     }
     _persistDailyBudgets();
     notifyListeners();
@@ -1291,39 +1278,36 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   Future<bool> saveBudgetSettingsDraft({
-    required double defaultMonthlyBudget,
-    required double dailyBudget,
+    required int defaultMonthlyBudget,
+    required int dailyBudget,
     required int cycleStartDay,
-    required Map<String, double> defaultCategoryBudgets,
+    required Map<String, int> defaultCategoryBudgets,
   }) async {
-    final normalizedMonthly = _normalizeActiveBaseAmount(defaultMonthlyBudget);
-    final normalizedDaily = _normalizeActiveBaseAmount(dailyBudget);
-    final nextMonthly = Map<String, double>.of(_monthlyBudgets);
+    final nextMonthly = Map<String, int>.of(_monthlyBudgets);
     final monthlyKey = _defaultMonthlyBudgetKey(_activeBookId);
-    if (normalizedMonthly <= 0) {
+    if (defaultMonthlyBudget <= 0) {
       nextMonthly.remove(monthlyKey);
     } else {
-      nextMonthly[monthlyKey] = normalizedMonthly;
+      nextMonthly[monthlyKey] = defaultMonthlyBudget;
     }
 
-    final nextCategories = Map<String, double>.of(_categoryBudgets)
+    final nextCategories = Map<String, int>.of(_categoryBudgets)
       ..removeWhere(
         (key, _) =>
             key.startsWith('$_activeBookId:$_budgetDefaultMonthSegment:'),
       );
     for (final entry in defaultCategoryBudgets.entries) {
-      final normalized = _normalizeActiveBaseAmount(entry.value);
-      if (normalized > 0) {
+      if (entry.value > 0) {
         nextCategories[_defaultCategoryBudgetKey(_activeBookId, entry.key)] =
-            normalized;
+            entry.value;
       }
     }
 
-    final nextDaily = Map<String, double>.of(_dailyBudgets);
-    if (normalizedDaily <= 0) {
+    final nextDaily = Map<String, int>.of(_dailyBudgets);
+    if (dailyBudget <= 0) {
       nextDaily.remove(_activeBookId);
     } else {
-      nextDaily[_activeBookId] = normalizedDaily;
+      nextDaily[_activeBookId] = dailyBudget;
     }
 
     final clampedStartDay = clampBudgetCycleStartDay(cycleStartDay);
@@ -1471,7 +1455,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
 
   /// 交易 id → 该账户在这笔交易之后的余额（当前账本口径）。
   /// 惰性计算并随派生视图一起失效；只有开启「显示逐笔结余」时才会被读取。
-  Map<String, double> get balanceAfterEntry => _balanceAfterEntryCache ??=
+  Map<String, int> get balanceAfterEntry => _balanceAfterEntryCache ??=
       accountBalanceAfterEntry(accounts: accounts, entries: entries);
 
   void setAutoSuggestEnabled(bool value) {
@@ -2156,13 +2140,12 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         EntryValidationCode.invalidAttachments,
       );
     }
-    final refundTotal = refunds.fold<double>(
+    final refundTotal = refunds.fold<int>(
       0,
       (total, refund) => total + refund.amount,
     );
-    final refundTolerance = currencyAmountTolerance(entry.currencyCode);
     if (entry.type != EntryType.expense && refunds.isNotEmpty ||
-        refundTotal > entry.amount + refundTolerance) {
+        refundTotal > entry.amount) {
       return _entrySaveValidationFailure(
         EntryValidationCode.refundExceedsExpense,
       );
@@ -2187,7 +2170,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     }
     nextEntries.addAll(refunds);
 
-    final settledByExpense = <String, double>{};
+    final settledByExpense = <String, int>{};
     for (final current in nextEntries) {
       if (current.isSettledRefund && current.refundOf != null) {
         settledByExpense[current.refundOf!] =
@@ -2199,11 +2182,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       if (current.type != EntryType.expense) {
         continue;
       }
-      final refundedBaseAmount = normalizeCurrencyAmount(
-        (settledByExpense[current.id] ?? 0)
-            .clamp(0.0, current.baseAmount)
-            .toDouble(),
-        book.baseCurrencyCode,
+      final refundedBaseAmount = clampMinorUnits(
+        settledByExpense[current.id] ?? 0,
+        0,
+        current.baseAmount,
       );
       nextEntries[i] = current.copyWith(refundedBaseAmount: refundedBaseAmount);
     }
@@ -2217,7 +2199,6 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       accounts: _accounts.where((account) => account.bookId == book.id),
       entries: aggregateEntries,
       allowMissingAccounts: !isNew,
-      requireMinorUnitNormalization: true,
     );
     if (aggregateIssue != null) {
       final code =
@@ -2355,9 +2336,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   bool _validEntryCurrencyAmounts(LedgerEntry entry, LedgerBook book) {
-    bool positive(double? value) =>
-        value != null && value.isFinite && value > 0;
-    bool nonNegative(double value) => value.isFinite && value >= 0;
+    bool positive(int? value) => value != null && value > 0;
+    bool nonNegative(int value) => value >= 0;
     Account? accountFor(String? id) {
       if (id == null || id.isEmpty) return null;
       return _accounts
@@ -2386,7 +2366,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       return false;
     }
     if (entry.type == EntryType.transfer) {
-      if (!isZeroCurrencyAmount(entry.baseAmount, book.baseCurrencyCode) ||
+      if (entry.baseAmount != 0 ||
           entry.accountId.isEmpty &&
               (entry.toAccountId == null || entry.toAccountId!.isEmpty) ||
           account != null && code != account.currencyCode ||
@@ -2487,6 +2467,38 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     );
   }
 
+  /// 只把平台账单**解码成强类型记录**（可能放后台 isolate）。
+  ///
+  /// 这是导入流程里唯一昂贵的一步（xlsx 解压、GBK/UTF-16 解码、逐行正则）；
+  /// 后续建账户/分类/计划是纯内存操作，用户补完缺失汇率后只重建计划、不重新
+  /// 解码文件（旧实现会在补汇率后把整份文件再解析一次）。
+  Future<ParsedImport> parsePlatformImportRecordsAsync(
+    ImportPlatform platform,
+    Uint8List bytes,
+  ) {
+    return Isolate.run(() => parsePlatformBytes(platform, bytes));
+  }
+
+  /// 用已解码记录构建导入计划（内存操作，可重复调用）。
+  ///
+  /// 只读 Controller 快照；不落库。补完 [rateOverrides] 后在页面侧重建计划时，
+  /// 交易候选 id 会重新生成——预览页拿到的是最终计划，不会混用两次构建的 id。
+  ImportPlan buildPlatformImportPlanFromParsed(
+    ParsedImport parsed, {
+    Map<String, double> rateOverrides = const <String, double>{},
+  }) {
+    return buildImportPlanFromRecords(
+      parsed: applyImportRateOverrides(parsed, rateOverrides),
+      bookId: _activeBookId,
+      existingAccounts: accounts,
+      existingCategories: categories,
+      now: DateTime.now(),
+      baseCurrencyCode: activeBook.baseCurrencyCode,
+      exchangeRates: exchangeRates,
+      seedEnglish: _seedEnglish,
+    );
+  }
+
   /// 落库用户在导入预览页确认（可能已筛选/编辑）的交易子集。
   /// [candidateAccounts]/[candidateCategories] 为解析计划里待新建的账户/分类，
   /// 这里只创建被保留交易**实际引用到**、且当前尚不存在的那些，避免建出用不上的
@@ -2506,7 +2518,6 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       books: ledgerBooks,
       accounts: <Account>[..._accounts, ...candidateAccounts],
       entries: entries,
-      requireMinorUnitNormalization: true,
     );
     if (importIssue != null) {
       _logger?.warning(
@@ -2743,8 +2754,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   /// 某笔支出已挂的退款总额（含待到账），用于「剩余可退」与超额拦截。
-  double refundedTotalFor(String expenseId) {
-    var sum = 0.0;
+  int refundedTotalFor(String expenseId) {
+    var sum = 0;
     for (final e in _entries) {
       if (e.type == EntryType.refund && e.refundOf == expenseId) {
         sum += e.amount;
@@ -2755,7 +2766,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
 
   /// 某笔支出「剩余可退」额 = 原金额 − 已挂退款（含待到账），钳到 `[0, amount]`，
   /// 并按原币 minor unit 归一化。决策 D：禁止超额，退款上限为原金额。
-  double remainingRefundable(String expenseId) {
+  int remainingRefundable(String expenseId) {
     final expense = _entryOrNull(expenseId);
     if (expense == null || expense.type != EntryType.expense) return 0;
     return remainingRefundableAmount(expense, _entries);
@@ -2766,33 +2777,37 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   /// 返回实际记入的退款条目；金额 ≤ 0 或支出不存在时返回 null。
   LedgerEntry? addRefund({
     required String expenseId,
-    required double amount,
+    required int amount,
     required String accountId,
     required DateTime initiatedAt,
     DateTime? settledAt,
     String note = '',
-    double? accountAmount,
-    double? baseAmount,
+    int? accountAmount,
+    int? baseAmount,
     ConversionSource? conversionSource,
   }) {
     final expense = _entryOrNull(expenseId);
     if (expense == null || expense.type != EntryType.expense) return null;
-    final capped = amount
-        .clamp(0.0, remainingRefundableAmount(expense, _entries))
-        .toDouble();
+    final capped = clampMinorUnits(
+      amount,
+      0,
+      remainingRefundableAmount(expense, _entries),
+    );
     if (capped <= 0) return null;
     final book = _ledgerBooks
         .where((book) => book.id == expense.bookId)
         .firstOrNull;
     if (book == null) return null;
-    final normalizedAmount = normalizeCurrencyAmount(
-      capped,
-      expense.currencyCode,
-    );
-    final resolvedBaseAmount = normalizeCurrencyAmount(
-      baseAmount ?? expense.baseAmount * normalizedAmount / expense.amount,
-      book.baseCurrencyCode,
-    );
+    final normalizedAmount = capped;
+    final resolvedBaseAmount =
+        baseAmount ??
+        (expense.amount <= 0
+            ? 0
+            : proratedMinorUnits(
+                expense.baseAmount,
+                normalizedAmount,
+                expense.amount,
+              ));
     final account = accountId.isEmpty
         ? null
         : _accounts
@@ -2801,19 +2816,19 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
                     account.id == accountId && account.bookId == expense.bookId,
               )
               .firstOrNull;
-    double? resolvedAccountAmount;
+    int? resolvedAccountAmount;
     if (account != null) {
       if (accountAmount != null) {
-        resolvedAccountAmount = normalizeCurrencyAmount(
-          accountAmount,
-          account.currencyCode,
-        );
+        resolvedAccountAmount = accountAmount;
       } else if (account.id == expense.accountId &&
           expense.accountAmount != null) {
-        resolvedAccountAmount = normalizeCurrencyAmount(
-          expense.accountAmount! * normalizedAmount / expense.amount,
-          account.currencyCode,
-        );
+        resolvedAccountAmount = expense.amount <= 0
+            ? null
+            : proratedMinorUnits(
+                expense.accountAmount!,
+                normalizedAmount,
+                expense.amount,
+              );
       } else if (account.currencyCode == book.baseCurrencyCode) {
         resolvedAccountAmount = resolvedBaseAmount;
       } else {
@@ -2882,10 +2897,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
             excludeRefundId: refund.id,
           );
     _entries[index] = refund.copyWith(
-      amount: normalizeCurrencyAmount(
-        refund.amount.clamp(0.0, cap),
-        refund.currencyCode,
-      ),
+      amount: clampMinorUnits(refund.amount, 0, cap),
     );
     _entries.sort(_compareEntriesLatestFirst);
     _syncRefundCache();
@@ -3177,12 +3189,11 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final nextAttachments = _attachments
         .where((item) => !removedEntryIds.contains(item.entryId))
         .toList(growable: false);
-    final nextMonthlyBudgets = Map<String, double>.of(_monthlyBudgets)
+    final nextMonthlyBudgets = Map<String, int>.of(_monthlyBudgets)
       ..removeWhere((key, _) => key.startsWith('$bookId:'));
-    final nextCategoryBudgets = Map<String, double>.of(_categoryBudgets)
+    final nextCategoryBudgets = Map<String, int>.of(_categoryBudgets)
       ..removeWhere((key, _) => key.startsWith('$bookId:'));
-    final nextDailyBudgets = Map<String, double>.of(_dailyBudgets)
-      ..remove(bookId);
+    final nextDailyBudgets = Map<String, int>.of(_dailyBudgets)..remove(bookId);
     final nextDefaultAccountIds = Map<String, String>.of(_defaultAccountIds)
       ..remove(bookId);
     final nextBudgetCycleStartDays = Map<String, int>.of(_budgetCycleStartDays)
@@ -3534,19 +3545,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
             account.currencyCode == book.baseCurrencyCode);
   }
 
-  Account _normalizeAccountCurrencyAmounts(Account account) {
-    final creditLimit = account.creditLimit;
-    return account.copyWith(
-      initialBalance: normalizeCurrencyAmount(
-        account.initialBalance,
-        account.currencyCode,
-      ),
-      creditLimit: creditLimit == null
-          ? null
-          : normalizeCurrencyAmount(creditLimit, account.currencyCode),
-      clearCreditLimit: creditLimit == null,
-    );
-  }
+  /// 金额以账户币种 minor unit 整数存储，构造时无需再做小数归一化；保留入口
+  /// 以便名称等轻量规范化统一走同一路径。
+  Account _normalizeAccountCurrencyAmounts(Account account) => account;
 
   void addAccount(Account account) {
     if (!_isAccountCurrencyAllowed(account)) return;
@@ -3764,15 +3765,12 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
 
   bool adjustAccountBalance(
     Account account,
-    double targetBalance, {
+    int targetBalance, {
     String note = '余额调整',
   }) {
     final currentBalance = accountBalance(account);
-    final difference = normalizeCurrencyAmount(
-      targetBalance - currentBalance,
-      account.currencyCode,
-    );
-    if (isZeroCurrencyAmount(difference, account.currencyCode)) {
+    final difference = targetBalance - currentBalance;
+    if (difference == 0) {
       return false;
     }
     final now = DateTime.now();
@@ -3788,9 +3786,11 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       rates: _exchangeRates,
     );
     if (rate == null) return false;
-    final baseAmount = normalizeCurrencyAmount(
-      difference.abs() * rate,
-      book.baseCurrencyCode,
+    final baseAmount = convertMinorUnitsByRate(
+      amount: difference.abs(),
+      sourceCurrencyCode: account.currencyCode,
+      targetCurrencyCode: book.baseCurrencyCode,
+      rate: rate,
     );
     _entries.insert(
       0,
@@ -3824,10 +3824,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   }
 
   /// 不生成交易,直接调整初始余额,使当前余额等于目标值。
-  void rebaseAccountBalance(Account account, double targetBalance) {
+  void rebaseAccountBalance(Account account, int targetBalance) {
     final currentBalance = accountBalance(account);
     final difference = targetBalance - currentBalance;
-    if (isZeroCurrencyAmount(difference, account.currencyCode)) {
+    if (difference == 0) {
       return;
     }
     final index = _accounts.indexWhere((item) => item.id == account.id);
@@ -3835,10 +3835,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       return;
     }
     _accounts[index] = _accounts[index].copyWith(
-      initialBalance: normalizeCurrencyAmount(
-        _accounts[index].initialBalance + difference,
-        account.currencyCode,
-      ),
+      initialBalance: _accounts[index].initialBalance + difference,
     );
     _persistAccounts();
     notifyListeners();
@@ -4087,7 +4084,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         .where((item) => item.id != categoryId)
         .toList();
     // 清理该分类在各账本/月份下的分类预算，避免残留孤儿键。
-    final nextCategoryBudgets = Map<String, double>.of(_categoryBudgets)
+    final nextCategoryBudgets = Map<String, int>.of(_categoryBudgets)
       ..removeWhere((key, _) => key.endsWith(':$categoryId'));
     final saved = await _runTrackedWrite(
       () => _repository.replaceAllLedgerData(
@@ -4189,7 +4186,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         .where((category) => category.id != sourceId)
         .toList();
     // 清理源分类的分类预算，避免残留孤儿键。
-    final nextCategoryBudgets = Map<String, double>.of(_categoryBudgets)
+    final nextCategoryBudgets = Map<String, int>.of(_categoryBudgets)
       ..removeWhere((key, _) => key.endsWith(':$sourceId'));
     final saved = await _runTrackedWrite(
       () => _repository.replaceAllLedgerData(
@@ -4564,9 +4561,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
           attachments: const <Attachment>[],
           entries: const <LedgerEntry>[],
           recurringRules: const <RecurringRule>[],
-          monthlyBudgets: const <String, double>{},
-          categoryBudgets: const <String, double>{},
-          dailyBudgets: const <String, double>{},
+          monthlyBudgets: const <String, int>{},
+          categoryBudgets: const <String, int>{},
+          dailyBudgets: const <String, int>{},
           exchangeRates: const <ExchangeRate>[],
         ),
       ),
@@ -4655,9 +4652,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   String exportDataJson() {
     final payload = <String, Object?>{
       'app': 'verifin',
+      // v6：所有金额改存 minor unit 整数（分/元/厘），不再用主单位 double。
       // v5：交易/退款到账日/周期规则日期改存「日历日键 + 当日秒偏移」，换时区不漂移。
       // v4：分类/标签带 bookId（账本内数据）。旧版备份仍可导入，见 importDataJson。
-      'version': 5,
+      'version': 6,
       'exportedAt': DateTime.now().toIso8601String(),
       'data': <String, Object?>{
         'ledgerBooks': _ledgerBooks.map((book) => book.toJson()).toList(),
@@ -4670,9 +4668,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         'attachments': _attachments.map((a) => a.toJson()).toList(),
         'recurringRules': _recurringRules.map((r) => r.toJson()).toList(),
         'exchangeRates': _exchangeRates.map((rate) => rate.toJson()).toList(),
-        'monthlyBudgets': Map<String, double>.from(_monthlyBudgets),
-        'categoryBudgets': Map<String, double>.from(_categoryBudgets),
-        'dailyBudgets': Map<String, double>.from(_dailyBudgets),
+        'monthlyBudgets': Map<String, int>.from(_monthlyBudgets),
+        'categoryBudgets': Map<String, int>.from(_categoryBudgets),
+        'dailyBudgets': Map<String, int>.from(_dailyBudgets),
         'budgetCycleStartDays': Map<String, int>.from(_budgetCycleStartDays),
         'profile': _profile.toJson(),
         'themePreference': _themePreference.name,
@@ -4806,9 +4804,11 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       throw const FormatException('备份版本格式不正确');
     }
     final version = (rawVersion as num?)?.toInt() ?? 1;
-    if (version < 1 || version > 5) {
+    if (version < 1 || version > 6) {
       throw FormatException('不支持的备份版本：$version');
     }
+    // v6 起金额存 minor unit 整数；v1–v5 是主单位 double，按各金额币种换算。
+    final legacyAmounts = version < 6;
 
     // 防御性拦截加密信封：它带 `app:'verifin'` 但只有密文、无任何数据键，若直接
     // 往下走会被当成「空备份」用默认数据覆盖并清库。加密备份必须先解密再导入。
@@ -4847,14 +4847,34 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         ? importedActiveBookId
         : defaultLedgerBookId;
 
-    var nextEntries = _decodeModelList<LedgerEntry>(
-      data['entries'],
-      LedgerEntry.fromJson,
-    );
+    // 账户先解码：旧备份的三层金额要按「来源账户币种 / 转入账户币种 / 账本本位币」
+    // 分别换算，只看交易币种会在 JPY/KWD 等不同 minor unit 的账本里差 10/100/1000 倍。
     final nextAccounts = _decodeModelList<Account>(
       data['accounts'],
-      Account.fromJson,
+      (json) => Account.fromJson(json, legacyAmounts: legacyAmounts),
     );
+    final accountCurrencies = <String, String>{
+      for (final account in nextAccounts) account.id: account.currencyCode,
+    };
+    final bookBaseCurrencyCodes = <String, String>{
+      for (final book in nextLedgerBooks) book.id: book.baseCurrencyCode,
+    };
+    String bookBaseCurrencyFor(Object? bookId) =>
+        bookBaseCurrencyCodes[bookId as String? ?? ''] ?? defaultCurrencyCode;
+    var nextEntries = _decodeModelList<LedgerEntry>(data['entries'], (json) {
+      if (!legacyAmounts) {
+        return LedgerEntry.fromJson(json);
+      }
+      final accountId = json['accountId'] as String?;
+      final toAccountId = json['toAccountId'] as String?;
+      return LedgerEntry.fromJson(
+        json,
+        legacyAmounts: true,
+        accountCurrencyCode: accountCurrencies[accountId],
+        toAccountCurrencyCode: accountCurrencies[toAccountId],
+        baseCurrencyCode: bookBaseCurrencyFor(json['bookId']),
+      );
+    });
     final nextAccountGroups = _decodeModelList<AccountGroup>(
       data['accountGroups'],
       AccountGroup.fromJson,
@@ -4886,17 +4906,38 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     var nextAttachments = importedAttachments;
     var nextRecurringRules = _decodeModelList<RecurringRule>(
       data['recurringRules'],
-      RecurringRule.fromJson,
+      (json) {
+        if (!legacyAmounts) {
+          return RecurringRule.fromJson(json);
+        }
+        final accountId = json['accountId'] as String?;
+        final toAccountId = json['toAccountId'] as String?;
+        return RecurringRule.fromJson(
+          json,
+          legacyAmounts: true,
+          accountCurrencyCode: accountCurrencies[accountId],
+          toAccountCurrencyCode: accountCurrencies[toAccountId],
+          baseCurrencyCode: bookBaseCurrencyFor(json['bookId']),
+        );
+      },
     );
     final nextExchangeRates = _decodeModelList<ExchangeRate>(
       data['exchangeRates'],
       ExchangeRate.fromJson,
     );
     final nextMonthlyBudgets = _bookScopedBudgets(
-      _decodeBudgets(data['monthlyBudgets']),
+      _decodeBudgets(
+        data['monthlyBudgets'],
+        bookBaseCurrencyCodes: bookBaseCurrencyCodes,
+        legacyAmounts: legacyAmounts,
+      ),
     );
     var nextCategoryBudgets = _bookScopedBudgets(
-      _decodeBudgets(data['categoryBudgets']),
+      _decodeBudgets(
+        data['categoryBudgets'],
+        bookBaseCurrencyCodes: bookBaseCurrencyCodes,
+        legacyAmounts: legacyAmounts,
+      ),
     );
 
     final nextBookIds = <String>[for (final book in nextLedgerBooks) book.id];
@@ -4944,7 +4985,11 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     );
     nextEntries.sort(_compareEntriesLatestFirst);
     // 按日预算键是纯 bookId（无日期前缀），无需 _bookScopedBudgets 迁移。
-    final nextDailyBudgets = _decodeBudgets(data['dailyBudgets']);
+    final nextDailyBudgets = _decodeBudgets(
+      data['dailyBudgets'],
+      bookBaseCurrencyCodes: bookBaseCurrencyCodes,
+      legacyAmounts: legacyAmounts,
+    );
     // 预算周期起始日（键为 bookId）：旧备份缺键回落空表（= 全部自然月）。
     final rawBudgetCycles = data['budgetCycleStartDays'];
     final nextBudgetCycleStartDays = <String, int>{
@@ -5079,9 +5124,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final oldEntries = List<LedgerEntry>.of(_entries);
     final oldRules = List<RecurringRule>.of(_recurringRules);
     final oldRates = List<ExchangeRate>.of(_exchangeRates);
-    final oldMonthlyBudgets = Map<String, double>.of(_monthlyBudgets);
-    final oldCategoryBudgets = Map<String, double>.of(_categoryBudgets);
-    final oldDailyBudgets = Map<String, double>.of(_dailyBudgets);
+    final oldMonthlyBudgets = Map<String, int>.of(_monthlyBudgets);
+    final oldCategoryBudgets = Map<String, int>.of(_categoryBudgets);
+    final oldDailyBudgets = Map<String, int>.of(_dailyBudgets);
     final oldBudgetCycleStartDays = Map<String, int>.of(_budgetCycleStartDays);
     final oldActiveBookId = _activeBookId;
     final oldProfile = _profile;
@@ -5111,6 +5156,95 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final oldAutoSuggestEnabled = _autoSuggestEnabled;
     final oldShowRunningBalance = _showRunningBalance;
     final oldHomeTrendConfig = _homeTrendConfig;
+
+    // 账目集合的版本切换只允许发生在「同步段」：自愈是纯内存同步操作，先算出
+    // 最终快照，再把账目集合恢复成旧值，只有 SQLite 整替成功后才换成新快照。
+    // 这样 await 期间不存在「新账目已在内存、库还没提交」的窗口，备份/小组件
+    // 等异步读取看到的始终是一致状态。
+    void restoreLedgerState() {
+      _ledgerBooks
+        ..clear()
+        ..addAll(oldBooks);
+      _activeBookId = oldActiveBookId;
+      _entries
+        ..clear()
+        ..addAll(oldEntries);
+      _accounts
+        ..clear()
+        ..addAll(oldAccounts);
+      _accountGroups
+        ..clear()
+        ..addAll(oldGroups);
+      _categories
+        ..clear()
+        ..addAll(oldCategories);
+      _tags
+        ..clear()
+        ..addAll(oldTags);
+      _attachments
+        ..clear()
+        ..addAll(oldAttachments);
+      _recurringRules
+        ..clear()
+        ..addAll(oldRules);
+      _exchangeRates
+        ..clear()
+        ..addAll(oldRates);
+      _monthlyBudgets
+        ..clear()
+        ..addAll(oldMonthlyBudgets);
+      _categoryBudgets
+        ..clear()
+        ..addAll(oldCategoryBudgets);
+      _dailyBudgets
+        ..clear()
+        ..addAll(oldDailyBudgets);
+      _budgetCycleStartDays
+        ..clear()
+        ..addAll(oldBudgetCycleStartDays);
+      _normalizeGroupOrder();
+    }
+
+    void applyLedgerSnapshot(LedgerDataSnapshot snapshot) {
+      _ledgerBooks
+        ..clear()
+        ..addAll(snapshot.books);
+      _entries
+        ..clear()
+        ..addAll(snapshot.entries);
+      _accounts
+        ..clear()
+        ..addAll(snapshot.accounts);
+      _accountGroups
+        ..clear()
+        ..addAll(snapshot.accountGroups);
+      _categories
+        ..clear()
+        ..addAll(snapshot.categories);
+      _tags
+        ..clear()
+        ..addAll(snapshot.tags);
+      _attachments
+        ..clear()
+        ..addAll(snapshot.attachments);
+      _recurringRules
+        ..clear()
+        ..addAll(snapshot.recurringRules);
+      _exchangeRates
+        ..clear()
+        ..addAll(snapshot.exchangeRates);
+      _monthlyBudgets
+        ..clear()
+        ..addAll(snapshot.monthlyBudgets);
+      _categoryBudgets
+        ..clear()
+        ..addAll(snapshot.categoryBudgets);
+      _dailyBudgets
+        ..clear()
+        ..addAll(snapshot.dailyBudgets);
+      _normalizeGroupOrder();
+    }
+
     try {
       _ledgerBooks
         ..clear()
@@ -5192,53 +5326,27 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       _syncRefundData();
       _healTagData();
       _healRecurringRules();
+      final importedSnapshot = _ledgerDataSnapshot();
+      // 预算周期起始日不进 LedgerDataSnapshot（属预算设置），自愈不回改它，
+      // 但 await 前同样要先回到旧值，成功后再换入。
+      final importedBudgetCycleStartDays = Map<String, int>.of(
+        _budgetCycleStartDays,
+      );
+      // await 前回到旧的一致状态；成功后再整体换入自愈后的新快照。
+      restoreLedgerState();
       final saved = await _runTrackedWrite(
-        () => _repository.replaceAllLedgerData(_ledgerDataSnapshot()),
+        () => _repository.replaceAllLedgerData(importedSnapshot),
       );
       if (!saved) {
         throw StateError('备份保存失败');
       }
-    } catch (error) {
-      _ledgerBooks
-        ..clear()
-        ..addAll(oldBooks);
-      _accounts
-        ..clear()
-        ..addAll(oldAccounts);
-      _accountGroups
-        ..clear()
-        ..addAll(oldGroups);
-      _categories
-        ..clear()
-        ..addAll(oldCategories);
-      _tags
-        ..clear()
-        ..addAll(oldTags);
-      _attachments
-        ..clear()
-        ..addAll(oldAttachments);
-      _entries
-        ..clear()
-        ..addAll(oldEntries);
-      _recurringRules
-        ..clear()
-        ..addAll(oldRules);
-      _exchangeRates
-        ..clear()
-        ..addAll(oldRates);
-      _monthlyBudgets
-        ..clear()
-        ..addAll(oldMonthlyBudgets);
-      _categoryBudgets
-        ..clear()
-        ..addAll(oldCategoryBudgets);
-      _dailyBudgets
-        ..clear()
-        ..addAll(oldDailyBudgets);
+      applyLedgerSnapshot(importedSnapshot);
       _budgetCycleStartDays
         ..clear()
-        ..addAll(oldBudgetCycleStartDays);
-      _activeBookId = oldActiveBookId;
+        ..addAll(importedBudgetCycleStartDays);
+      _activeBookId = nextActiveBookId;
+    } catch (error) {
+      restoreLedgerState();
       _profile = oldProfile;
       _themePreference = oldThemePreference;
       _themeColorPreference = oldThemeColorPreference;
@@ -5317,9 +5425,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     required List<LedgerEntry> entries,
     required List<RecurringRule> recurringRules,
     required List<ExchangeRate> exchangeRates,
-    required Map<String, double> monthlyBudgets,
-    required Map<String, double> categoryBudgets,
-    required Map<String, double> dailyBudgets,
+    required Map<String, int> monthlyBudgets,
+    required Map<String, int> categoryBudgets,
+    required Map<String, int> dailyBudgets,
   }) {
     void requireCurrency(String code, String field) {
       if (!CurrencyCatalog.isSupported(code)) {
@@ -5327,16 +5435,15 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       }
     }
 
-    void requireFinite(
-      num? value,
+    /// 金额已是 minor unit 整数；只校验正负与零值。
+    void requireAmount(
+      int? value,
       String field, {
       bool positive = false,
       bool nonNegative = false,
     }) {
       if (value == null) return;
-      if (!value.isFinite ||
-          (positive && value <= 0) ||
-          (nonNegative && value < 0)) {
+      if ((positive && value <= 0) || (nonNegative && value < 0)) {
         throw FormatException('$field 金额不合法');
       }
     }
@@ -5355,8 +5462,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         throw FormatException('账户 ${account.id} 引用了不存在的账本');
       }
       requireCurrency(account.currencyCode, '账户 ${account.id}');
-      requireFinite(account.initialBalance, '账户 ${account.id} 初始余额');
-      requireFinite(
+      requireAmount(account.initialBalance, '账户 ${account.id} 初始余额');
+      requireAmount(
         account.creditLimit,
         '账户 ${account.id} 信用额度',
         nonNegative: true,
@@ -5368,28 +5475,28 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         throw FormatException('交易 ${entry.id} 引用了不存在的账本');
       }
       requireCurrency(entry.currencyCode, '交易 ${entry.id}');
-      requireFinite(entry.amount, '交易 ${entry.id} 原币金额', positive: true);
-      requireFinite(
+      requireAmount(entry.amount, '交易 ${entry.id} 原币金额', positive: true);
+      requireAmount(
         entry.accountAmount,
         '交易 ${entry.id} 账户金额',
         nonNegative: true,
       );
-      requireFinite(
+      requireAmount(
         entry.toAccountAmount,
         '交易 ${entry.id} 转入金额',
         nonNegative: true,
       );
-      requireFinite(
+      requireAmount(
         entry.baseAmount,
         '交易 ${entry.id} 本位币金额',
         nonNegative: true,
       );
-      requireFinite(
+      requireAmount(
         entry.refundedBaseAmount,
         '交易 ${entry.id} 已退款金额',
         nonNegative: true,
       );
-      requireFinite(entry.fee, '交易 ${entry.id} 手续费', nonNegative: true);
+      requireAmount(entry.fee, '交易 ${entry.id} 手续费', nonNegative: true);
     }
 
     for (final rule in recurringRules) {
@@ -5397,18 +5504,18 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         throw FormatException('周期规则 ${rule.id} 引用了不存在的账本');
       }
       requireCurrency(rule.currencyCode, '周期规则 ${rule.id}');
-      requireFinite(rule.amount, '周期规则 ${rule.id} 原币金额', positive: true);
-      requireFinite(
+      requireAmount(rule.amount, '周期规则 ${rule.id} 原币金额', positive: true);
+      requireAmount(
         rule.accountAmount,
         '周期规则 ${rule.id} 账户金额',
         nonNegative: true,
       );
-      requireFinite(
+      requireAmount(
         rule.toAccountAmount,
         '周期规则 ${rule.id} 转入金额',
         nonNegative: true,
       );
-      requireFinite(
+      requireAmount(
         rule.baseAmount,
         '周期规则 ${rule.id} 本位币金额',
         nonNegative: true,
@@ -5427,7 +5534,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
           rate.currencyCode == rate.baseCurrencyCode) {
         throw FormatException('汇率 ${rate.id} 的币种方向不合法');
       }
-      requireFinite(rate.rateToBase, '汇率 ${rate.id}', positive: true);
+      if (!isValidExchangeRate(rate.rateToBase)) {
+        throw FormatException('汇率 ${rate.id} 不合法');
+      }
       final key =
           '${rate.bookId}:${rate.currencyCode}:${currencyDateKey(rate.effectiveDate)}';
       if (rate.id.isEmpty || !rateKeys.add(key)) {
@@ -5435,18 +5544,18 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       }
     }
 
-    for (final item in <Map<String, double>>[
+    for (final item in <Map<String, int>>[
       monthlyBudgets,
       categoryBudgets,
       dailyBudgets,
     ]) {
       for (final entry in item.entries) {
-        requireFinite(entry.value, '预算 ${entry.key}', nonNegative: true);
+        requireAmount(entry.value, '预算 ${entry.key}', nonNegative: true);
       }
     }
   }
 
-  double accountBalance(Account account) {
+  int accountBalance(Account account) {
     final cached = _accountBalanceCache ??= _computeAccountBalances();
     final value = cached[account.id];
     if (value != null) {
@@ -5460,19 +5569,18 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         balance += accountDeltaForEntry(entry, account.id);
       }
     }
-    // 按账户币种的 minor unit 消除连续加减产生的浮点残差。
-    return normalizeCurrencyAmount(balance, account.currencyCode);
+    return balance;
   }
 
   /// 一次遍历算出全部账户余额，供 [accountBalance] 复用。
   ///
   /// 逐账户调用是 O(账户数 × 交易数)，而首页、资产页、个人页和桌面小组件每次
   /// 重建都要取一遍全部余额。结果按账户币种归一，缓存由 [_invalidateDerivedViews] 失效。
-  Map<String, double> _computeAccountBalances() {
+  Map<String, int> _computeAccountBalances() {
     final accountsById = <String, Account>{
       for (final account in _accounts) account.id: account,
     };
-    final balances = <String, double>{
+    final balances = <String, int>{
       for (final account in _accounts) account.id: account.initialBalance,
     };
     for (final entry in _entries) {
@@ -5493,12 +5601,8 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
         }
       }
     }
-    return <String, double>{
-      for (final account in _accounts)
-        account.id: normalizeCurrencyAmount(
-          balances[account.id]!,
-          account.currencyCode,
-        ),
+    return <String, int>{
+      for (final account in _accounts) account.id: balances[account.id]!,
     };
   }
 

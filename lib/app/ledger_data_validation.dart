@@ -1,6 +1,6 @@
 import 'currency_catalog.dart';
-import 'currency_math.dart';
 import 'models.dart';
+import 'money.dart';
 
 enum LedgerDataValidationCode {
   duplicateId,
@@ -28,7 +28,6 @@ LedgerDataValidationIssue? validateLedgerEntries({
   required Iterable<Account> accounts,
   required Iterable<LedgerEntry> entries,
   bool allowMissingAccounts = false,
-  bool requireMinorUnitNormalization = false,
 }) {
   final booksById = <String, LedgerBook>{};
   for (final book in books) {
@@ -70,10 +69,8 @@ LedgerDataValidationIssue? validateLedgerEntries({
     accountsById[account.id] = account;
   }
 
-  bool positive(double? value) => value != null && value.isFinite && value > 0;
-  bool nonNegative(double value) => value.isFinite && value >= 0;
-  bool normalized(double value, String code) =>
-      value == normalizeCurrencyAmount(value, code);
+  bool positive(int? value) => value != null && value > 0;
+  bool nonNegative(int value) => value >= 0;
 
   final entryList = entries.toList(growable: false);
   final entriesById = <String, LedgerEntry>{};
@@ -134,7 +131,7 @@ LedgerDataValidationIssue? validateLedgerEntries({
       );
     }
     if (entry.type == EntryType.transfer) {
-      if (!isZeroCurrencyAmount(entry.baseAmount, book.baseCurrencyCode) ||
+      if (entry.baseAmount != 0 ||
           entry.accountId.isEmpty && entry.toAccountId?.isNotEmpty != true ||
           account != null && entry.currencyCode != account.currencyCode ||
           entry.accountId.isEmpty &&
@@ -150,24 +147,6 @@ LedgerDataValidationIssue? validateLedgerEntries({
         entry.fee != 0) {
       return LedgerDataValidationIssue(
         LedgerDataValidationCode.invalidEntryShape,
-        entry.id,
-      );
-    }
-    if (requireMinorUnitNormalization &&
-        (!normalized(entry.amount, entry.currencyCode) ||
-            entry.accountAmount != null &&
-                account != null &&
-                !normalized(entry.accountAmount!, account.currencyCode) ||
-            entry.toAccountAmount != null &&
-                toAccount != null &&
-                !normalized(entry.toAccountAmount!, toAccount.currencyCode) ||
-            !normalized(entry.baseAmount, book.baseCurrencyCode) ||
-            !normalized(
-              entry.fee,
-              account?.currencyCode ?? entry.currencyCode,
-            ))) {
-      return LedgerDataValidationIssue(
-        LedgerDataValidationCode.invalidAmount,
         entry.id,
       );
     }
@@ -192,25 +171,24 @@ LedgerDataValidationIssue? validateLedgerEntries({
   }
   for (final item in refundsByExpense.entries) {
     final expense = entriesById[item.key]!;
-    final originalTotal = item.value.fold<double>(
+    final originalTotal = item.value.fold<int>(
       0,
       (sum, refund) => sum + refund.amount,
     );
-    if (originalTotal >
-        expense.amount + currencyAmountTolerance(expense.currencyCode)) {
+    if (originalTotal > expense.amount) {
       return LedgerDataValidationIssue(
         LedgerDataValidationCode.refundExceedsExpense,
         expense.id,
       );
     }
-    final settledBase = item.value
-        .where((refund) => refund.settledAt != null)
-        .fold<double>(0, (sum, refund) => sum + refund.baseAmount)
-        .clamp(0.0, expense.baseAmount)
-        .toDouble();
-    final book = booksById[expense.bookId]!;
-    if ((expense.refundedBaseAmount - settledBase).abs() >=
-        currencyAmountTolerance(book.baseCurrencyCode)) {
+    final settledBase = clampMinorUnits(
+      item.value
+          .where((refund) => refund.settledAt != null)
+          .fold<int>(0, (sum, refund) => sum + refund.baseAmount),
+      0,
+      expense.baseAmount,
+    );
+    if (expense.refundedBaseAmount != settledBase) {
       return LedgerDataValidationIssue(
         LedgerDataValidationCode.staleRefundCache,
         expense.id,

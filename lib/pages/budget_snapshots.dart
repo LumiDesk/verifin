@@ -21,9 +21,9 @@ String _budgetPeriodLabel(
 
 (String, String, IconData) _budgetInsight({
   required AppLocalizations l10n,
-  required double budget,
-  required double expense,
-  required double remaining,
+  required int budget,
+  required int expense,
+  required int remaining,
   required double ratio,
   required int remainingDays,
 }) {
@@ -54,7 +54,9 @@ String _budgetPeriodLabel(
   if (remainingDays > 0) {
     return (
       l10n.budgetTipOkTitle,
-      l10n.budgetTipOkDesc(formatAmount(remaining / remainingDays)),
+      l10n.budgetTipOkDesc(
+        formatAmount(roundMinorUnitsDivision(remaining, remainingDays)),
+      ),
       Icons.check_circle_outline,
     );
   }
@@ -74,15 +76,15 @@ class CategoryBudgetSnapshot {
   });
 
   final Category category;
-  final double spent;
-  final double budget;
-  final double previousSpent;
+  final int spent;
+  final int budget;
+  final int previousSpent;
 
   bool get hasBudget => budget > 0;
 
-  double get remaining => budget - spent;
+  int get remaining => budget - spent;
 
-  double get ratio => hasBudget ? spent / budget : 0;
+  double get ratio => hasBudget ? spent / budget : 0.0;
 
   double get progress => hasBudget ? ratio.clamp(0, 1).toDouble() : 0;
 
@@ -101,12 +103,12 @@ class BudgetMonthSnapshot {
   });
 
   final DateTime month;
-  final double budget;
-  final double expense;
+  final int budget;
+  final int expense;
 
-  double get remaining => budget - expense;
+  int get remaining => budget - expense;
 
-  double get ratio => budget <= 0 ? 0 : expense / budget;
+  double get ratio => budget <= 0 ? 0.0 : expense / budget;
 
   bool get overBudget => budget > 0 && expense > budget;
 }
@@ -118,7 +120,7 @@ List<BudgetMonthSnapshot> _budgetMonthSnapshots({
 }) {
   // 一次遍历把所有支出按「预算键月」分桶，避免每个月各扫一遍全部交易。
   final startDay = controller.budgetCycleStartDay;
-  final expenseByKeyMonth = <DateTime, double>{};
+  final expenseByKeyMonth = <DateTime, int>{};
   for (final entry in controller.entries) {
     // 预算口径：跳过标记「不计入预算」的交易。
     if (!countsTowardBudget(entry)) {
@@ -155,7 +157,7 @@ List<CategoryBudgetSnapshot> computeCategoryBudgetSnapshots({
   final all = controller.categories;
   // 分类查找表只建一次，避免每笔支出都重建整张表。
   final categoryIndexById = categoryIndex(all);
-  void accumulate(Map<String, double> into, List<LedgerEntry> source) {
+  void accumulate(Map<String, int> into, List<LedgerEntry> source) {
     // countsTowardBudget 同时覆盖「是支出」与「未标记不计入预算」两个条件。
     for (final entry in source.where(countsTowardBudget)) {
       final chain = <String>[
@@ -172,9 +174,9 @@ List<CategoryBudgetSnapshot> computeCategoryBudgetSnapshots({
     }
   }
 
-  final spentByCategory = <String, double>{};
+  final spentByCategory = <String, int>{};
   accumulate(spentByCategory, monthEntries);
-  final previousSpentByCategory = <String, double>{};
+  final previousSpentByCategory = <String, int>{};
   accumulate(previousSpentByCategory, previousMonthEntries);
 
   final snapshots = controller
@@ -246,7 +248,7 @@ int _categoryBudgetSortRank(CategoryBudgetSnapshot snapshot) {
 /// 与上一周期的支出差额标签。[cyclic] 时用「上期」措辞，自然月用「上月」。
 String _expenseDeltaLabel(
   AppLocalizations l10n,
-  double delta, {
+  int delta, {
   required bool cyclic,
 }) {
   if (isZeroAmount(delta)) {
