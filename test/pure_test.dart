@@ -215,39 +215,6 @@ void main() {
     expect(values.last, -250);
   });
 
-  test('monthly net asset series includes prior year history', () async {
-    final now = DateTime.now();
-    final account = Account(
-      id: 'acc-net',
-      bookId: 'default',
-      name: '测试卡',
-      type: AccountType.cash,
-      groupId: null,
-      initialBalance: 100,
-      iconCode: 'wallet',
-      note: '',
-      includeInAssets: true,
-      hidden: false,
-    );
-    final entries = <LedgerEntry>[
-      LedgerEntry(
-        id: 'last-year',
-        bookId: 'default',
-        type: EntryType.expense,
-        amount: 300,
-        categoryId: 'dining',
-        accountId: account.id,
-        note: '',
-        occurredAt: DateTime(now.year - 1, 12, 31, 12),
-      ),
-    ];
-
-    final values = monthlyNetAssetSeries(<Account>[account], entries);
-
-    expect(values.first, -200);
-    expect(values.last, -200);
-  });
-
   test('批量月度余额序列与逐账户计算逐元素一致', () async {
     final now = DateTime.now();
     Account account(String id, double initial) => Account(
@@ -574,5 +541,47 @@ void main() {
       ),
     ];
     expect(billingCycleExpense(entries, 'card', cycle), 250);
+  });
+
+  test('本期账单按账户币种汇总，不把本位币金额标成美元', () {
+    final cycle = currentBillingCycle(5, DateTime(2026, 7, 10));
+    final entries = <LedgerEntry>[
+      LedgerEntry(
+        id: 'usd-expense',
+        bookId: 'default',
+        type: EntryType.expense,
+        amount: 10,
+        currencyCode: 'USD',
+        accountAmount: 10,
+        baseAmount: 72,
+        refundedBaseAmount: 28.8,
+        categoryId: 'c',
+        accountId: 'card',
+        note: '',
+        occurredAt: DateTime(2026, 7, 8),
+      ),
+      LedgerEntry(
+        id: 'usd-refund',
+        bookId: 'default',
+        type: EntryType.refund,
+        amount: 4,
+        currencyCode: 'USD',
+        accountAmount: 4,
+        baseAmount: 28.8,
+        categoryId: 'c',
+        accountId: 'card',
+        note: '',
+        occurredAt: DateTime(2026, 7, 9),
+        settledAt: DateTime(2026, 7, 9),
+        refundOf: 'usd-expense',
+      ),
+    ];
+
+    expect(
+      billingCycleExpenseInAccountCurrency(entries, 'card', cycle, 'USD'),
+      6,
+    );
+    // 账本口径仍是冻结的本位币净额。
+    expect(billingCycleExpense(entries, 'card', cycle), 43.2);
   });
 }

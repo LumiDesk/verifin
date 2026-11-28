@@ -380,6 +380,18 @@ abstract class AppLocalizations {
   /// **'删除'**
   String get commonDelete;
 
+  /// No description provided for @commonExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开'**
+  String get commonExpand;
+
+  /// No description provided for @commonCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get commonCollapse;
+
   /// 页头返回按钮 tooltip
   ///
   /// In zh, this message translates to:
@@ -6626,6 +6638,12 @@ abstract class AppLocalizations {
   /// **'识别失败'**
   String get captureEntryFailedTitle;
 
+  /// No description provided for @captureEntryFailedMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别没有完成，请稍后重试。详情已写入软件日志。'**
+  String get captureEntryFailedMessage;
+
   /// No description provided for @uploadingWebdav.
   ///
   /// In zh, this message translates to:
@@ -6817,6 +6835,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'导入预览'**
   String get importPreviewTitle;
+
+  /// No description provided for @importDuplicatesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到 {count} 笔疑似已导入'**
+  String importDuplicatesTitle(int count);
+
+  /// No description provided for @importDuplicatesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这些交易与现有账目在日期、金额、账户、分类和备注上完全一致，已默认排除；如果确认是新消费，可点右侧「全部包含」。'**
+  String get importDuplicatesHint;
+
+  /// No description provided for @importDuplicatesIncludeAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部包含'**
+  String get importDuplicatesIncludeAll;
 
   /// No description provided for @importPreviewTargetBook.
   ///
@@ -7483,6 +7519,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'测试通知发送失败，请检查通知权限和系统后台限制后重试。'**
   String get reminderTestFailed;
+
+  /// No description provided for @reminderScheduleFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'提醒设置已保存，但系统没有接受通知排程。请检查通知与精确闹钟权限，或先用「发送测试通知」确认。'**
+  String get reminderScheduleFailed;
 
   /// No description provided for @cropAdjustHint.
   ///

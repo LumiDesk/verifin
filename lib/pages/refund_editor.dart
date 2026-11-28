@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/id_generator.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
@@ -305,9 +306,7 @@ class _RefundSheetState extends State<_RefundSheet> {
   @override
   void initState() {
     super.initState();
-    _refundId =
-        widget.existing?.id ??
-        'entry_refund_${DateTime.now().microsecondsSinceEpoch}';
+    _refundId = widget.existing?.id ?? newEntityId('entry_refund');
   }
 
   @override

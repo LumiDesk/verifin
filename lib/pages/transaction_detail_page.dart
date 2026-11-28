@@ -947,7 +947,8 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       _keepSingleSidedTransfer = false;
       final controller = VeriFinScope.of(context);
       if (controller.categoryById(_categoryId).type != _type) {
-        _categoryId = controller.categoriesForType(_type).first.id;
+        final typeCategories = controller.categoriesForType(_type);
+        _categoryId = typeCategories.isEmpty ? '' : typeCategories.first.id;
       }
       _normalizeTransferAccounts(controller.accounts);
       if (_type == EntryType.transfer) {

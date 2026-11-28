@@ -7,6 +7,13 @@ import '../account_icon_assets.dart';
 import 'ledger_book.dart';
 import 'currency.dart';
 
+/// 「无分组」的持久化哨兵。
+///
+/// 历史数据同时存在 `null` 与 `'ungrouped'` 两种表示；读取处一律用
+/// `account.groupId ?? ungroupedAccountGroupId`，新写入保持现有哨兵以兼容旧备份。
+/// 不要再在调用点写裸字符串，避免拼写错误与「同一概念两套判断」。
+const String ungroupedAccountGroupId = 'ungrouped';
+
 enum AccountType {
   onlinePayment,
   // 信用账户：花呗 / 白条等有额度、账单日、还款、但无实体卡号的信用类账户。

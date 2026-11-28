@@ -1,5 +1,6 @@
 // 信用类账户（信用卡 / 信用账户）的纯函数：账单日/还款日推进、额度与本期账单。
 
+import 'currency_math.dart';
 import 'ledger_math.dart';
 import 'models.dart';
 
@@ -74,4 +75,49 @@ double billingCycleExpense(
             !dateOnly(entry.occurredAt).isAfter(end),
       )
       .fold<double>(0, (sum, entry) => sum + entry.netAmount);
+}
+
+/// 指定账单周期内、按**账户币种**计的消费与已到账退款净额。
+///
+/// [billingCycleExpense] 汇总的是冻结本位币金额，用于账本口径统计；信用卡
+/// 「本期账单」展示的是该卡要还的钱，必须用账户实际金额，否则 CNY 账本里的
+/// USD 卡会把 72 CNY 显示成 USD 72。
+double billingCycleExpenseInAccountCurrency(
+  Iterable<LedgerEntry> entries,
+  String accountId,
+  DateWindow cycle,
+  String accountCurrencyCode,
+) {
+  final start = dateOnly(cycle.start);
+  final end = dateOnly(cycle.end);
+  bool inCycle(LedgerEntry entry) =>
+      !dateOnly(entry.occurredAt).isBefore(start) &&
+      !dateOnly(entry.occurredAt).isAfter(end);
+  final expenses = entries
+      .where(
+        (entry) =>
+            entry.type == EntryType.expense &&
+            entry.accountId == accountId &&
+            inCycle(entry),
+      )
+      .toList(growable: false);
+  final expenseIds = <String>{for (final entry in expenses) entry.id};
+  var total = expenses.fold<double>(
+    0,
+    (sum, entry) => sum + (entry.accountAmount ?? entry.amount),
+  );
+  for (final entry in entries) {
+    if (entry.type != EntryType.refund ||
+        entry.settledAt == null ||
+        entry.accountId != accountId ||
+        entry.refundOf == null ||
+        !expenseIds.contains(entry.refundOf)) {
+      continue;
+    }
+    total -= entry.accountAmount ?? entry.amount;
+  }
+  if (total < 0) {
+    return 0;
+  }
+  return normalizeCurrencyAmount(total, accountCurrencyCode);
 }

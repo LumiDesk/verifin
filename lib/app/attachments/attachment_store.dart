@@ -83,6 +83,12 @@ abstract interface class AttachmentStore {
 
   /// 备份/恢复用的临时目录（缓存 zip、解密产物）。所有文件用完即删。
   Future<Directory> ensureCacheDirectory();
+
+  /// 清理备份/恢复留在缓存目录里的临时文件。
+  ///
+  /// 加密备份会先写明文 zip、恢复会先解出明文目录；正常路径会删，但进程被杀
+  /// 时可能残留。冷启动调用一次，避免明文副本长期留在设备上。
+  Future<void> purgeCache();
 }
 
 /// 生产实现：附件字节落在应用私有支持目录下的普通文件。
@@ -265,6 +271,14 @@ class FileAttachmentStore implements AttachmentStore {
     return dir;
   }
 
+  @override
+  Future<void> purgeCache() async {
+    final dir = await ensureCacheDirectory();
+    await for (final entity in dir.list(followLinks: false)) {
+      await entity.delete(recursive: true);
+    }
+  }
+
   String _pathFor(String id) =>
       p.join(_root.path, requireValidAttachmentId(id));
 
@@ -422,5 +436,16 @@ class InMemoryAttachmentStore implements AttachmentStore {
     final dir = await Directory.systemTemp.createTemp('verifin_test_cache_');
     _cacheDirectory = dir;
     return dir;
+  }
+
+  @override
+  Future<void> purgeCache() async {
+    final cached = _cacheDirectory;
+    if (cached == null || !await cached.exists()) {
+      return;
+    }
+    await for (final entity in cached.list(followLinks: false)) {
+      await entity.delete(recursive: true);
+    }
   }
 }

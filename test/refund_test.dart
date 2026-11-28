@@ -33,6 +33,36 @@ void main() {
         occurredAt: DateTime(2026, 7, 4),
       );
 
+  test('多笔退款缓存按本位币最小单位归一，不留浮点尾差', () async {
+    final controller = await makeController();
+    final bookId = controller.activeBook.id;
+    controller
+      ..addAccount(account('A', bookId, 10))
+      ..addEntry(expense(bookId, amount: 0.3));
+
+    controller.addRefund(
+      expenseId: 'e1',
+      amount: 0.1,
+      accountId: 'A',
+      initiatedAt: DateTime(2026, 7, 4),
+      settledAt: DateTime(2026, 7, 5),
+      baseAmount: 0.1,
+    );
+    controller.addRefund(
+      expenseId: 'e1',
+      amount: 0.2,
+      accountId: 'A',
+      initiatedAt: DateTime(2026, 7, 4),
+      settledAt: DateTime(2026, 7, 6),
+      baseAmount: 0.2,
+    );
+
+    final saved = controller.entries.firstWhere((entry) => entry.id == 'e1');
+    expect(saved.refundedBaseAmount, 0.3);
+    expect(saved.netBaseAmount, 0);
+    controller.dispose();
+  });
+
   test('跨账户退款：原账户扣全额、到账账户单独入账', () async {
     final controller = await makeController();
     final bookId = controller.activeBook.id;

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/backup/import/duplicate_detector.dart';
 import 'package:verifin/app/backup/payment_import.dart';
 import 'package:verifin/app/models.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
@@ -94,6 +95,31 @@ Future<_Holder> _openPreview(
 
 void main() {
   useTestDatabases();
+
+  test('重复导入检测按日期/金额/账户/分类/备注比对', () {
+    LedgerEntry entry(String id, {String note = '午饭'}) => LedgerEntry(
+      id: id,
+      bookId: 'default',
+      type: EntryType.expense,
+      amount: 12.5,
+      categoryId: 'dining',
+      accountId: 'cash',
+      note: note,
+      occurredAt: DateTime(2026, 2, 1, 12, 30),
+    );
+
+    final duplicates = findDuplicateImportEntryIds(
+      imported: <LedgerEntry>[
+        entry('new-1'),
+        entry('new-2', note: '打车'),
+      ],
+      existing: <LedgerEntry>[entry('old-1')],
+      accountNames: const <String, String>{'cash': '现金'},
+      categoryLabels: const <String, String>{'dining': '餐饮'},
+    );
+
+    expect(duplicates, <String>{'new-1'});
+  });
 
   group('parsePlatformImport（只解析不落库）', () {
     test('解析返回计划但不修改账本', () async {
@@ -431,6 +457,26 @@ void main() {
         holder.result!.entries.every((e) => e.accountId == 'cash1'),
         isTrue,
       );
+    });
+
+    testWidgets('同一账单再次导入时默认排除疑似重复交易', (tester) async {
+      final controller = await makeController();
+      final plan = controller.parsePlatformImport(
+        ImportPlatform.csvTemplate,
+        _csvBytes(_csv),
+      );
+      final applied = await controller.applyImportEntries(
+        entries: plan.entries,
+        candidateAccounts: plan.newAccounts,
+        candidateCategories: plan.newCategories,
+      );
+      expect(applied, isTrue);
+
+      await _openPreview(tester, controller, plan);
+
+      expect(find.textContaining('疑似已导入'), findsOneWidget);
+      // 两笔都默认排除，确认按钮应显示「未选择」而不是可导入 2 笔。
+      expect(find.text('确认导入（2）'), findsNothing);
     });
 
     testWidgets('异币种账户不出现在映射候选里', (tester) async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/backup/import/duplicate_detector.dart';
 import '../app/backup/transaction_import.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_math.dart';
@@ -58,13 +59,17 @@ class ImportPreviewPage extends StatefulWidget {
 
 class _ImportPreviewPageState extends State<ImportPreviewPage> {
   final EditorExitController _exitController = EditorExitController();
-  late final String _initialFingerprint;
+  String? _initialFingerprint;
   ImportPreviewResult? _savedResult;
   late final List<LedgerEntry> _entries = List<LedgerEntry>.of(
     widget.plan.entries,
   )..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
   final Set<String> _excluded = <String>{};
+
+  /// 与现有账目指纹相同、默认排除的导入条目。
+  Set<String> _duplicateIds = <String>{};
+  bool _duplicatesInitialized = false;
 
   // 映射：待新建账户/分类 id → 改后的名称（默认原名）。
   late final Map<String, String> _accountName = <String, String>{
@@ -101,7 +106,8 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
   @override
   void initState() {
     super.initState();
-    _initialFingerprint = _draftFingerprint;
+    // 指纹必须在「疑似重复默认排除」之后才建立，否则首次 build 就会被判成
+    // 有未保存修改（用户什么都没做，返回却弹确认）。
   }
 
   Iterable<LedgerEntry> get _rootEntries =>
@@ -535,6 +541,26 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
 
     // 账户/分类/标签映射会改变 _resolved 的结果；用低成本的签名缓存分组，
     // 避免勾选或滚动时反复 copyWith 整份账单。
+    if (!_duplicatesInitialized) {
+      _duplicatesInitialized = true;
+      final duplicateAccounts = _mergedAccounts(existingAccounts);
+      final duplicateCategories = _mergedCategories(existingCategories);
+      _duplicateIds = findDuplicateImportEntryIds(
+        imported: _rootEntries.map(_resolved),
+        existing: controller.entries,
+        accountNames: <String, String>{
+          for (final account in duplicateAccounts) account.id: account.name,
+        },
+        categoryLabels: <String, String>{
+          for (final category in duplicateCategories)
+            category.id: category.label,
+        },
+      );
+      _excluded.addAll(_duplicateIds);
+      _initialFingerprint ??= _draftFingerprint;
+    }
+    _initialFingerprint ??= _draftFingerprint;
+
     final displaySignature = Object.hash(
       identityHashCode(_rootEntries),
       Object.hashAll(
@@ -615,6 +641,42 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
                           skipped: widget.plan.errorCount,
                           onViewSkipped: _showSkippedRows,
                         ),
+                      if (_duplicateIds.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        VeriCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                l10n.importDuplicatesTitle(
+                                  _duplicateIds.length,
+                                ),
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.importDuplicatesHint,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.6),
+                                    ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () => setState(
+                                    () => _excluded.removeAll(_duplicateIds),
+                                  ),
+                                  child: Text(l10n.importDuplicatesIncludeAll),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (widget
                           .plan
                           .exchangeRateCandidates

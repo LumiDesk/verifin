@@ -915,14 +915,17 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<void> _pickAccountGroup(Account account) async {
     final controller = VeriFinScope.of(context);
     final groups = controller.accountGroups;
-    final values = <String>['ungrouped', ...groups.map((group) => group.id)];
+    final values = <String>[
+      ungroupedAccountGroupId,
+      ...groups.map((group) => group.id),
+    ];
     final selected = await showOptionSheet<String>(
       context: context,
       title: AppLocalizations.of(context).accountGroupPickerTitle,
       values: values,
-      selected: account.groupId ?? 'ungrouped',
+      selected: account.groupId ?? ungroupedAccountGroupId,
       labelOf: (value) {
-        if (value == 'ungrouped') {
+        if (value == ungroupedAccountGroupId) {
           return AppLocalizations.of(context).assetsUngrouped;
         }
         return groups.firstWhere((group) => group.id == value).name;
@@ -1296,10 +1299,11 @@ class _CreditSummaryCard extends StatelessWidget {
             _CreditStat(
               label: l10n.currentBillLabel,
               value: formatUserMoney(
-                billingCycleExpense(
+                billingCycleExpenseInAccountCurrency(
                   entries,
                   account.id,
                   currentBillingCycle(statementDay, DateTime.now()),
+                  account.currencyCode,
                 ),
                 account.currencyCode,
               ),
