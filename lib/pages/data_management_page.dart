@@ -1658,10 +1658,15 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
       // 先只解析、不落库，进入导入预览页让用户核对 / 排除 / 编辑后再确认。
-      var plan = controller.parsePlatformImport(platform, bytes);
+      // 文件解码只做一次；缺汇率时补完只重建计划（纯内存），不重新解析整份账单。
+      final parsed = await controller.parsePlatformImportRecordsAsync(
+        platform,
+        bytes,
+      );
       if (!context.mounted) {
         return;
       }
+      var plan = controller.buildPlatformImportPlanFromParsed(parsed);
       final rateOverrides = await _resolveImportRates(
         context,
         controller,
@@ -1671,9 +1676,8 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
       if (rateOverrides.isNotEmpty) {
-        plan = controller.parsePlatformImport(
-          platform,
-          bytes,
+        plan = controller.buildPlatformImportPlanFromParsed(
+          parsed,
           rateOverrides: rateOverrides,
         );
       }

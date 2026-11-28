@@ -20,7 +20,7 @@ void main() {
       name: '测试信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -500,
+      initialBalance: -50000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -32,7 +32,7 @@ void main() {
       name: '测试储蓄卡',
       type: AccountType.debitCard,
       groupId: null,
-      initialBalance: 1000,
+      initialBalance: 100000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
@@ -43,7 +43,7 @@ void main() {
       ..addAccount(bank)
       ..setDefaultAccountId(bank.id);
 
-    expect(controller.accountBalance(card), -500);
+    expect(controller.accountBalance(card), -50000);
 
     await tester.pumpWidget(
       VeriFinScope(
@@ -81,12 +81,12 @@ void main() {
 
     // 欠款被抵消，储蓄卡扣款。
     expect(controller.accountBalance(card), 0);
-    expect(controller.accountBalance(bank), 500);
+    expect(controller.accountBalance(bank), 50000);
     final repayment = controller.entries.firstWhere(
       (entry) =>
           entry.type == EntryType.transfer && entry.toAccountId == card.id,
     );
-    expect(repayment.amount, 500);
+    expect(repayment.amount, 50000);
     expect(repayment.accountId, bank.id);
     // 用真实转账分类（非空），列表不会回退成「已删除分类」。
     final transferCategoryIds = controller
@@ -106,7 +106,7 @@ void main() {
       name: '花呗',
       type: AccountType.creditAccount,
       groupId: null,
-      initialBalance: -300,
+      initialBalance: -30000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
@@ -155,7 +155,7 @@ void main() {
           entry.type == EntryType.transfer && entry.toAccountId == card.id,
     );
     expect(repayment.accountId, '');
-    expect(repayment.amount, 300);
+    expect(repayment.amount, 30000);
 
     // 无账户代还仍可在交易详情中识别来源和转入账户，不能被归一化成首个账户或清空转入端。
     await tester.pumpWidget(
@@ -180,7 +180,7 @@ void main() {
       name: '测试信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -500,
+      initialBalance: -50000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -192,7 +192,7 @@ void main() {
       name: '测试储蓄卡',
       type: AccountType.debitCard,
       groupId: null,
-      initialBalance: 1000,
+      initialBalance: 100000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
@@ -234,7 +234,7 @@ void main() {
 
     expect(find.byType(CreditRepaymentPage), findsNothing);
     expect(controller.entries, isEmpty);
-    expect(controller.accountBalance(card), -500);
+    expect(controller.accountBalance(card), -50000);
   });
 
   testWidgets('重选同一天不算改动，返回不弹未保存确认', (WidgetTester tester) async {
@@ -246,7 +246,7 @@ void main() {
       name: '测试信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -500,
+      initialBalance: -50000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -258,7 +258,7 @@ void main() {
       name: '测试储蓄卡',
       type: AccountType.debitCard,
       groupId: null,
-      initialBalance: 1000,
+      initialBalance: 100000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,

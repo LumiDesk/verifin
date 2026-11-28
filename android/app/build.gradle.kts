@@ -23,10 +23,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "top.talyra42.verifin"
         // 标准 runner：设备侧冒烟与 `flutter test integration_test/` 都靠它发现用例。
-        // 仪器测试不进 CI（见 .github/workflows/ci.yml 的说明），按
+        // 仪器测试不进 CI（见 .github/workflows/flutter.yml 的说明），按
         // docs/dev/android-development.md 手动执行。
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // You can update the following values to match your application needs.

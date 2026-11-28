@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'amount_format.dart';
 import 'ledger_math.dart';
 import 'currency_math.dart';
 import 'models.dart';
+import 'money.dart';
 import '../l10n/app_localizations.dart';
 
 List<String> monthAxisLabels(DateTime month) {
@@ -16,21 +18,25 @@ List<String> monthAxisLabels(DateTime month) {
   ];
 }
 
-List<String> reportAxisLabels(double maxValue) {
-  final top = maxValue <= 0 ? 100 : maxValue;
-  return <String>['0', _formatAxisAmount(top / 2), _formatAxisAmount(top)];
+/// 金额趋势图纵轴刻度（入参为 minor unit 整数）。
+List<String> reportAxisLabels(int maxMinorUnits) {
+  final top = maxMinorUnits <= 0 ? 10000 : maxMinorUnits;
+  final half = top ~/ 2;
+  return <String>['0', _formatAxisAmount(half), _formatAxisAmount(top)];
 }
 
-String _formatAxisAmount(num value, {String? currencyCode}) {
-  final abs = value.abs();
-  if (abs >= 10000) {
-    final compact = value / 10000;
+String _formatAxisAmount(int minorUnits, {String? currencyCode}) {
+  final code = currencyCode ?? activeBaseCurrencyCode;
+  final factor = currencyMinorFactor(code);
+  final abs = minorUnits.abs();
+  if (abs >= 10000 * factor) {
+    final compact = minorUnits / (10000 * factor);
     final decimals = compact.abs() >= 10 || compact % 1 == 0 ? 0 : 1;
     return '${compact.toStringAsFixed(decimals)}w';
   }
   return currencyCode == null
-      ? formatAmount(value)
-      : formatCurrencyNumber(value, currencyCode);
+      ? formatAmount(minorUnits)
+      : formatCurrencyNumber(minorUnits, currencyCode);
 }
 
 String twoDigitYear(int year) => (year % 100).toString().padLeft(2, '0');
@@ -48,12 +54,12 @@ int isoWeekNumber(DateTime date) {
 
 /// 当月每日余额:基线包含本月之前的全部历史流水,余额保留正负号。
 
-List<double> accountBalanceSeries(Account account, List<LedgerEntry> entries) {
+List<int> accountBalanceSeries(Account account, List<LedgerEntry> entries) {
   final now = DateTime.now();
   final days = DateUtils.getDaysInMonth(now.year, now.month);
   final monthStart = DateTime(now.year, now.month);
   var runningBalance = account.initialBalance;
-  final dailyDeltas = List<double>.filled(days, 0);
+  final dailyDeltas = List<int>.filled(days, 0);
   for (final entry in entries) {
     final delta = accountDeltaForEntry(entry, account.id);
     if (delta == 0) {
@@ -66,7 +72,7 @@ List<double> accountBalanceSeries(Account account, List<LedgerEntry> entries) {
       dailyDeltas[effectDate.day - 1] += delta;
     }
   }
-  final values = List<double>.filled(days, 0);
+  final values = List<int>.filled(days, 0);
   for (var i = 0; i < days; i += 1) {
     runningBalance += dailyDeltas[i];
     values[i] = runningBalance;
@@ -76,7 +82,7 @@ List<double> accountBalanceSeries(Account account, List<LedgerEntry> entries) {
 
 /// 今年逐月月末余额:基线包含往年全部流水,余额保留正负号。
 
-List<double> accountMonthlyBalanceSeries(
+List<int> accountMonthlyBalanceSeries(
   Account account,
   List<LedgerEntry> entries,
 ) {
@@ -88,17 +94,17 @@ List<double> accountMonthlyBalanceSeries(
 /// 今年逐月月末余额(全部账户一次遍历):每个账户的 12 期结果必须与逐个账户调用
 /// [accountMonthlyBalanceSeries] 完全一致——同样的往年基线、月份增量与输出口径。
 
-Map<String, List<double>> accountMonthlyBalanceSeriesBatch(
+Map<String, List<int>> accountMonthlyBalanceSeriesBatch(
   List<Account> accounts,
   List<LedgerEntry> entries,
 ) {
   final now = DateTime.now();
   final yearStart = DateTime(now.year);
-  final baselines = <String, double>{
+  final baselines = <String, int>{
     for (final account in accounts) account.id: account.initialBalance,
   };
-  final monthlyDeltas = <String, List<double>>{
-    for (final account in accounts) account.id: List<double>.filled(12, 0),
+  final monthlyDeltas = <String, List<int>>{
+    for (final account in accounts) account.id: List<int>.filled(12, 0),
   };
   for (final entry in entries) {
     final effectDate = accountEffectDate(entry);
@@ -128,11 +134,11 @@ Map<String, List<double>> accountMonthlyBalanceSeriesBatch(
       }
     }
   }
-  final result = <String, List<double>>{};
+  final result = <String, List<int>>{};
   for (final account in accounts) {
     final deltas = monthlyDeltas[account.id]!;
     var runningBalance = baselines[account.id]!;
-    final values = List<double>.filled(12, 0);
+    final values = List<int>.filled(12, 0);
     for (var month = 0; month < 12; month += 1) {
       runningBalance += deltas[month];
       values[month] = runningBalance;
@@ -142,58 +148,15 @@ Map<String, List<double>> accountMonthlyBalanceSeriesBatch(
   return result;
 }
 
-/// 今年逐月净资产:基线包含往年全部流水,净资产保留正负号。
-
-List<double> monthlyNetAssetSeries(
-  List<Account> accounts,
-  List<LedgerEntry> entries,
-) {
-  final visibleAccounts = accounts
-      .where((account) => account.includeInAssets && !account.hidden)
-      .toList();
-  if (visibleAccounts.isEmpty) {
-    return List<double>.filled(12, 0);
-  }
-  final now = DateTime.now();
-  final yearStart = DateTime(now.year);
-  var baseline = visibleAccounts.fold<double>(
-    0,
-    (sum, account) => sum + account.initialBalance,
-  );
-  final monthlyDeltas = List<double>.filled(12, 0);
-  for (final entry in entries) {
-    var delta = 0.0;
-    for (final account in visibleAccounts) {
-      delta += accountDeltaForEntry(entry, account.id);
-    }
-    if (delta == 0) {
-      continue;
-    }
-    final effectDate = accountEffectDate(entry);
-    if (effectDate.isBefore(yearStart)) {
-      baseline += delta;
-    } else if (effectDate.year == now.year) {
-      monthlyDeltas[effectDate.month - 1] += delta;
-    }
-  }
-  final values = List<double>.filled(12, 0);
-  var runningTotal = baseline;
-  for (var month = 0; month < 12; month += 1) {
-    runningTotal += monthlyDeltas[month];
-    values[month] = runningTotal;
-  }
-  return values;
-}
-
 /// 余额类序列的纵轴刻度:范围取序列实际的 [min, max](含 0)。
 
 List<String> balanceAxisLabels(
-  List<double> values,
+  List<int> values,
   AppLocalizations l10n, {
   required String currencyCode,
 }) {
-  var maxValue = 0.0;
-  var minValue = 0.0;
+  var maxValue = 0;
+  var minValue = 0;
   for (final value in values) {
     if (value > maxValue) {
       maxValue = value;
@@ -202,35 +165,39 @@ List<String> balanceAxisLabels(
       minValue = value;
     }
   }
+  final factor = currencyMinorFactor(currencyCode);
   // 同一根轴的三个刻度必须同档：跨度上到千位时统一取整（如 3363 / 1682 / 0），
   // 否则统一保留金额小数（如 585.00 / 292.50 / 0），不能混排。
-  final integerScale = math.max(maxValue.abs(), minValue.abs()) >= 1000;
-  String labelOf(double value) {
-    if (isZeroCurrencyAmount(value, currencyCode)) {
+  final integerScale =
+      math.max(maxValue.abs(), minValue.abs()) >= 1000 * factor;
+  String labelOf(int minorUnits) {
+    if (isZeroCurrencyAmount(minorUnits, currencyCode)) {
       return '0';
     }
     if (!integerScale) {
-      return formatCurrencyNumber(value, currencyCode);
+      return formatCurrencyNumber(minorUnits, currencyCode);
     }
     // 千位以上统一取整；万以上沿用带本地化单位的紧凑写法。
-    return value.abs() >= 10000
-        ? formatCompactAmount(l10n, value, currencyCode: currencyCode)
-        : value.toStringAsFixed(0);
+    return minorUnits.abs() >= 10000 * factor
+        ? formatCompactAmount(l10n, minorUnits, currencyCode: currencyCode)
+        : majorUnitsFromMinor(minorUnits, currencyCode).toStringAsFixed(0);
   }
 
   if (maxValue - minValue <= 0) {
-    return <String>[labelOf(0), labelOf(50), labelOf(100)];
+    return <String>[labelOf(0), labelOf(50 * factor), labelOf(100 * factor)];
   }
   final labels = <String>[
     labelOf(minValue),
-    labelOf((minValue + maxValue) / 2),
+    labelOf(minValue + (maxValue - minValue) ~/ 2),
     labelOf(maxValue),
   ];
   // 极端值经过紧凑格式化后可能碰撞；保证三个刻度严格递增且不重复。
   for (var i = 1; i < labels.length; i++) {
     if (labels[i] == labels[i - 1]) {
-      final value = minValue + (maxValue - minValue) * i / 2;
-      labels[i] = formatCurrencyNumber(value, currencyCode);
+      labels[i] = formatCurrencyNumber(
+        minValue + (maxValue - minValue) * i ~/ 2,
+        currencyCode,
+      );
     }
   }
   return labels;
@@ -278,11 +245,11 @@ int bookkeepingDays(List<LedgerEntry> entries) {
 /// 供交易列表可选的「逐笔结余」使用。按 [accountEffectDate] 升序累加，同日按 id
 /// 稳定排序；转账同时更新两端账户，退款按到账日计入到账账户；无账户的交易
 /// （`accountId` 为空）不产生条目。返回 map 的键是交易 id。
-Map<String, double> accountBalanceAfterEntry({
+Map<String, int> accountBalanceAfterEntry({
   required Iterable<Account> accounts,
   required Iterable<LedgerEntry> entries,
 }) {
-  final balances = <String, double>{
+  final balances = <String, int>{
     for (final account in accounts) account.id: account.initialBalance,
   };
   final ordered = entries.toList()
@@ -290,7 +257,7 @@ Map<String, double> accountBalanceAfterEntry({
       final byDate = accountEffectDate(a).compareTo(accountEffectDate(b));
       return byDate != 0 ? byDate : a.id.compareTo(b.id);
     });
-  final result = <String, double>{};
+  final result = <String, int>{};
   for (final entry in ordered) {
     final accountId = entry.accountId;
     final toAccountId = entry.toAccountId;
@@ -298,7 +265,11 @@ Map<String, double> accountBalanceAfterEntry({
       balances[accountId] =
           (balances[accountId] ?? 0) + accountDeltaForEntry(entry, accountId);
     }
-    if (toAccountId != null && toAccountId.isNotEmpty) {
+    // 转出=转入时 accountDeltaForEntry 已把两端净额合并，再按转入账户加一次
+    // 会把同账户转账算两遍（净额应为 −手续费）。
+    if (toAccountId != null &&
+        toAccountId.isNotEmpty &&
+        toAccountId != accountId) {
       balances[toAccountId] =
           (balances[toAccountId] ?? 0) +
           accountDeltaForEntry(entry, toAccountId);

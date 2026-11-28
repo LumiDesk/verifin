@@ -27,7 +27,7 @@
 
 ## SQLite 与模型
 
-当前 schema 为 **v19**。`attachments` 表包含：
+当前 schema 为 **v21**（附件表结构自 v18 起未变；v20/v21 只改日期与金额列）。`attachments` 表包含：
 
 ```sql
 CREATE TABLE attachments (
@@ -128,7 +128,7 @@ class Attachment {
 
 未加密备份是 zip：
 
-- `backup.json`：JSON payload 当前为 **v4**，分类与标签带 `bookId`。
+- `backup.json`：JSON payload 当前为 **v6**；金额为各币种整数 minor unit（v5 及更早是主单位 `double`，导入时按三层金额各自币种换算），交易/退款/周期日期为 `yyyy-MM-dd` 日历日键（v4 及更早无偏移 ISO 按墙钟读入），分类与标签带 `bookId`。
 - `attachments/<id>`：附件文件，使用 store 模式，不重复压缩已压缩图片。
 - `backup.json` 中的附件项包含 `byteSize`；每条附件另有 ZIP CRC-32。
 - 整个产物写盘后计算 SHA-256；原生流式写入目标位置时再次计算并与打包结果比对。

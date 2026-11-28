@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../currency_catalog.dart';
 import '../../currency_math.dart';
 import '../../models.dart';
+import '../../money.dart';
 import 'raw_import.dart';
 import 'text_format.dart';
 
@@ -174,16 +175,20 @@ String transactionCsvExport({
         explicitRefunds.isEmpty &&
             entry.type == EntryType.expense &&
             entry.baseAmount > 0
-        ? normalizeCurrencyAmount(
-            entry.refundedBaseAmount / entry.baseAmount * entry.amount,
-            entry.currencyCode,
+        ? proratedMinorUnits(
+            entry.amount,
+            entry.refundedBaseAmount,
+            entry.baseAmount,
           )
-        : 0.0;
+        : 0;
+    // 汇率是主单位之间的比率：先把两侧 minor unit 还原成主单位再相除。
     final derivedRate =
         entry.type != EntryType.transfer &&
             entry.currencyCode != baseCurrencyCode &&
             entry.amount > 0
-        ? entry.baseAmount / entry.amount
+        ? (entry.baseAmount /
+              currencyMinorFactor(baseCurrencyCode) /
+              (entry.amount / currencyMinorFactor(entry.currencyCode)))
         : null;
     rows.add(<String>[
       _csvDate(entry.occurredAt),

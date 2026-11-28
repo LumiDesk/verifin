@@ -125,7 +125,7 @@ void main() {
       expect(entry.accountId, account.id);
       expect(entry.bookId, _bookId);
       expect(entry.type, EntryType.expense);
-      expect(entry.amount, 23.5);
+      expect(entry.amount, 2350);
       expect(entry.note, '午饭');
       expect(entry.occurredAt, at);
     });
@@ -343,10 +343,10 @@ void main() {
       final refund = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.refund,
       );
-      expect(expense.refundedAmount, 10);
-      expect(expense.netAmount, 20);
-      expect(refund.amount, 10);
-      expect(refund.baseAmount, 10);
+      expect(expense.refundedAmount, 1000);
+      expect(expense.netAmount, 2000);
+      expect(refund.amount, 1000);
+      expect(refund.baseAmount, 1000);
       expect(refund.refundOf, expense.id);
     });
 
@@ -360,9 +360,9 @@ void main() {
       final refund = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.refund,
       );
-      expect(expense.refundedAmount, 30);
+      expect(expense.refundedAmount, 3000);
       expect(expense.netAmount, 0);
-      expect(refund.amount, 30);
+      expect(refund.amount, 3000);
     });
 
     test('负数退款钳到 0', () {
@@ -400,8 +400,8 @@ void main() {
       expect(plan.errors, isEmpty);
       final entry = plan.entries.single;
       expect(entry.type, EntryType.transfer);
-      expect(entry.amount, 500);
-      expect(entry.fee, 6);
+      expect(entry.amount, 50000);
+      expect(entry.fee, 600);
       expect(entry.categoryId, isEmpty);
       expect(entry.note, '倒账');
       final from = plan.newAccounts.firstWhere((a) => a.id == entry.accountId);
@@ -498,7 +498,7 @@ void main() {
 
   group('Tally 账户元数据（余额回推与独立账户）', () {
     /// 某账户导入后的显示余额 = 初始余额 + 该账户在导入交易中的增量合计。
-    double displayedBalance(ImportPlan plan, Account account) {
+    int displayedBalance(ImportPlan plan, Account account) {
       var balance = account.initialBalance;
       for (final entry in plan.entries) {
         balance += accountDeltaForEntry(entry, account.id);
@@ -537,10 +537,10 @@ void main() {
       final wechat = plan.newAccounts.firstWhere((a) => a.name == '微信余额');
       final bank = plan.newAccounts.firstWhere((a) => a.name == '银行卡');
       // 微信增量 = +100 − 40 − (50+2) = 8；银行卡增量 = +50。
-      expect(wechat.initialBalance, closeTo(992, 1e-9));
-      expect(bank.initialBalance, closeTo(450, 1e-9));
-      expect(displayedBalance(plan, wechat), closeTo(1000, 1e-9));
-      expect(displayedBalance(plan, bank), closeTo(500, 1e-9));
+      expect(wechat.initialBalance, 99200);
+      expect(bank.initialBalance, 45000);
+      expect(displayedBalance(plan, wechat), 100000);
+      expect(displayedBalance(plan, bank), 50000);
       expect(
         plan.standaloneAccountIds,
         containsAll(<String>[wechat.id, bank.id]),
@@ -586,7 +586,7 @@ void main() {
       final qq = plan.newAccounts.firstWhere((a) => a.name == 'qq钱包');
       final huabei = plan.newAccounts.firstWhere((a) => a.name == '花呗');
       expect(qq.initialBalance, 0);
-      expect(huabei.initialBalance, -300);
+      expect(huabei.initialBalance, -30000);
       expect(huabei.type, AccountType.creditAccount);
       expect(qq.bookId, _bookId);
       expect(
@@ -818,7 +818,7 @@ void main() {
       );
       final account = plan.newAccounts.single;
       // 目标余额 250 − 增量 100 = 回推初始余额 150。
-      expect(account.initialBalance, 150);
+      expect(account.initialBalance, 15000);
       expect(plan.standaloneAccountIds, contains(account.id));
     });
   });
@@ -881,12 +881,12 @@ void main() {
       final refund = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.refund,
       );
-      expect(expense.refundedBaseAmount, 36);
+      expect(expense.refundedBaseAmount, 3600);
       expect(refund.refundOf, expense.id);
       expect(refund.currencyCode, 'USD');
-      expect(refund.amount, 5);
-      expect(refund.accountAmount, 5);
-      expect(refund.baseAmount, 36);
+      expect(refund.amount, 500);
+      expect(refund.accountAmount, 500);
+      expect(refund.baseAmount, 3600);
       expect(refund.accountId, usd.id);
       expect(refund.settledAt, isNotNull);
     });
@@ -908,8 +908,8 @@ void main() {
       expect(plan.conversionIssues, isEmpty);
       final entry = plan.entries.single;
       expect(entry.currencyCode, 'USD');
-      expect(entry.accountAmount, 10);
-      expect(entry.baseAmount, 72);
+      expect(entry.accountAmount, 1000);
+      expect(entry.baseAmount, 7200);
       expect(entry.conversionSource, ConversionSource.imported);
       expect(plan.newAccounts.single.currencyCode, 'USD');
       final candidate = plan.exchangeRateCandidates.single;
@@ -949,7 +949,7 @@ void main() {
         exchangeRates: <ExchangeRate>[rate],
       );
 
-      expect(plan.entries.single.baseAmount, 71);
+      expect(plan.entries.single.baseAmount, 7100);
       expect(plan.exchangeRateCandidates, isEmpty);
     });
 
@@ -988,7 +988,7 @@ void main() {
 
       expect(plan.newAccounts, isEmpty);
       expect(plan.entries.single.accountId, usd.id);
-      expect(plan.entries.single.accountAmount, 10);
+      expect(plan.entries.single.accountAmount, 1000);
     });
 
     test('跨币转账按唯一目标账户币种保留两端实际金额', () {
@@ -1012,8 +1012,8 @@ void main() {
       final entry = plan.entries.single;
       expect(entry.accountId, cny.id);
       expect(entry.toAccountId, usd.id);
-      expect(entry.accountAmount, 720);
-      expect(entry.toAccountAmount, 100);
+      expect(entry.accountAmount, 72000);
+      expect(entry.toAccountAmount, 10000);
       expect(entry.baseAmount, 0);
       expect(plan.newAccounts, isEmpty);
     });

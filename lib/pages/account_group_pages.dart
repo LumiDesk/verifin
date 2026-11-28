@@ -9,7 +9,7 @@ class HiddenAccountsPage extends StatelessWidget {
     final accounts = controller.accounts
         .where((account) => account.hidden)
         .toList(growable: false);
-    final balances = <Account, double>{
+    final balances = <Account, int>{
       for (final account in accounts)
         account: controller.accountBalance(account),
     };

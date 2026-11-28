@@ -100,7 +100,8 @@ void main() {
         context: _context(),
       );
 
-      expect(draft.amount, 32);
+      // 模型 JSON 的 amount 是主单位 32 元，草稿以 minor unit 存 3200 分。
+      expect(draft.amount, 3200);
       expect(draft.categoryId, 'dining');
       expect(draft.accountId, 'cash');
       final messages = capturedBody!['messages']! as List<Object?>;

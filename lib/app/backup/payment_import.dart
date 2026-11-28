@@ -13,8 +13,12 @@ import 'import/wechat.dart';
 import 'import/yimu.dart';
 
 export 'import/plan_builder.dart'
-    show ImportConversionIssue, ImportExchangeRateCandidate, ImportPlan;
-export 'import/raw_import.dart' show ImportRowError;
+    show
+        ImportConversionIssue,
+        ImportExchangeRateCandidate,
+        ImportPlan,
+        buildImportPlanFromRecords;
+export 'import/raw_import.dart' show ImportRowError, ParsedImport;
 
 /// 支付平台 / 记账软件账单来源。用户在导入前显式选择，避免仅靠表头猜测出错。
 ///
@@ -78,22 +82,7 @@ ImportPlan buildPlatformImportPlan({
   bool seedEnglish = false,
 }) {
   final parsed = parsePlatformBytes(platform, bytes);
-  final resolved = rateOverrides.isEmpty
-      ? parsed
-      : ParsedImport(
-          records: <RawImportRecord>[
-            for (final record in parsed.records)
-              if (record.currencyCode != null &&
-                  rateOverrides.containsKey(record.currencyCode!.toUpperCase()))
-                record.withImportedRate(
-                  rateOverrides[record.currencyCode!.toUpperCase()]!,
-                )
-              else
-                record,
-          ],
-          errors: parsed.errors,
-          accounts: parsed.accounts,
-        );
+  final resolved = applyImportRateOverrides(parsed, rateOverrides);
   return buildImportPlanFromRecords(
     parsed: resolved,
     bookId: bookId,
@@ -103,5 +92,32 @@ ImportPlan buildPlatformImportPlan({
     baseCurrencyCode: baseCurrencyCode,
     exchangeRates: exchangeRates,
     seedEnglish: seedEnglish,
+  );
+}
+
+/// 给解析记录回填用户输入的汇率：只替换带币种且命中 override 的记录。
+///
+/// 文件解码（xlsx/GBK/正则）是一次性昂贵操作；缺汇率时先构建计划拿到
+/// `conversionIssues`，用户补完汇率后**只重建计划、不重新解码文件**。
+ParsedImport applyImportRateOverrides(
+  ParsedImport parsed,
+  Map<String, double> rateOverrides,
+) {
+  if (rateOverrides.isEmpty) {
+    return parsed;
+  }
+  return ParsedImport(
+    records: <RawImportRecord>[
+      for (final record in parsed.records)
+        if (record.currencyCode != null &&
+            rateOverrides.containsKey(record.currencyCode!.toUpperCase()))
+          record.withImportedRate(
+            rateOverrides[record.currencyCode!.toUpperCase()]!,
+          )
+        else
+          record,
+    ],
+    errors: parsed.errors,
+    accounts: parsed.accounts,
   );
 }

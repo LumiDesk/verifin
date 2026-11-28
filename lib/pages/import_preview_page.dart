@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/backup/import/duplicate_detector.dart';
 import '../app/backup/transaction_import.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_math.dart';
@@ -58,13 +59,17 @@ class ImportPreviewPage extends StatefulWidget {
 
 class _ImportPreviewPageState extends State<ImportPreviewPage> {
   final EditorExitController _exitController = EditorExitController();
-  late final String _initialFingerprint;
+  String? _initialFingerprint;
   ImportPreviewResult? _savedResult;
   late final List<LedgerEntry> _entries = List<LedgerEntry>.of(
     widget.plan.entries,
   )..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
 
   final Set<String> _excluded = <String>{};
+
+  /// 与现有账目指纹相同、默认排除的导入条目。
+  Set<String> _duplicateIds = <String>{};
+  bool _duplicatesInitialized = false;
 
   // 映射：待新建账户/分类 id → 改后的名称（默认原名）。
   late final Map<String, String> _accountName = <String, String>{
@@ -82,6 +87,12 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
   final Map<String, String> _categoryMapTo = <String, String>{};
   final Map<String, String> _tagMapTo = <String, String>{};
 
+  /// 导入预览按天分批渲染：账单可能有数千行，不能一次把全部分组建出来。
+  static const int _groupBatchSize = 20;
+  int _visibleGroupCount = _groupBatchSize;
+  List<DateEntryGroup>? _cachedDisplayGroups;
+  int? _cachedDisplaySignature;
+
   // 携带余额的来源（Tally）默认展开账户区，便于核对账户与余额；其余默认折叠。
   late bool _accountsExpanded = widget.plan.standaloneAccountIds.isNotEmpty;
   // 有「未分类」兜底候选（来源缺失分类的交易归入它）时默认展开分类映射区，
@@ -95,7 +106,8 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
   @override
   void initState() {
     super.initState();
-    _initialFingerprint = _draftFingerprint;
+    // 指纹必须在「疑似重复默认排除」之后才建立，否则首次 build 就会被判成
+    // 有未保存修改（用户什么都没做，返回却弹确认）。
   }
 
   Iterable<LedgerEntry> get _rootEntries =>
@@ -114,7 +126,7 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
   /// 某待新建账户导入后的余额 = 初始余额 + 该账户在**当前保留且编辑后**的待导入交易
   /// 中的增量合计。只算保留交易，与落库（`applyImportEntries` 同样只加入保留交易）
   /// 结果一致——排除或改金额后此处会随之更新，不再一直显示来源原始余额。
-  double _accountResultingBalance(Account account) {
+  int _accountResultingBalance(Account account) {
     var balance = account.initialBalance;
     for (final entry in _entries) {
       if (!_isIncluded(entry)) {
@@ -356,7 +368,11 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
         mapSectionLabel: l10n.mappingMapToExistingAccount,
         keepNewSelected: !_accountMapTo.containsKey(provisional.id),
         options: <_DecisionOption>[
-          for (final account in existing.where((a) => !a.hidden))
+          // 只允许映射到同币种账户：映射只替换 id、不重算 accountAmount /
+          // baseAmount，异币种映射会把原币数字按目标币种静默解释。
+          for (final account in existing.where(
+            (a) => !a.hidden && a.currencyCode == provisional.currencyCode,
+          ))
             _DecisionOption(
               id: account.id,
               label: account.name,
@@ -523,9 +539,51 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     final accounts = _mergedAccounts(existingAccounts);
     final categories = _mergedCategories(existingCategories);
 
-    final displayGroups = groupEntriesByDate(
-      _rootEntries.map(_resolved).toList(growable: false),
+    // 账户/分类/标签映射会改变 _resolved 的结果；用低成本的签名缓存分组，
+    // 避免勾选或滚动时反复 copyWith 整份账单。
+    if (!_duplicatesInitialized) {
+      _duplicatesInitialized = true;
+      final duplicateAccounts = _mergedAccounts(existingAccounts);
+      final duplicateCategories = _mergedCategories(existingCategories);
+      _duplicateIds = findDuplicateImportEntryIds(
+        imported: _rootEntries.map(_resolved),
+        existing: controller.entries,
+        accountNames: <String, String>{
+          for (final account in duplicateAccounts) account.id: account.name,
+        },
+        categoryLabels: <String, String>{
+          for (final category in duplicateCategories)
+            category.id: category.label,
+        },
+      );
+      _excluded.addAll(_duplicateIds);
+      _initialFingerprint ??= _draftFingerprint;
+    }
+    _initialFingerprint ??= _draftFingerprint;
+
+    final displaySignature = Object.hash(
+      identityHashCode(_rootEntries),
+      Object.hashAll(
+        _accountMapTo.entries.map((item) => Object.hash(item.key, item.value)),
+      ),
+      Object.hashAll(
+        _categoryMapTo.entries.map((item) => Object.hash(item.key, item.value)),
+      ),
+      Object.hashAll(
+        _tagMapTo.entries.map((item) => Object.hash(item.key, item.value)),
+      ),
     );
+    if (_cachedDisplayGroups == null ||
+        _cachedDisplaySignature != displaySignature) {
+      _cachedDisplayGroups = groupEntriesByDate(
+        _rootEntries.map(_resolved).toList(growable: false),
+      );
+      _cachedDisplaySignature = displaySignature;
+    }
+    final displayGroups = _cachedDisplayGroups!;
+    final visibleDisplayGroups = displayGroups
+        .take(_visibleGroupCount)
+        .toList(growable: false);
     final selectedIds = _rootEntries
         .where(_isIncluded)
         .map((entry) => entry.id)
@@ -564,159 +622,209 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                  children: <Widget>[
-                    // 有交易或有跳过行时才显示交易汇总卡；纯账户导入时略去。
-                    if (_rootEntries.isNotEmpty || widget.plan.errorCount > 0)
-                      _SummaryCard(
-                        included: includedCount,
-                        total: _rootEntries.length,
-                        skipped: widget.plan.errorCount,
-                        onViewSkipped: _showSkippedRows,
-                      ),
-                    if (widget
-                        .plan
-                        .exchangeRateCandidates
-                        .isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 10),
-                      Card(
-                        margin: EdgeInsets.zero,
-                        child: SwitchListTile(
-                          value: _saveImportedRates,
-                          onChanged: (value) =>
-                              setState(() => _saveImportedRates = value),
-                          title: Text(l10n.importSaveExchangeRates),
-                          subtitle: Text(l10n.importSaveExchangeRatesHint),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification.metrics.extentAfter < 800 &&
+                        _visibleGroupCount < displayGroups.length) {
+                      setState(() => _visibleGroupCount += _groupBatchSize);
+                    }
+                    return false;
+                  },
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                    children: <Widget>[
+                      // 有交易或有跳过行时才显示交易汇总卡；纯账户导入时略去。
+                      if (_rootEntries.isNotEmpty || widget.plan.errorCount > 0)
+                        _SummaryCard(
+                          included: includedCount,
+                          total: _rootEntries.length,
+                          skipped: widget.plan.errorCount,
+                          onViewSkipped: _showSkippedRows,
                         ),
-                      ),
-                    ],
-                    if (widget.plan.newAccounts.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 10),
-                      _MappingCard(
-                        title: l10n.importAccountMapping,
-                        summary: _accountSummary(l10n),
-                        expanded: _accountsExpanded,
-                        onToggle: () => setState(
-                          () => _accountsExpanded = !_accountsExpanded,
-                        ),
-                        rows: <Widget>[
-                          for (final account in widget.plan.newAccounts)
-                            _MappingRow(
-                              source: account.name,
-                              decision: _accountDecisionText(l10n, account),
-                              keptNew: !_accountMapTo.containsKey(account.id),
-                              // 携带余额的来源（Tally）展示每个账户导入后的余额，便于核对。
-                              amountText: _hasAccountBalances
-                                  ? formatUserMoney(
-                                      _accountResultingBalance(account),
-                                      account.currencyCode,
-                                    )
-                                  : null,
-                              onRename: () => _renameAccount(account),
-                              onTap: () => _pickAccountDecision(
-                                account,
-                                existingAccounts,
+                      if (_duplicateIds.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        VeriCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                l10n.importDuplicatesTitle(
+                                  _duplicateIds.length,
+                                ),
+                                style: Theme.of(context).textTheme.titleSmall,
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (widget.plan.newCategories.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 10),
-                      _MappingCard(
-                        title: l10n.importCategoryMapping,
-                        summary: _categorySummary(l10n),
-                        expanded: _categoriesExpanded,
-                        onToggle: () => setState(
-                          () => _categoriesExpanded = !_categoriesExpanded,
-                        ),
-                        rows: <Widget>[
-                          for (final category in widget.plan.newCategories)
-                            _MappingRow(
-                              source: category.label,
-                              decision: _categoryDecisionText(l10n, category),
-                              keptNew: !_categoryMapTo.containsKey(category.id),
-                              onRename: () => _renameCategory(category),
-                              onTap: () => _pickCategoryDecision(
-                                category,
-                                existingCategories,
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.importDuplicatesHint,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.6),
+                                    ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (widget.plan.newTags.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 10),
-                      _MappingCard(
-                        title: l10n.importTagMapping,
-                        summary: _tagSummary(l10n),
-                        expanded: _tagsExpanded,
-                        onToggle: () =>
-                            setState(() => _tagsExpanded = !_tagsExpanded),
-                        rows: <Widget>[
-                          for (final tag in widget.plan.newTags)
-                            _MappingRow(
-                              source: tag.label,
-                              decision: _tagDecisionText(l10n, tag),
-                              keptNew: !_tagMapTo.containsKey(tag.id),
-                              onRename: () => _renameTag(tag),
-                              onTap: () =>
-                                  _pickTagDecision(tag, controller.tags),
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
-                      child: Text(
-                        l10n.importPreviewHint,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                    for (final group in displayGroups) ...<Widget>[
-                      DateGroupHeader(
-                        date: group.date,
-                        entries: group.entries,
-                        baseCurrencyCode:
-                            controller.activeBook.baseCurrencyCode,
-                      ),
-                      const SizedBox(height: 8),
-                      Opacity(
-                        // 全组被排除时整体淡化。
-                        opacity:
-                            group.entries.any((e) => selectedIds.contains(e.id))
-                            ? 1
-                            : 0.5,
-                        child: TransactionListCard(
-                          entries: group.entries,
-                          accounts: accounts,
-                          categories: categories,
-                          baseCurrencyCode:
-                              controller.activeBook.baseCurrencyCode,
-                          // 草稿交易可能引用「待新建标签」的临时 id，合并现有 + 候选才能显示名字。
-                          tags: <Tag>[
-                            ...controller.tags,
-                            ...widget.plan.newTags,
-                          ],
-                          selectionMode: true,
-                          selectedIds: selectedIds,
-                          onEntryTap: _toggle,
-                          onEntryLongPress: (entry) => _edit(
-                            entry,
-                            existingAccounts,
-                            existingCategories,
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  onPressed: () => setState(
+                                    () => _excluded.removeAll(_duplicateIds),
+                                  ),
+                                  child: Text(l10n.importDuplicatesIncludeAll),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                      ],
+                      if (widget
+                          .plan
+                          .exchangeRateCandidates
+                          .isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        Card(
+                          margin: EdgeInsets.zero,
+                          child: SwitchListTile(
+                            value: _saveImportedRates,
+                            onChanged: (value) =>
+                                setState(() => _saveImportedRates = value),
+                            title: Text(l10n.importSaveExchangeRates),
+                            subtitle: Text(l10n.importSaveExchangeRatesHint),
+                          ),
+                        ),
+                      ],
+                      if (widget.plan.newAccounts.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _MappingCard(
+                          title: l10n.importAccountMapping,
+                          summary: _accountSummary(l10n),
+                          expanded: _accountsExpanded,
+                          onToggle: () => setState(
+                            () => _accountsExpanded = !_accountsExpanded,
+                          ),
+                          rows: <Widget>[
+                            for (final account in widget.plan.newAccounts)
+                              _MappingRow(
+                                source: account.name,
+                                decision: _accountDecisionText(l10n, account),
+                                keptNew: !_accountMapTo.containsKey(account.id),
+                                // 携带余额的来源（Tally）展示每个账户导入后的余额，便于核对。
+                                amountText: _hasAccountBalances
+                                    ? formatUserMoney(
+                                        _accountResultingBalance(account),
+                                        account.currencyCode,
+                                      )
+                                    : null,
+                                onRename: () => _renameAccount(account),
+                                onTap: () => _pickAccountDecision(
+                                  account,
+                                  existingAccounts,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (widget.plan.newCategories.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _MappingCard(
+                          title: l10n.importCategoryMapping,
+                          summary: _categorySummary(l10n),
+                          expanded: _categoriesExpanded,
+                          onToggle: () => setState(
+                            () => _categoriesExpanded = !_categoriesExpanded,
+                          ),
+                          rows: <Widget>[
+                            for (final category in widget.plan.newCategories)
+                              _MappingRow(
+                                source: category.label,
+                                decision: _categoryDecisionText(l10n, category),
+                                keptNew: !_categoryMapTo.containsKey(
+                                  category.id,
+                                ),
+                                onRename: () => _renameCategory(category),
+                                onTap: () => _pickCategoryDecision(
+                                  category,
+                                  existingCategories,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                      if (widget.plan.newTags.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _MappingCard(
+                          title: l10n.importTagMapping,
+                          summary: _tagSummary(l10n),
+                          expanded: _tagsExpanded,
+                          onToggle: () =>
+                              setState(() => _tagsExpanded = !_tagsExpanded),
+                          rows: <Widget>[
+                            for (final tag in widget.plan.newTags)
+                              _MappingRow(
+                                source: tag.label,
+                                decision: _tagDecisionText(l10n, tag),
+                                keptNew: !_tagMapTo.containsKey(tag.id),
+                                onRename: () => _renameTag(tag),
+                                onTap: () =>
+                                    _pickTagDecision(tag, controller.tags),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+                        child: Text(
+                          l10n.importPreviewHint,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.5),
+                              ),
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      for (final group in visibleDisplayGroups) ...<Widget>[
+                        DateGroupHeader(
+                          date: group.date,
+                          entries: group.entries,
+                          baseCurrencyCode:
+                              controller.activeBook.baseCurrencyCode,
+                        ),
+                        const SizedBox(height: 8),
+                        Opacity(
+                          // 全组被排除时整体淡化。
+                          opacity:
+                              group.entries.any(
+                                (e) => selectedIds.contains(e.id),
+                              )
+                              ? 1
+                              : 0.5,
+                          child: TransactionListCard(
+                            entries: group.entries,
+                            accounts: accounts,
+                            categories: categories,
+                            baseCurrencyCode:
+                                controller.activeBook.baseCurrencyCode,
+                            // 草稿交易可能引用「待新建标签」的临时 id，合并现有 + 候选才能显示名字。
+                            tags: <Tag>[
+                              ...controller.tags,
+                              ...widget.plan.newTags,
+                            ],
+                            selectionMode: true,
+                            selectedIds: selectedIds,
+                            onEntryTap: _toggle,
+                            onEntryLongPress: (entry) => _edit(
+                              entry,
+                              existingAccounts,
+                              existingCategories,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               Padding(

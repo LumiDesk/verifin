@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/id_generator.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'sheets.dart';
@@ -40,9 +42,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   int _page = 0;
   String? _baseCurrencyCode;
-  // 金额一律走统一数字键盘，因此只保留数值草稿，不再持有文本控制器。
-  double? _accountBalance;
-  double? _budget;
+  // 金额一律走统一数字键盘，因此只保留 minor unit 整数草稿，不再持有文本控制器。
+  int? _accountBalance;
+  int? _budget;
   // 「完成/跳过」会先 await 一次落库再建账户，期间按钮仍可点；没有这个标志，
   // 快速双击会建出两个默认账户。
   bool _finishing = false;
@@ -99,7 +101,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final name = _accountName.text.trim();
       controller.addAccount(
         Account(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          id: newEntityId('account'),
           bookId: controller.activeBook.id,
           name: name.isEmpty ? AccountType.cash.label(l10n) : name,
           type: AccountType.cash,
@@ -137,19 +139,43 @@ class _OnboardingPageState extends State<OnboardingPage> {
       preferredCodes: <String>[_baseCurrencyCode!],
     );
     if (selected == null || !mounted) return;
-    setState(() => _baseCurrencyCode = selected.code);
+    final previousCode = _baseCurrencyCode;
+    setState(() {
+      _baseCurrencyCode = selected.code;
+      // 已输入的金额跟着本位币走：保持主单位数值不变，只按新币种精度重算 minor unit。
+      if (previousCode != null && previousCode != selected.code) {
+        _accountBalance = _reinterpretMinorAmount(
+          _accountBalance,
+          previousCode,
+          selected.code,
+        );
+        _budget = _reinterpretMinorAmount(_budget, previousCode, selected.code);
+      }
+    });
+  }
+
+  /// 切换币种但用户没有改数字时，保持主单位数值不变（CNY 100.00 → JPY 100）。
+  int? _reinterpretMinorAmount(int? amount, String fromCode, String toCode) {
+    if (amount == null || fromCode == toCode) {
+      return amount;
+    }
+    return proratedMinorUnits(
+      amount,
+      currencyMinorFactor(toCode),
+      currencyMinorFactor(fromCode),
+    );
   }
 
   /// 首个账户的初始余额：可与正式的新建账户页一致地输入负数。
   Future<void> _pickAccountBalance() async {
     final code = _baseCurrencyCode ?? 'CNY';
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).accountBalanceCurrencyLabel(code),
+      currencyCode: code,
       initialAmount: _accountBalance,
       allowNegative: true,
       allowZero: true,
-      currencyCode: code,
     );
     if (value == null || !mounted) {
       return;
@@ -159,12 +185,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _pickBudget() async {
     final code = _baseCurrencyCode ?? 'CNY';
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).onboardBudgetLabel,
+      currencyCode: code,
       initialAmount: _budget,
       allowZero: true,
-      currencyCode: code,
     );
     if (value == null || !mounted) {
       return;
@@ -323,7 +349,7 @@ class _AccountStep extends StatelessWidget {
   });
 
   final TextEditingController nameController;
-  final double? balance;
+  final int? balance;
   final String baseCurrencyCode;
   final VoidCallback onPickBaseCurrency;
   final VoidCallback onPickBalance;
@@ -382,7 +408,7 @@ class _BudgetStep extends StatelessWidget {
     required this.onPickBudget,
   });
 
-  final double? budget;
+  final int? budget;
   final String baseCurrencyCode;
   final VoidCallback onPickBudget;
 

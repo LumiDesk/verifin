@@ -3,9 +3,17 @@ library;
 
 import '../../l10n/app_localizations.dart';
 import '../account_icon_assets.dart';
+import '../money.dart';
 
 import 'ledger_book.dart';
 import 'currency.dart';
+
+/// 「无分组」的持久化哨兵。
+///
+/// 历史数据同时存在 `null` 与 `'ungrouped'` 两种表示；读取处一律用
+/// `account.groupId ?? ungroupedAccountGroupId`，新写入保持现有哨兵以兼容旧备份。
+/// 不要再在调用点写裸字符串，避免拼写错误与「同一概念两套判断」。
+const String ungroupedAccountGroupId = 'ungrouped';
 
 enum AccountType {
   onlinePayment,
@@ -91,7 +99,9 @@ class Account {
   final String name;
   final AccountType type;
   final String? groupId;
-  final double initialBalance;
+
+  /// 初始余额（账户币种的 minor unit 整数）。
+  final int initialBalance;
   final String iconCode;
   final String note;
   final bool includeInAssets;
@@ -109,7 +119,8 @@ class Account {
   final bool cardLast4Follows;
 
   /// 信用额度上限（选填，仅信用卡/信用账户 supportsCredit）。设置后展示已用/可用额度。
-  final double? creditLimit;
+  /// 信用额度上限（账户币种的 minor unit 整数）。
+  final int? creditLimit;
 
   /// 信用卡账单日（每月 1–28，可选）。花呗类用户可不设置。
   final int? statementDay;
@@ -123,7 +134,7 @@ class Account {
     String? name,
     AccountType? type,
     String? groupId,
-    double? initialBalance,
+    int? initialBalance,
     String? iconCode,
     String? note,
     bool? includeInAssets,
@@ -132,7 +143,7 @@ class Account {
     String? cardLast4,
     String? cardNumber,
     bool? cardLast4Follows,
-    double? creditLimit,
+    int? creditLimit,
     bool clearCreditLimit = false,
     int? statementDay,
     bool clearStatementDay = false,
@@ -184,25 +195,41 @@ class Account {
     };
   }
 
-  static Account fromJson(Map<String, Object?> json) {
+  /// [legacyAmounts] 为 true 时，`initialBalance`/`creditLimit` 按旧备份的
+  /// **主单位 double** 读入并换算成 minor unit（备份版本 ≤5 的兼容路径）。
+  static Account fromJson(
+    Map<String, Object?> json, {
+    bool legacyAmounts = false,
+  }) {
+    final currencyCode =
+        (json['currencyCode'] as String? ?? defaultCurrencyCode).toUpperCase();
     return Account(
       id: json['id'] as String,
       bookId: json['bookId'] as String? ?? defaultLedgerBookId,
       name: json['name'] as String? ?? '未命名账户',
       type: AccountType.fromStorage(json['type'] as String?),
       groupId: json['groupId'] as String?,
-      initialBalance: (json['initialBalance'] as num? ?? 0).toDouble(),
+      initialBalance: _accountAmountFromJson(
+        json['initialBalance'],
+        currencyCode,
+        legacyAmounts: legacyAmounts,
+      ),
       iconCode: normalizeAccountIconCode(json['iconCode'] as String?),
       note: json['note'] as String? ?? '',
       includeInAssets: json['includeInAssets'] as bool? ?? true,
       hidden: json['hidden'] as bool? ?? false,
-      currencyCode: (json['currencyCode'] as String? ?? defaultCurrencyCode)
-          .toUpperCase(),
+      currencyCode: currencyCode,
       cardLast4: json['cardLast4'] as String? ?? '',
       cardNumber: json['cardNumber'] as String? ?? '',
       // 旧备份（无此字段）默认 false：保留其手填后四位、不因跟随把它冲成空。
       cardLast4Follows: json['cardLast4Follows'] as bool? ?? false,
-      creditLimit: (json['creditLimit'] as num?)?.toDouble(),
+      creditLimit: json['creditLimit'] == null
+          ? null
+          : _accountAmountFromJson(
+              json['creditLimit'],
+              currencyCode,
+              legacyAmounts: legacyAmounts,
+            ),
       statementDay: (json['statementDay'] as num?)?.toInt(),
       dueDay: (json['dueDay'] as num?)?.toInt(),
     );
@@ -259,4 +286,21 @@ class AccountGroup {
       sortOrder: json['sortOrder'] as int? ?? 0,
     );
   }
+}
+
+/// 账户金额 JSON 读取：新备份存 minor unit 整数；旧备份（`legacyAmounts`）存
+/// 主单位 double，按账户币种换算。缺字段回落 0。
+int _accountAmountFromJson(
+  Object? raw,
+  String currencyCode, {
+  required bool legacyAmounts,
+}) {
+  if (raw == null) {
+    return 0;
+  }
+  final value = raw as num;
+  if (!legacyAmounts) {
+    return value.toInt();
+  }
+  return minorUnitsFromMajor(value, currencyCode);
 }

@@ -6,7 +6,9 @@ import 'app_theme.dart';
 import 'calc_expression.dart';
 import 'category_tree.dart';
 import 'common_widgets.dart';
+import 'amount_format.dart';
 import 'currency_math.dart';
+import 'money.dart';
 import 'haptics.dart';
 import 'ledger_math.dart';
 import 'models.dart';
@@ -164,9 +166,17 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
                   child: Text(
                     AppLocalizations.of(context).numberPadMax(
                       widget.currencyCode == null
-                          ? formatAmount(widget.maxAmount!)
+                          ? formatAmount(
+                              minorUnitsFromMajor(
+                                widget.maxAmount!,
+                                activeBaseCurrencyCode,
+                              ),
+                            )
                           : formatCurrencyNumber(
-                              widget.maxAmount!,
+                              minorUnitsFromMajor(
+                                widget.maxAmount!,
+                                widget.currencyCode!,
+                              ),
                               widget.currencyCode!,
                             ),
                     ),
@@ -269,7 +279,7 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final keyColor = isDark
         ? Theme.of(context).colorScheme.surfaceContainerHighest
-        : const Color(0xFFEAF0F8);
+        : veriKeypadKeyLight;
     final keyTextColor = isDark
         ? Colors.white.withValues(alpha: 0.94)
         : veriInk;
@@ -278,10 +288,10 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
         (!isOk || canSubmit) && (!isDot || widget.maxFractionDigits > 0);
     final okDisabledBackground = isDark
         ? Colors.white.withValues(alpha: 0.10)
-        : const Color(0xFFD9E5F3);
+        : veriKeypadOkDisabledLight;
     final okDisabledForeground = isDark
         ? Colors.white.withValues(alpha: 0.46)
-        : const Color(0xFF6B7C93);
+        : veriKeypadOkDisabledForegroundLight;
     // 按键分组配色：运算符=强调蓝、清除/退格=红（比运算符更深、
     // 提示可清除）、小数点=琥珀、数字=浅底，彼此一眼可辨。
     final Color buttonBackground;
@@ -296,23 +306,23 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
     } else if (isOperator) {
       buttonBackground = isDark
           ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.28)
-          : const Color(0xFFDCE7FA);
+          : veriKeypadOperatorLight;
       buttonForeground = isDark
           ? Colors.white.withValues(alpha: 0.94)
           : Theme.of(context).colorScheme.primary;
     } else if (isClear) {
       buttonBackground = isDark
           ? veriExpense.withValues(alpha: 0.26)
-          : const Color(0xFFF6D2D8);
+          : veriKeypadDangerLight;
       // 浅色底用加深变体，保证在浅粉按键底上的对比度。
       buttonForeground = isDark
-          ? const Color(0xFFFFAAB6)
+          ? veriKeypadDangerForegroundDark
           : veriSemantic(context, veriExpense);
     } else if (isDot) {
       buttonBackground = isDark
           ? veriWarning.withValues(alpha: 0.26)
-          : const Color(0xFFFBEAC6);
-      buttonForeground = isDark ? veriWarning : const Color(0xFF9A6A12);
+          : veriKeypadDotLight;
+      buttonForeground = isDark ? veriWarning : veriKeypadDotForegroundLight;
     } else {
       buttonBackground = keyColor;
       buttonForeground = keyTextColor;
@@ -356,17 +366,20 @@ class _NumberPadSheetState extends State<NumberPadSheet> {
       return _input.isEmpty && widget.allowZero;
     }
     if (widget.allowNegative) {
-      final isZero = widget.currencyCode == null
-          ? isZeroAmount(result)
-          : isZeroCurrencyAmount(result, widget.currencyCode!);
+      final isZero = result.abs() < _maxTolerance;
       return widget.allowZero || !isZero;
     }
     return widget.allowZero ? result >= 0 : result > 0;
   }
 
-  double get _maxTolerance => widget.currencyCode == null
-      ? 0.0001
-      : currencyAmountTolerance(widget.currencyCode!);
+  /// 主单位数值上「半个最小货币单位」的容差；没有币种时按 2 位小数兜底。
+  double get _maxTolerance {
+    final code = widget.currencyCode;
+    if (code == null) {
+      return 0.0001;
+    }
+    return 0.5 / currencyMinorFactor(code);
+  }
 
   static const String _operators = '+-×÷';
 

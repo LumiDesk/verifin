@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '../app/calendar_days.dart';
+import '../app/money.dart';
 import '../app/models/category_keys.dart';
+import '../app/models/currency.dart';
 import '../app/models/ledger_book.dart';
 import 'database_factory.dart';
 
@@ -18,7 +21,7 @@ class AppDatabase {
   final Database db;
 
   static const String defaultDatabaseName = 'verifin.db';
-  static const int schemaVersion = 19;
+  static const int schemaVersion = 21;
 
   /// 打开（或创建）数据库。测试通过 [factory]/[path] 注入 ffi 与内存路径；
   /// 真实平台留空则由 [resolveDatabaseFactory]/[resolveDatabasePath] 决定。
@@ -34,12 +37,31 @@ class AppDatabase {
         version: schemaVersion,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
+        onDowngrade: rejectDowngrade,
       ),
     );
     return AppDatabase._(database);
   }
 
   Future<void> close() => db.close();
+
+  /// 降级安装必须失败，不能静默把 `user_version` 改低。
+  ///
+  /// sqflite 在 `onDowngrade == null` 时不会报错，仍会执行
+  /// `setVersion(options.version)`：旧版 APK 于是会在 v19 schema 上继续读写，
+  /// 再次升级时 v19 迁移因列已存在而提前返回，可能留下 `book_id = ''` 的分类，
+  /// 让所有账本「看不到分类」。宁可让启动页明确提示安装最新版，也不能静默降级。
+  @visibleForTesting
+  static Future<void> rejectDowngrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    throw StateError(
+      '数据库版本 $oldVersion 高于应用支持的 $newVersion，'
+      '请安装最新版本后再打开；不要清除应用数据。',
+    );
+  }
 
   static Future<void> _onCreate(Database db, int version) async {
     final batch = db.batch();
@@ -76,6 +98,8 @@ class AppDatabase {
         17: _migrateToV17,
         18: _migrateToV18,
         19: _migrateToV19,
+        20: _migrateToV20,
+        21: _migrateToV21,
       };
 
   /// 只读暴露迁移注册表，供迁移矩阵测试把库推进到任意中间版本。生产代码勿用。
@@ -574,6 +598,395 @@ class AppDatabase {
     }
   }
 
+  /// v19 → v20：交易/退款到账日/周期规则日期改为「与时区无关的日历日」。
+  ///
+  /// 旧结构把 `occurred_at` / `settled_at` / `start_date` / `next_run_date` 存成
+  /// epoch 毫秒绝对瞬间，统计、预算月键与周期 anchor 却按当前设备时区的年月日解释：
+  /// 用户换时区或跨夏令时后，同一笔账会落到相邻日期/相邻月份，历史报表随之漂移。
+  /// 本段把「用户选定的一天」拆成 `YYYY-MM-DD` 日历日键 + 当日秒偏移（仅交易保留
+  /// 时分，用于同日排序与展示），换算在**迁移当时的设备本地时区**完成一次；此后
+  /// 任何时区变更都不再影响年月日。
+  ///
+  /// 重建表而不是改列类型：SQLite 不支持修改列类型，而且旧列名语义已变。历史迁移
+  /// 段一律不改，故在测试里从 v1 逐段升级到 v20 的库与全新建库结构完全一致。
+  static Future<void> _migrateToV20(Database db) async {
+    await _migrateEntriesToCalendarDates(db);
+    await _migrateRecurringRulesToCalendarDates(db);
+  }
+
+  /// v20 → v21：三层金额从 REAL 主单位迁移为 INTEGER minor unit。
+  ///
+  /// 旧结构用 `double`/`REAL` 存金额，连续加减、退款冲抵与预算累计会留下二进制
+  /// 浮点残差（`48.889999999999986`），只能靠“每次运算后归一化”打补丁。本段把
+  /// 所有金额列改为整数分（CNY/USD）/ 元（JPY）/ 厘（KWD），换算按各金额自己的
+  /// 币种 minor unit 四舍五入一次：
+  /// - 交易 `amount`/`refunded_amount` 用交易币种；`account_amount` 用来源账户币种
+  ///   （账户缺失时回退交易币种）；`to_account_amount` 用转入账户币种；`fee` 用
+  ///   来源账户币种；`base_amount` 用账本本位币。
+  /// - 账户初始余额/信用额度用账户币种。
+  /// - 周期规则按同样的三层口径。
+  /// - 预算按 `scope_key` 前缀所属账本的本位币。
+  ///
+  /// 表结构变更走「建新表 → 分页拷贝 → 改名」，与 v20 一致；历史迁移段不回改。
+  static Future<void> _migrateToV21(Database db) async {
+    final accountCurrencies = <String, String>{};
+    if (await _tableExists(db, 'accounts')) {
+      final rows = await db.query(
+        'accounts',
+        columns: const <String>['id', 'currency_code'],
+      );
+      for (final row in rows) {
+        accountCurrencies[row['id'] as String] =
+            (row['currency_code'] as String?) ?? 'CNY';
+      }
+    }
+    final bookCurrencies = <String, String>{};
+    if (await _tableExists(db, 'ledger_books')) {
+      final rows = await db.query(
+        'ledger_books',
+        columns: const <String>['id', 'base_currency_code'],
+      );
+      for (final row in rows) {
+        bookCurrencies[row['id'] as String] =
+            (row['base_currency_code'] as String?) ?? 'CNY';
+      }
+    }
+    await _migrateEntryAmountsToMinorUnits(
+      db,
+      accountCurrencies: accountCurrencies,
+      bookCurrencies: bookCurrencies,
+    );
+    await _migrateAccountAmountsToMinorUnits(db);
+    await _migrateRecurringAmountsToMinorUnits(
+      db,
+      accountCurrencies: accountCurrencies,
+      bookCurrencies: bookCurrencies,
+    );
+    await _migrateBudgetAmountsToMinorUnits(db, bookCurrencies: bookCurrencies);
+  }
+
+  /// 交易金额列 REAL → INTEGER minor unit。
+  static Future<void> _migrateEntryAmountsToMinorUnits(
+    Database db, {
+    required Map<String, String> accountCurrencies,
+    required Map<String, String> bookCurrencies,
+  }) async {
+    if (!await _tableExists(db, 'entries')) {
+      return;
+    }
+    final amountType = await _columnType(db, 'entries', 'amount');
+    if (amountType == null || amountType.toUpperCase() == 'INTEGER') {
+      return;
+    }
+    await db.execute(_entriesTableV21Named(_entriesTableV21Name));
+    const pageSize = 2000;
+    var offset = 0;
+    while (true) {
+      final rows = await db.query('entries', limit: pageSize, offset: offset);
+      if (rows.isEmpty) {
+        break;
+      }
+      final batch = db.batch();
+      for (final row in rows) {
+        final entryCurrency =
+            (row['currency_code'] as String?) ?? defaultCurrencyCode;
+        final accountId = row['account_id'] as String? ?? '';
+        final toAccountId = row['to_account_id'] as String? ?? '';
+        final accountCurrency = accountCurrencies[accountId] ?? entryCurrency;
+        final toAccountCurrency =
+            accountCurrencies[toAccountId] ?? entryCurrency;
+        final bookCurrency =
+            bookCurrencies[row['book_id'] as String? ?? ''] ??
+            defaultCurrencyCode;
+        final mapped = Map<String, Object?>.of(row);
+        mapped['amount'] = _realToMinor(row['amount'], entryCurrency);
+        mapped['account_amount'] = _realToMinorOrNull(
+          row['account_amount'],
+          accountCurrency,
+        );
+        mapped['to_account_amount'] = _realToMinorOrNull(
+          row['to_account_amount'],
+          toAccountCurrency,
+        );
+        mapped['base_amount'] = _realToMinor(row['base_amount'], bookCurrency);
+        mapped['fee'] = _realToMinor(row['fee'], accountCurrency);
+        mapped['refunded_amount'] = _realToMinor(
+          row['refunded_amount'],
+          entryCurrency,
+        );
+        batch.insert(_entriesTableV21Name, mapped);
+      }
+      await batch.commit(noResult: true);
+      offset += rows.length;
+    }
+    await db.execute('DROP TABLE entries');
+    await db.execute('ALTER TABLE $_entriesTableV21Name RENAME TO entries');
+    await db.execute('CREATE INDEX idx_entries_book ON entries (book_id)');
+    await db.execute(
+      'CREATE INDEX idx_entries_occurred ON entries (occurred_date, occurred_time)',
+    );
+  }
+
+  /// 账户初始余额/信用额度 REAL → INTEGER minor unit（账户币种）。
+  static Future<void> _migrateAccountAmountsToMinorUnits(Database db) async {
+    if (!await _tableExists(db, 'accounts')) {
+      return;
+    }
+    final balanceType = await _columnType(db, 'accounts', 'initial_balance');
+    if (balanceType == null || balanceType.toUpperCase() == 'INTEGER') {
+      return;
+    }
+    await db.execute(_accountsTableV21Named(_accountsTableV21Name));
+    final rows = await db.query('accounts');
+    final batch = db.batch();
+    for (final row in rows) {
+      final currency = (row['currency_code'] as String?) ?? defaultCurrencyCode;
+      final mapped = Map<String, Object?>.of(row);
+      mapped['initial_balance'] = _realToMinor(
+        row['initial_balance'],
+        currency,
+      );
+      mapped['credit_limit'] = _realToMinorOrNull(
+        row['credit_limit'],
+        currency,
+      );
+      batch.insert(_accountsTableV21Name, mapped);
+    }
+    await batch.commit(noResult: true);
+    await db.execute('DROP TABLE accounts');
+    await db.execute('ALTER TABLE $_accountsTableV21Name RENAME TO accounts');
+    await db.execute('CREATE INDEX idx_accounts_book ON accounts (book_id)');
+  }
+
+  /// 周期规则金额 REAL → INTEGER minor unit。
+  static Future<void> _migrateRecurringAmountsToMinorUnits(
+    Database db, {
+    required Map<String, String> accountCurrencies,
+    required Map<String, String> bookCurrencies,
+  }) async {
+    if (!await _tableExists(db, 'recurring_rules')) {
+      return;
+    }
+    final amountType = await _columnType(db, 'recurring_rules', 'amount');
+    if (amountType == null || amountType.toUpperCase() == 'INTEGER') {
+      return;
+    }
+    await db.execute(_recurringRulesTableV21Named(_recurringRulesTableV21Name));
+    final rows = await db.query('recurring_rules');
+    final batch = db.batch();
+    for (final row in rows) {
+      final ruleCurrency =
+          (row['currency_code'] as String?) ?? defaultCurrencyCode;
+      final accountId = row['account_id'] as String? ?? '';
+      final toAccountId = row['to_account_id'] as String? ?? '';
+      final accountCurrency = accountCurrencies[accountId] ?? ruleCurrency;
+      final toAccountCurrency = accountCurrencies[toAccountId] ?? ruleCurrency;
+      final bookCurrency =
+          bookCurrencies[row['book_id'] as String? ?? ''] ??
+          defaultCurrencyCode;
+      final mapped = Map<String, Object?>.of(row);
+      mapped['amount'] = _realToMinor(row['amount'], ruleCurrency);
+      mapped['account_amount'] = _realToMinorOrNull(
+        row['account_amount'],
+        accountCurrency,
+      );
+      mapped['to_account_amount'] = _realToMinorOrNull(
+        row['to_account_amount'],
+        toAccountCurrency,
+      );
+      mapped['base_amount'] = _realToMinor(row['base_amount'], bookCurrency);
+      batch.insert(_recurringRulesTableV21Name, mapped);
+    }
+    await batch.commit(noResult: true);
+    await db.execute('DROP TABLE recurring_rules');
+    await db.execute(
+      'ALTER TABLE $_recurringRulesTableV21Name RENAME TO recurring_rules',
+    );
+  }
+
+  /// 三张预算表金额 REAL → INTEGER minor unit（按 scope_key 所属账本的本位币）。
+  static Future<void> _migrateBudgetAmountsToMinorUnits(
+    Database db, {
+    required Map<String, String> bookCurrencies,
+  }) async {
+    for (final (table, target) in const <(String, String)>[
+      ('monthly_budgets', _monthlyBudgetsTableV21Name),
+      ('category_budgets', _categoryBudgetsTableV21Name),
+      ('daily_budgets', _dailyBudgetsTableV21Name),
+    ]) {
+      if (!await _tableExists(db, table)) {
+        continue;
+      }
+      final amountType = await _columnType(db, table, 'amount');
+      if (amountType == null || amountType.toUpperCase() == 'INTEGER') {
+        continue;
+      }
+      await db.execute(_budgetTableV21Named(target));
+      final rows = await db.query(table);
+      final batch = db.batch();
+      for (final row in rows) {
+        final scopeKey = row['scope_key'] as String;
+        final bookId = _bookIdForKey(scopeKey, bookCurrencies.keys);
+        final currency = bookCurrencies[bookId] ?? defaultCurrencyCode;
+        batch.insert(target, <String, Object?>{
+          'scope_key': scopeKey,
+          'amount': _realToMinor(row['amount'], currency),
+        });
+      }
+      await batch.commit(noResult: true);
+      await db.execute('DROP TABLE $table');
+      await db.execute('ALTER TABLE $target RENAME TO $table');
+    }
+  }
+
+  /// 预算键（`<bookId>:<yyyy-MM|default>:<categoryId>` 或按日 `<bookId>`）所属账本。
+  /// 旧版无账本前缀的键回落默认账本，与 `_bookScopedBudgets` 的读入口径一致。
+  static String _bookIdForKey(String scopeKey, Iterable<String> bookIds) {
+    for (final bookId in bookIds) {
+      if (scopeKey == bookId || scopeKey.startsWith('$bookId:')) {
+        return bookId;
+      }
+    }
+    return defaultLedgerBookId;
+  }
+
+  /// REAL 主单位 → INTEGER minor unit；未知币种按 2 位小数兜底，避免迁移中断。
+  static int _realToMinor(Object? raw, String currencyCode) {
+    if (raw == null) {
+      return 0;
+    }
+    final value = (raw as num).toDouble();
+    final factor = _minorFactorForDatabase(currencyCode);
+    return (value * factor).round();
+  }
+
+  static int? _realToMinorOrNull(Object? raw, String currencyCode) =>
+      raw == null ? null : _realToMinor(raw, currencyCode);
+
+  /// 数据库里可能残留未知/大小写异常的币种代码；迁移不能因此失败，按 2 位兜底。
+  static int _minorFactorForDatabase(String currencyCode) {
+    try {
+      return currencyMinorFactor(currencyCode.toUpperCase());
+    } on ArgumentError {
+      return 100;
+    }
+  }
+
+  /// 交易表：`occurred_at`(INTEGER) → `occurred_date`(TEXT) + `occurred_time`(INTEGER)；
+  /// `settled_at`(INTEGER) → `settled_date`(TEXT)。分页读取旧行，避免大账本迁移时
+  /// 一次把整表数据读进内存。
+  static Future<void> _migrateEntriesToCalendarDates(Database db) async {
+    if (!await _tableExists(db, 'entries')) {
+      return;
+    }
+    if (!await _columnsExist(db, 'entries', const <String>['occurred_at'])) {
+      return; // 结构已比 user_version 新（迁移矩阵会构造这种库）
+    }
+    await db.execute(_entriesTableNamed(_entriesTableV20Name));
+    const pageSize = 2000;
+    var offset = 0;
+    while (true) {
+      final rows = await db.query('entries', limit: pageSize, offset: offset);
+      if (rows.isEmpty) {
+        break;
+      }
+      final batch = db.batch();
+      for (final row in rows) {
+        final occurredMillis = row['occurred_at'] as int?;
+        final occurredLocal = occurredMillis == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(occurredMillis);
+        final settledMillis = row['settled_at'] as int?;
+        final mapped = Map<String, Object?>.of(row)
+          ..remove('occurred_at')
+          ..remove('settled_at');
+        mapped['occurred_date'] = occurredLocal == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(occurredLocal);
+        mapped['occurred_time'] = occurredLocal == null
+            ? 0
+            : calendarSecondOfDay(occurredLocal);
+        mapped['settled_date'] = settledMillis == null
+            ? null
+            : calendarDateKey(
+                DateTime.fromMillisecondsSinceEpoch(settledMillis),
+              );
+        batch.insert(_entriesTableV20Name, mapped);
+      }
+      await batch.commit(noResult: true);
+      offset += rows.length;
+    }
+    await db.execute('DROP TABLE entries');
+    await db.execute('ALTER TABLE $_entriesTableV20Name RENAME TO entries');
+    await db.execute('CREATE INDEX idx_entries_book ON entries (book_id)');
+    await db.execute(
+      'CREATE INDEX idx_entries_occurred ON entries (occurred_date, occurred_time)',
+    );
+  }
+
+  /// 周期规则表：`start_date` / `next_run_date` 由 epoch 毫秒改为日历日键。
+  /// 只取年月日——这两列语义本来就是「哪一天执行」，时分在旧版恒为零点。
+  static Future<void> _migrateRecurringRulesToCalendarDates(Database db) async {
+    if (!await _tableExists(db, 'recurring_rules')) {
+      return;
+    }
+    final startDateType = await _columnType(
+      db,
+      'recurring_rules',
+      'start_date',
+    );
+    if (startDateType == null || startDateType.toUpperCase() == 'TEXT') {
+      return;
+    }
+    await db.execute(_recurringRulesTableNamed(_recurringRulesTableV20Name));
+    const pageSize = 2000;
+    var offset = 0;
+    while (true) {
+      final rows = await db.query(
+        'recurring_rules',
+        limit: pageSize,
+        offset: offset,
+      );
+      if (rows.isEmpty) {
+        break;
+      }
+      final batch = db.batch();
+      for (final row in rows) {
+        final mapped = Map<String, Object?>.of(row);
+        final startMillis = mapped.remove('start_date') as int?;
+        final nextMillis = mapped.remove('next_run_date') as int?;
+        mapped['start_date'] = startMillis == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(startMillis));
+        mapped['next_run_date'] = nextMillis == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(nextMillis));
+        batch.insert(_recurringRulesTableV20Name, mapped);
+      }
+      await batch.commit(noResult: true);
+      offset += rows.length;
+    }
+    await db.execute('DROP TABLE recurring_rules');
+    await db.execute(
+      'ALTER TABLE $_recurringRulesTableV20Name RENAME TO recurring_rules',
+    );
+  }
+
+  /// 某列声明类型（PRAGMA table_info 的 type）；列不存在返回 null。
+  static Future<String?> _columnType(
+    Database db,
+    String table,
+    String column,
+  ) async {
+    final rows = await db.rawQuery('PRAGMA table_info($table)');
+    for (final row in rows) {
+      if (row['name'] == column) {
+        return row['type'] as String?;
+      }
+    }
+    return null;
+  }
+
   /// 把全局标签复制到每个账本，并重写交易的 `tag_ids`。
   static Future<void> _scopeTagsToBooks(
     Database db,
@@ -848,8 +1261,10 @@ class AppDatabase {
     )
   ''';
 
-  static const String _recurringRulesTableCurrent = '''
-    CREATE TABLE recurring_rules (
+  /// v20 起周期规则的起算日/下次执行日改存 `YYYY-MM-DD` 日历日键。
+  static String _recurringRulesTableNamed(String name) =>
+      '''
+    CREATE TABLE $name (
       id TEXT PRIMARY KEY,
       book_id TEXT NOT NULL,
       type TEXT NOT NULL,
@@ -864,10 +1279,138 @@ class AppDatabase {
       to_account_id TEXT,
       note TEXT NOT NULL,
       frequency TEXT NOT NULL,
-      start_date INTEGER NOT NULL,
-      next_run_date INTEGER NOT NULL,
+      start_date TEXT NOT NULL,
+      next_run_date TEXT NOT NULL,
       active INTEGER NOT NULL,
       sort_order INTEGER NOT NULL
+    )
+  ''';
+
+  /// 迁移重建目标表名（建新表 → 拷贝 → 改名）。
+  static const String _entriesTableV20Name = 'entries_v20';
+  static const String _recurringRulesTableV20Name = 'recurring_rules_v20';
+  static const String _entriesTableV21Name = 'entries_v21';
+  static const String _accountsTableV21Name = 'accounts_v21';
+  static const String _recurringRulesTableV21Name = 'recurring_rules_v21';
+  static const String _monthlyBudgetsTableV21Name = 'monthly_budgets_v21';
+  static const String _categoryBudgetsTableV21Name = 'category_budgets_v21';
+  static const String _dailyBudgetsTableV21Name = 'daily_budgets_v21';
+
+  /// 交易表结构（v20 起）。`occurred_date`/`occurred_time` 是本地墙钟的日历日键与
+  /// 当日秒偏移，`settled_date` 是退款到账日；不再存 epoch 绝对瞬间。
+  static String _entriesTableNamed(String name) =>
+      '''
+    CREATE TABLE $name (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CNY',
+      account_amount REAL,
+      to_account_amount REAL,
+      base_amount REAL NOT NULL DEFAULT 0,
+      conversion_source TEXT NOT NULL DEFAULT 'legacy',
+      category_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      to_account_id TEXT,
+      note TEXT NOT NULL,
+      occurred_date TEXT NOT NULL,
+      occurred_time INTEGER NOT NULL DEFAULT 0,
+      tag_ids TEXT,
+      fee REAL NOT NULL DEFAULT 0,
+      reimbursable INTEGER NOT NULL DEFAULT 0,
+      excluded_from_budget INTEGER NOT NULL DEFAULT 0,
+      refunded_amount REAL NOT NULL DEFAULT 0,
+      refund_of TEXT,
+      settled_date TEXT
+    )
+  ''';
+
+  /// v21 交易表结构：三层金额/手续费/退款缓存改为 minor unit 整数。
+  static String _entriesTableV21Named(String name) =>
+      '''
+    CREATE TABLE $name (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CNY',
+      account_amount INTEGER,
+      to_account_amount INTEGER,
+      base_amount INTEGER NOT NULL DEFAULT 0,
+      conversion_source TEXT NOT NULL DEFAULT 'legacy',
+      category_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      to_account_id TEXT,
+      note TEXT NOT NULL,
+      occurred_date TEXT NOT NULL,
+      occurred_time INTEGER NOT NULL DEFAULT 0,
+      tag_ids TEXT,
+      fee INTEGER NOT NULL DEFAULT 0,
+      reimbursable INTEGER NOT NULL DEFAULT 0,
+      excluded_from_budget INTEGER NOT NULL DEFAULT 0,
+      refunded_amount INTEGER NOT NULL DEFAULT 0,
+      refund_of TEXT,
+      settled_date TEXT
+    )
+  ''';
+
+  /// v21 周期规则表结构：金额改 minor unit 整数。
+  static String _recurringRulesTableV21Named(String name) =>
+      '''
+    CREATE TABLE $name (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CNY',
+      account_amount INTEGER,
+      to_account_amount INTEGER,
+      base_amount INTEGER NOT NULL DEFAULT 0,
+      rate_policy TEXT NOT NULL DEFAULT 'fixedAmounts',
+      category_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      to_account_id TEXT,
+      note TEXT NOT NULL,
+      frequency TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      next_run_date TEXT NOT NULL,
+      active INTEGER NOT NULL,
+      sort_order INTEGER NOT NULL
+    )
+  ''';
+
+  /// v21 账户表结构：初始余额/信用额度改 minor unit 整数。
+  static String _accountsTableV21Named(String name) =>
+      '''
+    CREATE TABLE $name (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      group_id TEXT,
+      initial_balance INTEGER NOT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CNY',
+      icon_code TEXT NOT NULL,
+      note TEXT NOT NULL,
+      include_in_assets INTEGER NOT NULL,
+      hidden INTEGER NOT NULL,
+      card_last4 TEXT NOT NULL,
+      card_number TEXT NOT NULL DEFAULT '',
+      card_last4_follows INTEGER NOT NULL DEFAULT 1,
+      credit_limit INTEGER,
+      sort_order INTEGER NOT NULL,
+      statement_day INTEGER,
+      due_day INTEGER
+    )
+  ''';
+
+  /// v21 预算表结构：金额改 minor unit 整数。
+  static String _budgetTableV21Named(String name) =>
+      '''
+    CREATE TABLE $name (
+      scope_key TEXT PRIMARY KEY,
+      amount INTEGER NOT NULL
     )
   ''';
 
@@ -903,8 +1446,9 @@ class AppDatabase {
       'CREATE INDEX idx_account_groups_book ON account_groups (book_id)';
 
   /// 当前完整建表语句（供全新数据库 onCreate 用）。字段命名用 snake_case；
-  /// 布尔存 0/1；时间存毫秒时间戳。已含历次迁移引入的列/表（parent_id、tags 等）。
-  static const List<String> _schemaCurrent = <String>[
+  /// 布尔存 0/1；**金额一律存 minor unit 整数**，日历日存 `yyyy-MM-dd` 文本，
+  /// 其余时间戳（created_at 等）存毫秒。已含历次迁移引入的列/表。
+  static final List<String> _schemaCurrent = <String>[
     '''
     CREATE TABLE ledger_books (
       id TEXT PRIMARY KEY,
@@ -916,55 +1460,10 @@ class AppDatabase {
       sort_order INTEGER NOT NULL
     )
     ''',
-    '''
-    CREATE TABLE entries (
-      id TEXT PRIMARY KEY,
-      book_id TEXT NOT NULL,
-      type TEXT NOT NULL,
-      amount REAL NOT NULL,
-      currency_code TEXT NOT NULL DEFAULT 'CNY',
-      account_amount REAL,
-      to_account_amount REAL,
-      base_amount REAL NOT NULL DEFAULT 0,
-      conversion_source TEXT NOT NULL DEFAULT 'legacy',
-      category_id TEXT NOT NULL,
-      account_id TEXT NOT NULL,
-      to_account_id TEXT,
-      note TEXT NOT NULL,
-      occurred_at INTEGER NOT NULL,
-      tag_ids TEXT,
-      fee REAL NOT NULL DEFAULT 0,
-      reimbursable INTEGER NOT NULL DEFAULT 0,
-      excluded_from_budget INTEGER NOT NULL DEFAULT 0,
-      refunded_amount REAL NOT NULL DEFAULT 0,
-      refund_of TEXT,
-      settled_at INTEGER
-    )
-    ''',
+    _entriesTableV21Named('entries'),
     'CREATE INDEX idx_entries_book ON entries (book_id)',
-    'CREATE INDEX idx_entries_occurred ON entries (occurred_at)',
-    '''
-    CREATE TABLE accounts (
-      id TEXT PRIMARY KEY,
-      book_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      group_id TEXT,
-      initial_balance REAL NOT NULL,
-      currency_code TEXT NOT NULL DEFAULT 'CNY',
-      icon_code TEXT NOT NULL,
-      note TEXT NOT NULL,
-      include_in_assets INTEGER NOT NULL,
-      hidden INTEGER NOT NULL,
-      card_last4 TEXT NOT NULL,
-      card_number TEXT NOT NULL DEFAULT '',
-      card_last4_follows INTEGER NOT NULL DEFAULT 1,
-      credit_limit REAL,
-      sort_order INTEGER NOT NULL,
-      statement_day INTEGER,
-      due_day INTEGER
-    )
-    ''',
+    'CREATE INDEX idx_entries_occurred ON entries (occurred_date, occurred_time)',
+    _accountsTableV21Named('accounts'),
     'CREATE INDEX idx_accounts_book ON accounts (book_id)',
     _accountGroupsTableCurrent,
     _accountGroupsBookIndex,
@@ -983,19 +1482,9 @@ class AppDatabase {
     _categoriesBookIndex,
     _categoriesScopedUniqueIndex,
     _categoriesKeyIndex,
-    '''
-    CREATE TABLE monthly_budgets (
-      scope_key TEXT PRIMARY KEY,
-      amount REAL NOT NULL
-    )
-    ''',
-    '''
-    CREATE TABLE category_budgets (
-      scope_key TEXT PRIMARY KEY,
-      amount REAL NOT NULL
-    )
-    ''',
-    _dailyBudgetsTable,
+    _budgetTableV21Named('monthly_budgets'),
+    _budgetTableV21Named('category_budgets'),
+    _budgetTableV21Named('daily_budgets'),
     '''
     CREATE TABLE tags (
       id TEXT PRIMARY KEY,
@@ -1017,7 +1506,7 @@ class AppDatabase {
     )
     ''',
     'CREATE INDEX idx_attachments_entry ON attachments (entry_id)',
-    _recurringRulesTableCurrent,
+    _recurringRulesTableV21Named('recurring_rules'),
     _exchangeRatesTable,
     _exchangeRatesLookupIndex,
   ];

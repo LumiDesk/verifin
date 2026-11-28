@@ -38,6 +38,20 @@ const Color veriLine = Color(0xFFE1E8F1);
 const Color veriExpense = Color(0xFFE84D6A);
 const Color veriIncome = Color(0xFF12B8A6);
 const Color veriWarning = Color(0xFFFFB33E);
+
+// 数字键盘/应用锁键帽的浅色底与辅助色。集中在这里，避免键盘配色在
+// entry_sheets 与 app_lock_page 各存一份、改主题时漏改。
+const Color veriKeypadKeyLight = Color(0xFFEAF0F8);
+const Color veriKeypadOkDisabledLight = Color(0xFFD9E5F3);
+const Color veriKeypadOkDisabledForegroundLight = Color(0xFF6B7C93);
+const Color veriKeypadOperatorLight = Color(0xFFDCE7FA);
+const Color veriKeypadDangerLight = Color(0xFFF6D2D8);
+const Color veriKeypadDangerForegroundDark = Color(0xFFFFAAB6);
+const Color veriKeypadDotLight = Color(0xFFFBEAC6);
+const Color veriKeypadDotForegroundLight = Color(0xFF9A6A12);
+
+/// 软件日志 warning 级别的标记色。
+const Color veriLogWarning = Color(0xFFE8A33D);
 // 构成图（分类 / 账户占比）的分类色。前 5 色沿用资产汇总原配色，后 4 色用于
 // 展开更多分类；它们只表达「彼此不同的类别」，不承载收入 / 支出等语义。
 const Color veriChartOrange = Color(0xFFE8894A);
@@ -126,6 +140,7 @@ const double veriRadiusSm = 6;
 const double veriRadiusMd = 12;
 const double veriRadiusLg = 16;
 const double veriRadiusXl = 24;
+const double veriRadiusChip = 13;
 const double veriHeaderHeight = 56;
 const double veriPageMaxWidth = 440;
 

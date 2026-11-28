@@ -511,12 +511,19 @@ class _VeriBottomBarIconState extends State<_VeriBottomBarIcon>
     if (label == null) {
       return const SizedBox.shrink();
     }
-    return Text(
-      label,
-      textAlign: TextAlign.center,
-      overflow: TextOverflow.ellipsis,
-      style: (widget.item.labelTextStyle ?? const TextStyle()).copyWith(
-        color: _isSelected ? widget.color : _kUnselectedGrey,
+    // 底栏高度固定 64dp；系统字号 2.0 时 12sp 标签会向上盖住图标。
+    // 只对导航标签做上限 1.3 的缩放钳制（Material 底栏的常规做法），
+    // 页面正文仍完整跟随系统字号。
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Text(
+        label,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        overflow: TextOverflow.ellipsis,
+        style: (widget.item.labelTextStyle ?? const TextStyle()).copyWith(
+          color: _isSelected ? widget.color : _kUnselectedGrey,
+        ),
       ),
     );
   }

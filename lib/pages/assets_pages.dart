@@ -4,6 +4,7 @@ import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../app/account_icon_assets.dart';
+import '../app/id_generator.dart';
 import '../app/app_theme.dart';
 import '../app/auto_save.dart';
 import '../app/avatar_picker.dart';
@@ -16,6 +17,7 @@ import '../app/icon_catalog.dart';
 import '../app/image_cropper.dart';
 import '../app/image_sources.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/root_navigation.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_controller.dart';
@@ -71,7 +73,7 @@ class _AssetsPageState extends State<AssetsPage> {
     final controller = VeriFinScope.of(context);
     final accounts = _sortedAccounts(controller.accounts);
     final groups = controller.accountGroups;
-    final balances = <Account, double>{
+    final balances = <Account, int>{
       for (final account in accounts)
         account: controller.accountBalance(account),
     };
@@ -89,13 +91,13 @@ class _AssetsPageState extends State<AssetsPage> {
         ? valuedAccounts
               .map((account) => valuation.amountsByAccountId[account.id] ?? 0)
               .where((value) => value > 0)
-              .fold<double>(0, (sum, value) => sum + value)
+              .fold<int>(0, (sum, value) => sum + value)
         : null;
     final liabilities = valuation.isComplete
         ? valuedAccounts
               .map((account) => valuation.amountsByAccountId[account.id] ?? 0)
               .where((value) => value < 0)
-              .fold<double>(0, (sum, value) => sum + value)
+              .fold<int>(0, (sum, value) => sum + value)
         : null;
     final assetTrend = _baseCurrencyAssetTrend(
       accounts: valuedAccounts,
@@ -104,7 +106,7 @@ class _AssetsPageState extends State<AssetsPage> {
           controller.convertAmount(
             amount: amount,
             sourceCurrencyCode: currencyCode,
-            targetCurrencyCode: baseCurrencyCode,
+            targetCurrencyCode: controller.activeBook.baseCurrencyCode,
             date: date,
           ),
     );
@@ -122,7 +124,7 @@ class _AssetsPageState extends State<AssetsPage> {
     final visibleGroups = <AccountGroup>[
       ...groups,
       AccountGroup(
-        id: 'ungrouped',
+        id: ungroupedAccountGroupId,
         bookId: controller.activeBook.id,
         name: AppLocalizations.of(context).assetsUngrouped,
         sortOrder: 999,
@@ -336,7 +338,9 @@ class _AssetsPageState extends State<AssetsPage> {
                           height: 112,
                           child: InteractiveTrendChart(
                             color: assetCardTextColor,
-                            values: assetTrend.values,
+                            values: assetTrend.values
+                                .map((value) => value.toDouble())
+                                .toList(growable: false),
                             missingIndexes: assetTrend.missingIndexes,
                             xLabels: yearMonthAxisLabels(),
                             labelColor: assetCardMutedColor,
@@ -601,7 +605,7 @@ class _AssetAccountSection {
 
 typedef _AssetCurrencyConverter =
     CurrencyConversionResult Function({
-      required num amount,
+      required int amount,
       required String currencyCode,
       required DateTime date,
     });
@@ -613,7 +617,7 @@ class _AssetTrendData {
     required this.missingCurrencyCodes,
   });
 
-  final List<double> values;
+  final List<int> values;
   final Set<int> missingIndexes;
   final Set<String> missingCurrencyCodes;
 
@@ -627,12 +631,12 @@ _AssetTrendData _baseCurrencyAssetTrend({
 }) {
   final nativeSeries = accountMonthlyBalanceSeriesBatch(accounts, entries);
   final now = DateTime.now();
-  final result = List<double>.filled(12, 0);
+  final result = List<int>.filled(12, 0);
   final missingIndexes = <int>{};
   final missingCurrencyCodes = <String>{};
   for (var monthIndex = 0; monthIndex < 12; monthIndex += 1) {
     final monthEnd = DateTime(now.year, monthIndex + 2, 0);
-    var total = 0.0;
+    var total = 0;
     var complete = true;
     for (final account in accounts) {
       final nativeBalance = nativeSeries[account.id]![monthIndex];
@@ -674,7 +678,7 @@ String _assetSectionTotalText({
   required ConvertedAccountBalances valuation,
   required String baseCurrencyCode,
 }) {
-  var total = 0.0;
+  var total = 0;
   for (final account in accounts.where((account) => account.includeInAssets)) {
     final value = valuation.amountsByAccountId[account.id];
     if (value == null) return '—';
@@ -705,7 +709,7 @@ class _AssetCoverPreset {
 }
 
 String _effectiveGroupId(Account account) {
-  return account.groupId ?? 'ungrouped';
+  return account.groupId ?? ungroupedAccountGroupId;
 }
 
 List<Account> _sortedAccounts(Iterable<Account> accounts) {

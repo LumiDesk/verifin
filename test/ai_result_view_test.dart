@@ -28,7 +28,8 @@ void main() {
                   rows: <AiRankingRow>[
                     AiRankingRow(
                       label: '餐饮',
-                      amount: 100,
+                      // 金额是 minor unit：¥100 = 10000 分，纵轴显示 0 / 50 / 100。
+                      amount: 10000,
                       percent: 1,
                       count: 2,
                     ),

@@ -31,9 +31,9 @@ void main() {
       id: 'refund',
       bookId: 'default',
       type: EntryType.refund,
-      amount: 10,
-      accountAmount: 10,
-      baseAmount: 10,
+      amount: 1000,
+      accountAmount: 1000,
+      baseAmount: 1000,
       categoryId: 'dining',
       accountId: account.id,
       note: '',
@@ -45,7 +45,7 @@ void main() {
     final values = accountBalanceSeries(account, <LedgerEntry>[refund]);
     expect(values[0], 0);
     expect(values[2], 0);
-    expect(values[3], 10);
+    expect(values[3], 1000);
   });
 
   useTestDatabases();
@@ -121,8 +121,8 @@ void main() {
     LedgerEntry expense(
       String id,
       DateTime at,
-      double amount, {
-      double refunded = 0,
+      int amount, {
+      int refunded = 0,
     }) => LedgerEntry(
       id: id,
       bookId: 'b',
@@ -135,15 +135,15 @@ void main() {
       refundedAmount: refunded,
     );
     final entries = <LedgerEntry>[
-      expense('a', DateTime(2026, 1, 5), 100),
-      expense('b', DateTime(2026, 1, 20), 50, refunded: 20), // 净 30
-      expense('c', DateTime(2026, 3, 8), 200),
-      expense('d', DateTime(2025, 3, 8), 999), // 去年，不计
+      expense('a', DateTime(2026, 1, 5), 10000),
+      expense('b', DateTime(2026, 1, 20), 5000, refunded: 2000), // 净 30
+      expense('c', DateTime(2026, 3, 8), 20000),
+      expense('d', DateTime(2025, 3, 8), 99900), // 去年，不计
       LedgerEntry(
         id: 'inc',
         bookId: 'b',
         type: EntryType.income,
-        amount: 300,
+        amount: 30000,
         categoryId: 'c',
         accountId: 'a',
         note: '',
@@ -152,8 +152,8 @@ void main() {
     ];
     final values = monthlyNetValuesForType(entries, 2026, EntryType.expense);
     expect(values.length, 12);
-    expect(values[0], 130); // 1 月：100 + 30
-    expect(values[2], 200); // 3 月
+    expect(values[0], 13000); // 1 月：100 + 30
+    expect(values[2], 20000); // 3 月
     expect(values[5], 0); // 6 月无数据
   });
 
@@ -176,7 +176,7 @@ void main() {
       name: '测试卡',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 100,
+      initialBalance: 10000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
@@ -191,7 +191,7 @@ void main() {
         id: 'prior',
         bookId: 'default',
         type: EntryType.expense,
-        amount: 300,
+        amount: 30000,
         categoryId: 'dining',
         accountId: account.id,
         note: '',
@@ -201,7 +201,7 @@ void main() {
         id: 'current',
         bookId: 'default',
         type: EntryType.expense,
-        amount: 50,
+        amount: 5000,
         categoryId: 'dining',
         accountId: account.id,
         note: '',
@@ -211,46 +211,13 @@ void main() {
 
     final values = accountBalanceSeries(account, entries);
 
-    expect(values.first, -250);
-    expect(values.last, -250);
-  });
-
-  test('monthly net asset series includes prior year history', () async {
-    final now = DateTime.now();
-    final account = Account(
-      id: 'acc-net',
-      bookId: 'default',
-      name: '测试卡',
-      type: AccountType.cash,
-      groupId: null,
-      initialBalance: 100,
-      iconCode: 'wallet',
-      note: '',
-      includeInAssets: true,
-      hidden: false,
-    );
-    final entries = <LedgerEntry>[
-      LedgerEntry(
-        id: 'last-year',
-        bookId: 'default',
-        type: EntryType.expense,
-        amount: 300,
-        categoryId: 'dining',
-        accountId: account.id,
-        note: '',
-        occurredAt: DateTime(now.year - 1, 12, 31, 12),
-      ),
-    ];
-
-    final values = monthlyNetAssetSeries(<Account>[account], entries);
-
-    expect(values.first, -200);
-    expect(values.last, -200);
+    expect(values.first, -25000);
+    expect(values.last, -25000);
   });
 
   test('批量月度余额序列与逐账户计算逐元素一致', () async {
     final now = DateTime.now();
-    Account account(String id, double initial) => Account(
+    Account account(String id, int initial) => Account(
       id: id,
       bookId: 'default',
       name: id,
@@ -262,15 +229,15 @@ void main() {
       includeInAssets: true,
       hidden: false,
     );
-    final a = account('acc-batch-a', 100);
-    final b = account('acc-batch-b', -50);
+    final a = account('acc-batch-a', 10000);
+    final b = account('acc-batch-b', -5000);
     final entries = <LedgerEntry>[
       // 往年流水进基线。
       LedgerEntry(
         id: 'prior-year',
         bookId: 'default',
         type: EntryType.expense,
-        amount: 300,
+        amount: 30000,
         categoryId: 'dining',
         accountId: a.id,
         note: '',
@@ -281,7 +248,7 @@ void main() {
         id: 'this-year',
         bookId: 'default',
         type: EntryType.expense,
-        amount: 40,
+        amount: 4000,
         categoryId: 'dining',
         accountId: a.id,
         note: '',
@@ -292,12 +259,12 @@ void main() {
         id: 'transfer',
         bookId: 'default',
         type: EntryType.transfer,
-        amount: 25,
+        amount: 2500,
         categoryId: 'transfer',
         accountId: a.id,
         toAccountId: b.id,
-        accountAmount: 25,
-        toAccountAmount: 25,
+        accountAmount: 2500,
+        toAccountAmount: 2500,
         note: '',
         occurredAt: DateTime(now.year, 2, 3),
       ),
@@ -306,10 +273,10 @@ void main() {
         id: 'pending-refund',
         bookId: 'default',
         type: EntryType.refund,
-        amount: 10,
+        amount: 1000,
         categoryId: 'dining',
         accountId: a.id,
-        accountAmount: 10,
+        accountAmount: 1000,
         note: '',
         occurredAt: DateTime(now.year, 3, 1),
       ),
@@ -320,33 +287,33 @@ void main() {
     expect(batch.keys, <String>[a.id, b.id]);
     // 字面期望：a 基线 100-300=-200，1 月 -40 → -240，2 月转出 -25 → -265，
     // 3 月待到账退款不计入；b 基线 -50，2 月转入 +25 → -25。
-    expect(batch[a.id], <double>[
-      -240,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
-      -265,
+    expect(batch[a.id], <int>[
+      -24000,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
+      -26500,
     ]);
-    expect(batch[b.id], <double>[
-      -50,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
-      -25,
+    expect(batch[b.id], <int>[
+      -5000,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
+      -2500,
     ]);
     for (final account in <Account>[a, b]) {
       expect(
@@ -376,13 +343,13 @@ void main() {
         id: 'self-transfer',
         bookId: 'default',
         type: EntryType.transfer,
-        amount: 100,
+        amount: 10000,
         categoryId: 'transfer',
         accountId: account.id,
         toAccountId: account.id,
-        accountAmount: 100,
-        toAccountAmount: 100,
-        fee: 2,
+        accountAmount: 10000,
+        toAccountAmount: 10000,
+        fee: 200,
         note: '',
         occurredAt: DateTime(now.year, 1, 5),
       ),
@@ -391,7 +358,7 @@ void main() {
     final batch = accountMonthlyBalanceSeriesBatch(<Account>[account], entries);
 
     // -100（转出）- 2（手续费）+ 100（转入）= -2，两端不能被重复计入两次。
-    expect(batch[account.id]!.first, -2);
+    expect(batch[account.id]!.first, -200);
     expect(
       batch[account.id],
       accountMonthlyBalanceSeries(account, entries),
@@ -449,26 +416,26 @@ void main() {
 
     // 默认：去掉多余尾随零。
     amount_format.currencyFractionStyle = CurrencyFractionStyle.compact;
-    expect(formatAmount(12), '12');
-    expect(formatAmount(12.5), '12.5');
-    expect(formatAmount(12.34), '12.34');
+    expect(formatAmount(1200), '12');
+    expect(formatAmount(1250), '12.5');
+    expect(formatAmount(1234), '12.34');
     expect(formatAmount(0), '0');
 
     // 标准精度。
     amount_format.currencyFractionStyle = CurrencyFractionStyle.standard;
-    expect(formatAmount(12), '12.00');
-    expect(formatAmount(12.5), '12.50');
-    expect(formatAmount(12.34), '12.34');
+    expect(formatAmount(1200), '12.00');
+    expect(formatAmount(1250), '12.50');
+    expect(formatAmount(1234), '12.34');
     expect(formatAmount(0), '0.00');
     // 派生格式化同步生效。
     // 支出与收入同为「只给绝对值」，方向由标签 / 类型色 / 图表序列表达；
     // 需要符号的地方用 formatSignedAmount 或 formatAmount（负数自带 `-`）。
-    expect(formatExpenseAmount(12), '12.00');
-    expect(formatExpenseAmount(-12), '12.00');
+    expect(formatExpenseAmount(1200), '12.00');
+    expect(formatExpenseAmount(-1200), '12.00');
     expect(formatExpenseAmount(0), '0');
-    expect(formatIncomeAmount(12.5), '12.50');
-    expect(formatSignedAmount(12), '+12.00');
-    expect(formatSignedAmount(-12), '-12.00');
+    expect(formatIncomeAmount(1250), '12.50');
+    expect(formatSignedAmount(1200), '+12.00');
+    expect(formatSignedAmount(-1200), '-12.00');
   });
 
   test('cardLast4Of 取完整卡号末四位数字', () {
@@ -486,7 +453,7 @@ void main() {
       name: '信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -100,
+      initialBalance: -10000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -494,14 +461,14 @@ void main() {
       cardLast4: '9999',
       cardNumber: '6222000000001234',
       cardLast4Follows: follows,
-      creditLimit: 5000,
+      creditLimit: 500000,
     );
     // 关掉跟随（手填后四位 9999≠末四位）——往返后开关态保留、不被反推成打开。
     final off = Account.fromJson(build(false).toJson());
     expect(off.cardLast4Follows, isFalse);
     expect(off.cardLast4, '9999');
     expect(off.cardNumber, '6222000000001234');
-    expect(off.creditLimit, 5000);
+    expect(off.creditLimit, 500000);
     // 打开跟随同样保留。
     expect(Account.fromJson(build(true).toJson()).cardLast4Follows, isTrue);
     // 旧备份缺该字段 → 默认 false（保留其手填后四位、不冲空）。
@@ -536,12 +503,7 @@ void main() {
   });
 
   test('本期账单：只统计周期内本账户支出净额，退款冲抵、还款不计', () {
-    LedgerEntry expense(
-      String id,
-      double amount,
-      DateTime at, {
-      double refund = 0,
-    }) {
+    LedgerEntry expense(String id, int amount, DateTime at, {int refund = 0}) {
       return LedgerEntry(
         id: id,
         bookId: 'default',
@@ -557,15 +519,15 @@ void main() {
 
     final cycle = currentBillingCycle(5, DateTime(2026, 7, 10));
     final entries = <LedgerEntry>[
-      expense('a', 100, DateTime(2026, 7, 8)), // 周期内
-      expense('b', 200, DateTime(2026, 7, 8), refund: 50), // 周期内，净额 150
-      expense('c', 999, DateTime(2026, 6, 30)), // 周期外（上个周期）
+      expense('a', 10000, DateTime(2026, 7, 8)), // 周期内
+      expense('b', 20000, DateTime(2026, 7, 8), refund: 5000), // 周期内，净额 150
+      expense('c', 99900, DateTime(2026, 6, 30)), // 周期外（上个周期）
       // 还款：转账进本卡，不计入支出。
       LedgerEntry(
         id: 'r',
         bookId: 'default',
         type: EntryType.transfer,
-        amount: 500,
+        amount: 50000,
         categoryId: '',
         accountId: 'bank',
         toAccountId: 'card',
@@ -573,6 +535,48 @@ void main() {
         occurredAt: DateTime(2026, 7, 9),
       ),
     ];
-    expect(billingCycleExpense(entries, 'card', cycle), 250);
+    expect(billingCycleExpense(entries, 'card', cycle), 25000);
+  });
+
+  test('本期账单按账户币种汇总，不把本位币金额标成美元', () {
+    final cycle = currentBillingCycle(5, DateTime(2026, 7, 10));
+    final entries = <LedgerEntry>[
+      LedgerEntry(
+        id: 'usd-expense',
+        bookId: 'default',
+        type: EntryType.expense,
+        amount: 1000,
+        currencyCode: 'USD',
+        accountAmount: 1000,
+        baseAmount: 7200,
+        refundedBaseAmount: 2880,
+        categoryId: 'c',
+        accountId: 'card',
+        note: '',
+        occurredAt: DateTime(2026, 7, 8),
+      ),
+      LedgerEntry(
+        id: 'usd-refund',
+        bookId: 'default',
+        type: EntryType.refund,
+        amount: 400,
+        currencyCode: 'USD',
+        accountAmount: 400,
+        baseAmount: 2880,
+        categoryId: 'c',
+        accountId: 'card',
+        note: '',
+        occurredAt: DateTime(2026, 7, 9),
+        settledAt: DateTime(2026, 7, 9),
+        refundOf: 'usd-expense',
+      ),
+    ];
+
+    expect(
+      billingCycleExpenseInAccountCurrency(entries, 'card', cycle, 'USD'),
+      600,
+    );
+    // 账本口径仍是冻结的本位币净额。
+    expect(billingCycleExpense(entries, 'card', cycle), 4320);
   });
 }

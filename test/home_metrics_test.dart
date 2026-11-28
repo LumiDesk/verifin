@@ -11,11 +11,11 @@ import 'support/test_harness.dart';
 LedgerEntry _entry({
   required String id,
   required EntryType type,
-  required double amount,
+  required int amount,
   required DateTime occurredAt,
   String accountId = 'a',
   bool reimbursable = false,
-  double refundedAmount = 0,
+  int refundedAmount = 0,
 }) {
   return LedgerEntry(
     id: id,
@@ -74,17 +74,17 @@ void main() {
     final transfer = _entry(
       id: 'transfer',
       type: EntryType.transfer,
-      amount: 3800.36,
+      amount: 380036,
       occurredAt: DateTime(2026, 7, 12),
     );
-    expect(sumByType(<LedgerEntry>[transfer], EntryType.transfer), 3800.36);
+    expect(sumByType(<LedgerEntry>[transfer], EntryType.transfer), 380036);
     expect(
       valuesForTypeInWindow(
         <LedgerEntry>[transfer],
         monthWindowFor(DateTime(2026, 7, 1)),
         EntryType.transfer,
       )[11],
-      3800.36,
+      380036,
     );
   });
 
@@ -131,29 +131,29 @@ void main() {
   group('computeHomeMetric', () {
     final now = DateTime(2026, 7, 15, 12);
     final entries = <LedgerEntry>[
-      _entry(id: 'e1', type: EntryType.expense, amount: 100, occurredAt: now),
+      _entry(id: 'e1', type: EntryType.expense, amount: 10000, occurredAt: now),
       _entry(
         id: 'e2',
         type: EntryType.income,
-        amount: 300,
+        amount: 30000,
         occurredAt: DateTime(2026, 7, 10),
       ),
       _entry(
         id: 'e3',
         type: EntryType.expense,
-        amount: 40,
+        amount: 4000,
         occurredAt: DateTime(2026, 6, 20),
       ),
       _entry(
         id: 'e4',
         type: EntryType.expense,
-        amount: 200,
+        amount: 20000,
         occurredAt: DateTime(2026, 7, 5),
         reimbursable: true,
-        refundedAmount: 50,
+        refundedAmount: 5000,
       ),
     ];
-    final balances = <String, double>{'asset': 1000, 'debt': -300, 'x': 500};
+    final balances = <String, int>{'asset': 100000, 'debt': -30000, 'x': 50000};
     final accounts = <Account>[
       _account(id: 'asset'),
       _account(id: 'debt'),
@@ -168,23 +168,23 @@ void main() {
 
     test('本月/今日/本年 收支结余按净额计算', () {
       // 本月支出：e1(100) + e4 净额(200-50=150) = 250。
-      expect(computeHomeMetric(HomeMetric.monthExpense, ctx), 250);
-      expect(computeHomeMetric(HomeMetric.monthIncome, ctx), 300);
-      expect(computeHomeMetric(HomeMetric.monthNet, ctx), 50);
-      expect(computeHomeMetric(HomeMetric.todayExpense, ctx), 100);
-      expect(computeHomeMetric(HomeMetric.todayNet, ctx), -100);
+      expect(computeHomeMetric(HomeMetric.monthExpense, ctx), 25000);
+      expect(computeHomeMetric(HomeMetric.monthIncome, ctx), 30000);
+      expect(computeHomeMetric(HomeMetric.monthNet, ctx), 5000);
+      expect(computeHomeMetric(HomeMetric.todayExpense, ctx), 10000);
+      expect(computeHomeMetric(HomeMetric.todayNet, ctx), -10000);
       // 本年支出：100 + 40 + 150 = 290。
-      expect(computeHomeMetric(HomeMetric.yearExpense, ctx), 290);
+      expect(computeHomeMetric(HomeMetric.yearExpense, ctx), 29000);
     });
 
     test('日均消费以本月已过天数为分母', () {
-      expect(computeHomeMetric(HomeMetric.dailyAvgExpense, ctx), 250 / 15);
+      expect(computeHomeMetric(HomeMetric.dailyAvgExpense, ctx), 1667);
     });
 
     test('资产/负债/净资产只计入资产账户且负债取绝对值', () {
-      expect(computeHomeMetric(HomeMetric.totalAssets, ctx), 1000);
-      expect(computeHomeMetric(HomeMetric.totalLiabilities, ctx), 300);
-      expect(computeHomeMetric(HomeMetric.netAssets, ctx), 700);
+      expect(computeHomeMetric(HomeMetric.totalAssets, ctx), 100000);
+      expect(computeHomeMetric(HomeMetric.totalLiabilities, ctx), 30000);
+      expect(computeHomeMetric(HomeMetric.netAssets, ctx), 70000);
     });
 
     test('资产指标缺本位币汇率时不显示部分值', () {
@@ -197,7 +197,7 @@ void main() {
         now: now,
       );
       final value = computeHomeMetric(HomeMetric.netAssets, missingRateContext);
-      expect(value.isNaN, isTrue);
+      expect(value, isNull);
       expect(formatHomeMetric(HomeMetric.netAssets, value), '—');
       expect(
         homeMetricColor(
@@ -211,8 +211,8 @@ void main() {
     });
 
     test('待报销 / 已报销', () {
-      expect(computeHomeMetric(HomeMetric.reimbursablePending, ctx), 150);
-      expect(computeHomeMetric(HomeMetric.reimbursed, ctx), 50);
+      expect(computeHomeMetric(HomeMetric.reimbursablePending, ctx), 15000);
+      expect(computeHomeMetric(HomeMetric.reimbursed, ctx), 5000);
     });
   });
 

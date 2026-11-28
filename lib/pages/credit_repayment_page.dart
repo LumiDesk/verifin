@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/common_widgets.dart';
+import '../app/id_generator.dart';
 import '../app/credit_card.dart';
-import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
 import '../app/entry_currency_draft.dart';
 import '../app/entry_save_feedback.dart';
@@ -29,8 +29,8 @@ class CreditRepaymentPage extends StatefulWidget {
 }
 
 class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
-  double _amount = 0;
-  double? _fromAmount;
+  int _amount = 0;
+  int? _fromAmount;
   bool _fromAmountTouched = false;
   // 扣款账户 id；空串表示「无账户（代还）」。null 表示尚未初始化，build 时按默认解析。
   String? _fromAccountId;
@@ -39,7 +39,7 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
   final TextEditingController _noteController = TextEditingController();
   bool _saving = false;
   bool _saved = false;
-  late final String _entryId = DateTime.now().microsecondsSinceEpoch.toString();
+  late final String _entryId = newEntityId('entry');
   final EditorExitController _exitController = EditorExitController();
   bool _initialized = false;
   // 进页面时的草稿指纹。用它而不是 `_saved` 判断脏状态：页面一进来就预填了欠款，
@@ -92,16 +92,16 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
     }
   }
 
-  /// 草稿指纹：用户实际可改的字段。金额用定点字符串，避免浮点尾差把「没动」判成「动过」。
+  /// 草稿指纹：用户实际可改的字段。金额用整数 minor unit 文本，精确且无浮点尾差。
   String _draftSignature() {
     final date = _occurredAt;
     return <String>[
-      _amount.toStringAsFixed(6),
+      '$_amount',
       _noAccount ? 'none' : (_fromAccountId ?? ''),
       // 只精确到分钟：页面只编辑日期，重选同一天不该被判成「有改动」。
       '${date.year}-${date.month}-${date.day} ${date.hour}:${date.minute}',
       // 跨币种时用户可手改「转出金额」，漏掉它会让改动被静默丢弃。
-      _fromAmountTouched ? (_fromAmount?.toStringAsFixed(6) ?? '') : '',
+      _fromAmountTouched ? '${_fromAmount ?? ''}' : '',
       _noteController.text.trim(),
     ].join('|');
   }
@@ -246,7 +246,7 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
     final source = _fromAccount(controller);
     if (source == null) return;
     if (source.currencyCode == widget.account.currencyCode) {
-      _fromAmount = normalizeCurrencyAmount(_amount, source.currencyCode);
+      _fromAmount = _amount;
       _fromAmountTouched = false;
       return;
     }
@@ -261,18 +261,16 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
   }
 
   Future<void> _pickAmount() async {
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).creditRepayAmountLabel,
+      currencyCode: widget.account.currencyCode,
       initialAmount: _amount,
-      maxFractionDigits: CurrencyCatalog.require(
-        widget.account.currencyCode,
-      ).minorUnit,
     );
     if (amount != null && mounted) {
       setState(() {
         final previousAmount = _amount;
-        _amount = normalizeCurrencyAmount(amount, widget.account.currencyCode);
+        _amount = amount;
         if (_fromAmountTouched) {
           final source = _fromAccount(VeriFinScope.of(context));
           if (source != null) {
@@ -280,7 +278,6 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
               dependentAmount: _fromAmount,
               previousOriginalAmount: previousAmount,
               nextOriginalAmount: _amount,
-              targetCurrencyCode: source.currencyCode,
             );
           }
         } else {
@@ -291,18 +288,18 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
   }
 
   Future<void> _pickFromAmount(String currencyCode) async {
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).entryAmountInputTitle(
         AppLocalizations.of(context).entryTransferOutAmount,
         currencyCode,
       ),
+      currencyCode: currencyCode,
       initialAmount: _fromAmount,
-      maxFractionDigits: CurrencyCatalog.require(currencyCode).minorUnit,
     );
     if (value == null || value <= 0 || !mounted) return;
     setState(() {
-      _fromAmount = normalizeCurrencyAmount(value, currencyCode);
+      _fromAmount = value;
       _fromAmountTouched = true;
     });
   }
@@ -387,15 +384,10 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
         id: _entryId,
         bookId: controller.activeBook.id,
         type: EntryType.transfer,
-        amount: normalizeCurrencyAmount(sourceAmount, sourceCode),
+        amount: sourceAmount,
         currencyCode: sourceCode,
-        accountAmount: _noAccount
-            ? null
-            : normalizeCurrencyAmount(sourceAmount, sourceCode),
-        toAccountAmount: normalizeCurrencyAmount(
-          _amount,
-          widget.account.currencyCode,
-        ),
+        accountAmount: _noAccount ? null : sourceAmount,
+        toAccountAmount: _amount,
         baseAmount: 0,
         conversionSource:
             sourceCode == widget.account.currencyCode && !_fromAmountTouched

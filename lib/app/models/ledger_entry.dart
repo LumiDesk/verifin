@@ -2,6 +2,8 @@
 library;
 
 import '../../l10n/app_localizations.dart';
+import '../calendar_days.dart';
+import '../money.dart';
 
 import 'currency.dart';
 import 'ledger_book.dart';
@@ -67,9 +69,9 @@ class LedgerEntry {
     required this.type,
     required this.amount,
     this.currencyCode = defaultCurrencyCode,
-    double? accountAmount,
-    double? toAccountAmount,
-    double? baseAmount,
+    int? accountAmount,
+    int? toAccountAmount,
+    int? baseAmount,
     this.conversionSource = ConversionSource.identity,
     required this.categoryId,
     required this.accountId,
@@ -80,8 +82,8 @@ class LedgerEntry {
     this.fee = 0,
     this.reimbursable = false,
     this.excludedFromBudget = false,
-    double? refundedBaseAmount,
-    double? refundedAmount,
+    int? refundedBaseAmount,
+    int? refundedAmount,
     this.refundOf,
     this.settledAt,
   }) : accountAmount = accountAmount ?? (accountId == '' ? null : amount),
@@ -95,32 +97,38 @@ class LedgerEntry {
   final String bookId;
   final EntryType type;
 
-  /// 商户/现金原始金额及其币种。
-  final double amount;
+  /// 商户/现金原始金额（`currencyCode` 的 minor unit 整数）及其币种。
+  final int amount;
   final String currencyCode;
 
-  /// 来源/到账账户的真实变动金额，单位由关联账户的 [Account.currencyCode] 决定。
-  /// 无对应账户时为 null。
-  final double? accountAmount;
+  /// 来源/到账账户的真实变动金额（minor unit 整数），单位由关联账户的
+  /// [Account.currencyCode] 决定。无对应账户时为 null。
+  final int? accountAmount;
 
-  /// 转账转入账户的真实增加金额；无转入账户或非转账时为 null。
-  final double? toAccountAmount;
+  /// 转账转入账户的真实增加金额（minor unit 整数）；无转入账户或非转账时为 null。
+  final int? toAccountAmount;
 
-  /// 保存时冻结的账本本位币金额。转账恒为 0，不随以后汇率表变化。
-  final double baseAmount;
+  /// 保存时冻结的账本本位币金额（minor unit 整数）。转账恒为 0，不随以后汇率表变化。
+  final int baseAmount;
   final ConversionSource conversionSource;
   final String categoryId;
   final String accountId;
   final String? toAccountId;
   final String note;
+
+  /// 用户选定的**本地墙钟日期时间**（年月日时分秒），**不是**绝对瞬间。
+  ///
+  /// 落库/进备份时拆成「日历日键 + 当日秒偏移」（见 [calendarDateKey] /
+  /// [calendarSecondOfDay]），因此换时区、跨夏令时后年月日都不会漂移；同一天内
+  /// 的先后展示沿用这里的时分。
   final DateTime occurredAt;
 
   /// 该交易关联的标签 id 列表（多对多，可为空）。
   final List<String> tagIds;
 
-  /// 转账手续费（仅 [EntryType.transfer] 有意义），由转出账户承担；
-  /// 转出账户余额额外减少该金额，转入账户不变。
-  final double fee;
+  /// 转账手续费（仅 [EntryType.transfer] 有意义，minor unit 整数），由转出账户
+  /// 承担；转出账户余额额外减少该金额，转入账户不变。
+  final int fee;
 
   /// 是否标记为「待报销」（仅支出有意义）。仅作标记，不影响金额；
   /// 报销/退款到账通过关联的退款条目（[EntryType.refund]）冲抵原交易。
@@ -138,15 +146,15 @@ class LedgerEntry {
   /// `_syncRefundData()` 在载入 / 导入 / 退款增删改时重算并落库，从不独立写入。
   /// 只驱动 **统计口径的净额**（[netAmount]）；**账户余额不读它**——余额是
   /// 「支出扣全额 + 退款条目给到账账户加」，故支持退款到不同账户。
-  final double refundedBaseAmount;
+  final int refundedBaseAmount;
 
   /// 旧调用点的源码兼容别名；新代码使用 [refundedBaseAmount]。
-  double get refundedAmount => refundedBaseAmount;
+  int get refundedAmount => refundedBaseAmount;
 
   /// 退款条目专用：指向被退的原支出 `id`（仅 [EntryType.refund] 非空）。
   final String? refundOf;
 
-  /// 退款条目专用：**到账日期**；`null` = 待到账（pending）。
+  /// 退款条目专用：**到账日期**（本地日历日，零点）；`null` = 待到账（pending）。
   /// 待到账退款不进余额 / 净额 / 收支统计，只进「待退款」清单；`occurredAt` 复用为
   /// **发起日期**。仅 [EntryType.refund] 有意义。
   final DateTime? settledAt;
@@ -160,26 +168,29 @@ class LedgerEntry {
   /// 净支出额（原金额减去已退款/报销回款）。非支出返回原金额。
   /// 净额钳制在 [0, amount]：编辑时把金额改到低于已退款额、或损坏备份导入越界值时，
   /// 净额不会变负（否则支出会被 signedAmount 当成收入、账户余额虚增）。
-  double get netBaseAmount {
+  int get netBaseAmount {
     if (type != EntryType.expense) return baseAmount;
-    if (baseAmount <= 0) return 0; // 异常/损坏数据兜底，避免 clamp 上界小于下界
-    return (baseAmount - refundedBaseAmount).clamp(0.0, baseAmount);
+    if (baseAmount <= 0) return 0; // 异常/损坏数据兜底，避免负净额
+    final remaining = baseAmount - refundedBaseAmount;
+    if (remaining <= 0) return 0;
+    // 损坏数据里 refundedBaseAmount 可能为负，剩余不能超过原金额。
+    return remaining > baseAmount ? baseAmount : remaining;
   }
 
   /// 旧统计调用点的源码兼容别名；阶段 3 会迁移为 [netBaseAmount]。
-  double get netAmount => netBaseAmount;
+  int get netAmount => netBaseAmount;
 
   LedgerEntry copyWith({
     String? id,
     String? bookId,
     EntryType? type,
-    double? amount,
+    int? amount,
     String? currencyCode,
-    double? accountAmount,
+    int? accountAmount,
     bool clearAccountAmount = false,
-    double? toAccountAmount,
+    int? toAccountAmount,
     bool clearToAccountAmount = false,
-    double? baseAmount,
+    int? baseAmount,
     ConversionSource? conversionSource,
     String? categoryId,
     String? accountId,
@@ -188,11 +199,11 @@ class LedgerEntry {
     String? note,
     DateTime? occurredAt,
     List<String>? tagIds,
-    double? fee,
+    int? fee,
     bool? reimbursable,
     bool? excludedFromBudget,
-    double? refundedBaseAmount,
-    double? refundedAmount,
+    int? refundedBaseAmount,
+    int? refundedAmount,
     String? refundOf,
     bool clearRefundOf = false,
     DateTime? settledAt,
@@ -243,31 +254,65 @@ class LedgerEntry {
       'accountId': accountId,
       'toAccountId': toAccountId,
       'note': note,
-      'occurredAt': occurredAt.toIso8601String(),
+      'occurredDate': calendarDateKey(occurredAt),
+      'occurredTime': calendarSecondOfDay(occurredAt),
       if (tagIds.isNotEmpty) 'tagIds': tagIds,
       if (fee != 0) 'fee': fee,
       if (reimbursable) 'reimbursable': true,
       if (excludedFromBudget) 'excludedFromBudget': true,
       if (refundedBaseAmount != 0) 'refundedBaseAmount': refundedBaseAmount,
       if (refundOf != null) 'refundOf': refundOf,
-      if (settledAt != null) 'settledAt': settledAt!.toIso8601String(),
+      if (settledAt != null) 'settledDate': calendarDateKey(settledAt!),
     };
   }
 
-  static LedgerEntry fromJson(Map<String, Object?> json) {
+  /// [legacyAmounts] 为 true 时按旧备份的**主单位 double** 读入金额并换算成
+  /// minor unit（备份版本 ≤5 的兼容路径）；新备份存 minor unit 整数。
+  ///
+  /// 旧备份的三层金额各自使用不同币种：`amount` 是交易币种、`accountAmount` 是
+  /// 来源账户币种、`toAccountAmount` 是转入账户币种、`baseAmount`/`refundedBaseAmount`
+  /// 是账本本位币、`fee` 跟随来源账户。调用方解码旧备份时必须传入对应币种；
+  /// 缺省回退交易币种（直接构造单币种 JSON 时足够）。不传会得到错误倍数。
+  static LedgerEntry fromJson(
+    Map<String, Object?> json, {
+    bool legacyAmounts = false,
+    String? accountCurrencyCode,
+    String? toAccountCurrencyCode,
+    String? baseCurrencyCode,
+  }) {
     final type = EntryType.fromStorage(json['type'] as String? ?? 'expense');
-    final amount = (json['amount'] as num).toDouble();
+    final currencyCode =
+        (json['currencyCode'] as String? ?? defaultCurrencyCode).toUpperCase();
+    final accountCode = (accountCurrencyCode ?? currencyCode).toUpperCase();
+    final toAccountCode = (toAccountCurrencyCode ?? currencyCode).toUpperCase();
+    final baseCode = (baseCurrencyCode ?? currencyCode).toUpperCase();
+    final amount = _entryAmountFromJson(
+      json['amount'],
+      currencyCode,
+      legacyAmounts: legacyAmounts,
+    );
     return LedgerEntry(
       id: json['id'] as String,
       bookId: json['bookId'] as String? ?? defaultLedgerBookId,
       type: type,
       amount: amount,
-      currencyCode: (json['currencyCode'] as String? ?? defaultCurrencyCode)
-          .toUpperCase(),
-      accountAmount: (json['accountAmount'] as num?)?.toDouble(),
-      toAccountAmount: (json['toAccountAmount'] as num?)?.toDouble(),
+      currencyCode: currencyCode,
+      accountAmount: _entryOptionalAmountFromJson(
+        json['accountAmount'],
+        accountCode,
+        legacyAmounts: legacyAmounts,
+      ),
+      toAccountAmount: _entryOptionalAmountFromJson(
+        json['toAccountAmount'],
+        toAccountCode,
+        legacyAmounts: legacyAmounts,
+      ),
       baseAmount:
-          (json['baseAmount'] as num?)?.toDouble() ??
+          _entryOptionalAmountFromJson(
+            json['baseAmount'],
+            baseCode,
+            legacyAmounts: legacyAmounts,
+          ) ??
           (type == EntryType.transfer ? 0 : amount),
       conversionSource: json.containsKey('conversionSource')
           ? ConversionSource.fromStorage(json['conversionSource'] as String?)
@@ -278,21 +323,98 @@ class LedgerEntry {
       accountId: json['accountId'] as String? ?? 'alipay',
       toAccountId: json['toAccountId'] as String?,
       note: json['note'] as String? ?? '',
-      occurredAt:
-          DateTime.tryParse(json['occurredAt'] as String? ?? '') ??
-          DateTime.now(),
+      occurredAt: _entryDateTimeFromJson(json),
       tagIds: _stringList(json['tagIds']),
-      fee: (json['fee'] as num?)?.toDouble() ?? 0,
+      fee: _entryAmountFromJson(
+        json['fee'],
+        accountCode,
+        legacyAmounts: legacyAmounts,
+      ),
       reimbursable: json['reimbursable'] as bool? ?? false,
       excludedFromBudget: json['excludedFromBudget'] as bool? ?? false,
       refundedBaseAmount:
-          (json['refundedBaseAmount'] as num?)?.toDouble() ??
-          (json['refundedAmount'] as num?)?.toDouble() ??
+          _entryOptionalAmountFromJson(
+            json['refundedBaseAmount'],
+            baseCode,
+            legacyAmounts: legacyAmounts,
+          ) ??
+          _entryOptionalAmountFromJson(
+            json['refundedAmount'],
+            baseCode,
+            legacyAmounts: legacyAmounts,
+          ) ??
           0,
       refundOf: json['refundOf'] as String?,
-      settledAt: DateTime.tryParse(json['settledAt'] as String? ?? ''),
+      settledAt: _calendarDateFromJson(json, 'settledDate', 'settledAt'),
     );
   }
+}
+
+/// 读取一笔交易的本地墙钟日期时间。
+///
+/// 新备份写入 `occurredDate`（`YYYY-MM-DD`）+ `occurredTime`（当日秒偏移）；旧备份
+/// 只有无偏移 ISO 字符串 `occurredAt`，按**墙钟原样**解析（旧版 `toIso8601String`
+/// 写的就是本地墙钟，不能再做一次时区换算）。两者都没有时退回当前时刻。
+DateTime _entryDateTimeFromJson(Map<String, Object?> json) {
+  final date = parseCalendarDateKey(json['occurredDate']);
+  if (date != null) {
+    final seconds = (json['occurredTime'] as num?)?.toInt() ?? 0;
+    return calendarWallClock(date, seconds);
+  }
+  final legacy = DateTime.tryParse(json['occurredAt'] as String? ?? '');
+  return legacy ?? DateTime.now();
+}
+
+/// 交易金额 JSON 读取：新备份存 minor unit 整数，旧备份（`legacyAmounts`）存
+/// 主单位 double，按交易币种换算。缺字段回落 0。
+int _entryAmountFromJson(
+  Object? raw,
+  String currencyCode, {
+  required bool legacyAmounts,
+}) {
+  if (raw == null) {
+    return 0;
+  }
+  final value = raw as num;
+  if (!legacyAmounts) {
+    return value.toInt();
+  }
+  return minorUnitsFromMajor(value, currencyCode);
+}
+
+int? _entryOptionalAmountFromJson(
+  Object? raw,
+  String currencyCode, {
+  required bool legacyAmounts,
+}) {
+  if (raw == null) {
+    return null;
+  }
+  final value = raw as num;
+  if (!legacyAmounts) {
+    return value.toInt();
+  }
+  return minorUnitsFromMajor(value, currencyCode);
+}
+
+/// 读取「只有日历日语义」的旧字段（到账日、周期规则起算/下次执行日）。
+///
+/// 新备份写日期键；旧备份写无偏移 ISO，仍取其年月日、丢掉时分——这些字段在旧版里
+/// 也只是日期（零点），时分的出现不改变账务口径。
+DateTime? _calendarDateFromJson(
+  Map<String, Object?> json,
+  String dateKey,
+  String legacyKey,
+) {
+  final date = parseCalendarDateKey(json[dateKey]);
+  if (date != null) {
+    return date;
+  }
+  final legacy = DateTime.tryParse(json[legacyKey] as String? ?? '');
+  if (legacy == null) {
+    return null;
+  }
+  return DateTime(legacy.year, legacy.month, legacy.day);
 }
 
 List<String> _stringList(Object? value) {
@@ -343,9 +465,9 @@ class RecurringRule {
     required this.type,
     required this.amount,
     this.currencyCode = defaultCurrencyCode,
-    double? accountAmount,
-    double? toAccountAmount,
-    double? baseAmount,
+    int? accountAmount,
+    int? toAccountAmount,
+    int? baseAmount,
     this.ratePolicy = RecurringRatePolicy.fixedAmounts,
     required this.categoryId,
     required this.accountId,
@@ -364,11 +486,13 @@ class RecurringRule {
   final String id;
   final String bookId;
   final EntryType type;
-  final double amount;
+
+  /// 原币金额（minor unit 整数）。
+  final int amount;
   final String currencyCode;
-  final double? accountAmount;
-  final double? toAccountAmount;
-  final double baseAmount;
+  final int? accountAmount;
+  final int? toAccountAmount;
+  final int baseAmount;
   final RecurringRatePolicy ratePolicy;
   final String categoryId;
   final String accountId;
@@ -381,13 +505,13 @@ class RecurringRule {
 
   RecurringRule copyWith({
     String? note,
-    double? amount,
+    int? amount,
     String? currencyCode,
-    double? accountAmount,
+    int? accountAmount,
     bool clearAccountAmount = false,
-    double? toAccountAmount,
+    int? toAccountAmount,
     bool clearToAccountAmount = false,
-    double? baseAmount,
+    int? baseAmount,
     RecurringRatePolicy? ratePolicy,
     String? categoryId,
     String? accountId,
@@ -440,27 +564,55 @@ class RecurringRule {
       'toAccountId': toAccountId,
       'note': note,
       'frequency': frequency.storageValue,
-      'startDate': startDate.toIso8601String(),
-      'nextRunDate': nextRunDate.toIso8601String(),
+      'startDate': calendarDateKey(startDate),
+      'nextRunDate': calendarDateKey(nextRunDate),
       'active': active,
     };
   }
 
-  static RecurringRule fromJson(Map<String, Object?> json) {
+  /// [legacyAmounts] 为 true 时按旧备份的**主单位 double** 读入金额并换算成
+  /// minor unit（备份版本 ≤5 的兼容路径）。三层金额的币种口径同 [LedgerEntry.fromJson]。
+  static RecurringRule fromJson(
+    Map<String, Object?> json, {
+    bool legacyAmounts = false,
+    String? accountCurrencyCode,
+    String? toAccountCurrencyCode,
+    String? baseCurrencyCode,
+  }) {
     final now = DateTime.now();
     final type = EntryType.fromStorage(json['type'] as String? ?? 'expense');
-    final amount = (json['amount'] as num?)?.toDouble() ?? 0;
+    final currencyCode =
+        (json['currencyCode'] as String? ?? defaultCurrencyCode).toUpperCase();
+    final accountCode = (accountCurrencyCode ?? currencyCode).toUpperCase();
+    final toAccountCode = (toAccountCurrencyCode ?? currencyCode).toUpperCase();
+    final baseCode = (baseCurrencyCode ?? currencyCode).toUpperCase();
+    final amount = _entryAmountFromJson(
+      json['amount'],
+      currencyCode,
+      legacyAmounts: legacyAmounts,
+    );
     return RecurringRule(
       id: json['id'] as String,
       bookId: json['bookId'] as String? ?? defaultLedgerBookId,
       type: type,
       amount: amount,
-      currencyCode: (json['currencyCode'] as String? ?? defaultCurrencyCode)
-          .toUpperCase(),
-      accountAmount: (json['accountAmount'] as num?)?.toDouble(),
-      toAccountAmount: (json['toAccountAmount'] as num?)?.toDouble(),
+      currencyCode: currencyCode,
+      accountAmount: _entryOptionalAmountFromJson(
+        json['accountAmount'],
+        accountCode,
+        legacyAmounts: legacyAmounts,
+      ),
+      toAccountAmount: _entryOptionalAmountFromJson(
+        json['toAccountAmount'],
+        toAccountCode,
+        legacyAmounts: legacyAmounts,
+      ),
       baseAmount:
-          (json['baseAmount'] as num?)?.toDouble() ??
+          _entryOptionalAmountFromJson(
+            json['baseAmount'],
+            baseCode,
+            legacyAmounts: legacyAmounts,
+          ) ??
           (type == EntryType.transfer ? 0 : amount),
       ratePolicy: RecurringRatePolicy.fromStorage(
         json['ratePolicy'] as String?,
@@ -471,9 +623,9 @@ class RecurringRule {
       toAccountId: json['toAccountId'] as String?,
       note: json['note'] as String? ?? '',
       frequency: RecurringFrequency.fromStorage(json['frequency'] as String?),
-      startDate: DateTime.tryParse(json['startDate'] as String? ?? '') ?? now,
+      startDate: _calendarDateFromJson(json, 'startDate', 'startDate') ?? now,
       nextRunDate:
-          DateTime.tryParse(json['nextRunDate'] as String? ?? '') ?? now,
+          _calendarDateFromJson(json, 'nextRunDate', 'nextRunDate') ?? now,
       active: json['active'] as bool? ?? true,
     );
   }

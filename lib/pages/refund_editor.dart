@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/id_generator.dart';
 import '../app/common_widgets.dart';
-import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
 import '../app/entry_currency_draft.dart';
 import '../app/ledger_math.dart';
 import '../app/model_lookup.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'sheets.dart';
@@ -34,11 +35,11 @@ class RefundSection extends StatelessWidget {
   final List<LedgerEntry> refunds;
   final ValueChanged<List<LedgerEntry>> onChanged;
 
-  double get _remaining => remainingRefundableAmount(expense, refunds);
+  int get _remaining => remainingRefundableAmount(expense, refunds);
 
-  double get _settledBaseTotal => refunds
+  int get _settledBaseTotal => refunds
       .where((refund) => refund.isSettledRefund)
-      .fold<double>(0, (sum, refund) => sum + refund.baseAmount);
+      .fold<int>(0, (sum, refund) => sum + refund.baseAmount);
 
   List<LedgerEntry> get _sortedRefunds =>
       List<LedgerEntry>.of(refunds)..sort((a, b) {
@@ -81,10 +82,12 @@ class RefundSection extends StatelessWidget {
     final controller = VeriFinScope.of(context);
     final pendingTotal = refunds
         .where((refund) => refund.isPendingRefund)
-        .fold<double>(0, (sum, refund) => sum + refund.amount);
-    final netBaseAmount = (expense.baseAmount - _settledBaseTotal)
-        .clamp(0.0, expense.baseAmount)
-        .toDouble();
+        .fold<int>(0, (sum, refund) => sum + refund.amount);
+    final netBaseAmount = clampMinorUnits(
+      expense.baseAmount - _settledBaseTotal,
+      0,
+      expense.baseAmount,
+    );
 
     return VeriCard(
       child: Column(
@@ -257,10 +260,10 @@ Future<RefundEditResult?> showRefundSheet({
 }
 
 typedef _RefundSnapshot = ({
-  double amount,
+  int amount,
   String accountId,
-  double? accountAmount,
-  double baseAmount,
+  int? accountAmount,
+  int baseAmount,
   bool settled,
   DateTime settledAt,
   DateTime initiatedAt,
@@ -287,10 +290,10 @@ class _RefundSheet extends StatefulWidget {
 class _RefundSheetState extends State<_RefundSheet> {
   final EditorExitController _exitController = EditorExitController();
   late final String _refundId;
-  late double _amount;
+  late int _amount;
   late String _accountId;
-  double? _accountAmount;
-  late double _baseAmount;
+  int? _accountAmount;
+  late int _baseAmount;
   bool _accountAmountTouched = false;
   bool _baseAmountTouched = false;
   ConversionSource _conversionSource = ConversionSource.identity;
@@ -305,9 +308,7 @@ class _RefundSheetState extends State<_RefundSheet> {
   @override
   void initState() {
     super.initState();
-    _refundId =
-        widget.existing?.id ??
-        'entry_refund_${DateTime.now().microsecondsSinceEpoch}';
+    _refundId = widget.existing?.id ?? newEntityId('entry_refund');
   }
 
   @override
@@ -345,7 +346,7 @@ class _RefundSheetState extends State<_RefundSheet> {
     }
   }
 
-  double get _maxRefund => remainingRefundableAmount(
+  int get _maxRefund => remainingRefundableAmount(
     widget.expense,
     widget.refunds,
     excludeRefundId: widget.existing?.id,
@@ -363,9 +364,10 @@ class _RefundSheetState extends State<_RefundSheet> {
     final expense = widget.expense;
     final baseCode = controller.activeBook.baseCurrencyCode;
     if ((forceBase || !_baseAmountTouched) && expense.amount > 0) {
-      _baseAmount = normalizeCurrencyAmount(
-        expense.baseAmount * _amount / expense.amount,
-        baseCode,
+      _baseAmount = proratedMinorUnits(
+        expense.baseAmount,
+        _amount,
+        expense.amount,
       );
     }
     final account = _selectedAccount;
@@ -373,9 +375,10 @@ class _RefundSheetState extends State<_RefundSheet> {
       _accountAmount = null;
     } else if (forceAccount || !_accountAmountTouched) {
       if (account.id == expense.accountId && expense.accountAmount != null) {
-        _accountAmount = normalizeCurrencyAmount(
-          expense.accountAmount! * _amount / expense.amount,
-          account.currencyCode,
+        _accountAmount = proratedMinorUnits(
+          expense.accountAmount!,
+          _amount,
+          expense.amount,
         );
       } else if (account.currencyCode == baseCode) {
         _accountAmount = _baseAmount;
@@ -415,22 +418,19 @@ class _RefundSheetState extends State<_RefundSheet> {
       (widget.existing == null || _snapshot != _initialSnapshot);
 
   Future<void> _editAmount() async {
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).refundAmountShort,
+      currencyCode: widget.expense.currencyCode,
       initialAmount: _amount > 0 ? _amount : null,
       maxAmount: _maxRefund,
-      maxFractionDigits: CurrencyCatalog.require(
-        widget.expense.currencyCode,
-      ).minorUnit,
-      currencyCode: widget.expense.currencyCode,
     );
     if (value == null || value <= 0 || !mounted) {
       return;
     }
     setState(() {
       final previousAmount = _amount;
-      _amount = normalizeCurrencyAmount(value, widget.expense.currencyCode);
+      _amount = value;
       if (_conversionSource == ConversionSource.manual) {
         final accountCode = _selectedAccount?.currencyCode;
         if (accountCode != null) {
@@ -438,7 +438,6 @@ class _RefundSheetState extends State<_RefundSheet> {
             dependentAmount: _accountAmount,
             previousOriginalAmount: previousAmount,
             nextOriginalAmount: _amount,
-            targetCurrencyCode: accountCode,
           );
           _accountAmountTouched = true;
         }
@@ -447,9 +446,6 @@ class _RefundSheetState extends State<_RefundSheet> {
               dependentAmount: _baseAmount,
               previousOriginalAmount: previousAmount,
               nextOriginalAmount: _amount,
-              targetCurrencyCode: VeriFinScope.of(
-                context,
-              ).activeBook.baseCurrencyCode,
             ) ??
             0;
         _baseAmountTouched = true;
@@ -507,18 +503,18 @@ class _RefundSheetState extends State<_RefundSheet> {
   }
 
   Future<void> _editAccountAmount(String currencyCode) async {
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).entryAmountInputTitle(
         AppLocalizations.of(context).refundAccountAmountLabel,
         currencyCode,
       ),
+      currencyCode: currencyCode,
       initialAmount: _accountAmount,
-      maxFractionDigits: CurrencyCatalog.require(currencyCode).minorUnit,
     );
     if (value == null || value <= 0 || !mounted) return;
     setState(() {
-      _accountAmount = normalizeCurrencyAmount(value, currencyCode);
+      _accountAmount = value;
       _accountAmountTouched = true;
       if (currencyCode ==
           VeriFinScope.of(context).activeBook.baseCurrencyCode) {
@@ -530,18 +526,18 @@ class _RefundSheetState extends State<_RefundSheet> {
   }
 
   Future<void> _editBaseAmount(String baseCode) async {
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).entryAmountInputTitle(
         AppLocalizations.of(context).refundBaseAmountLabel,
         baseCode,
       ),
+      currencyCode: baseCode,
       initialAmount: _baseAmount > 0 ? _baseAmount : null,
-      maxFractionDigits: CurrencyCatalog.require(baseCode).minorUnit,
     );
     if (value == null || value <= 0 || !mounted) return;
     setState(() {
-      _baseAmount = normalizeCurrencyAmount(value, baseCode);
+      _baseAmount = value;
       _baseAmountTouched = true;
       if (_selectedAccount?.currencyCode == baseCode) {
         _accountAmount = _baseAmount;
@@ -570,10 +566,7 @@ class _RefundSheetState extends State<_RefundSheet> {
     id: _refundId,
     bookId: widget.expense.bookId,
     type: EntryType.refund,
-    amount: normalizeCurrencyAmount(
-      _amount.clamp(0.0, _maxRefund).toDouble(),
-      widget.expense.currencyCode,
-    ),
+    amount: clampMinorUnits(_amount, 0, _maxRefund),
     currencyCode: widget.expense.currencyCode,
     accountAmount: _accountId.isEmpty ? null : _accountAmount,
     baseAmount: _baseAmount,
@@ -587,10 +580,7 @@ class _RefundSheetState extends State<_RefundSheet> {
   );
 
   Future<bool> _save() async {
-    final amount = normalizeCurrencyAmount(
-      _amount,
-      widget.expense.currencyCode,
-    );
+    final amount = _amount;
     if (amount <= 0 ||
         amount > _maxRefund ||
         _maxRefund <= 0 ||

@@ -25,7 +25,7 @@ void main() {
           name: '现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 1000,
+          initialBalance: 100000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -37,7 +37,7 @@ void main() {
           id: 'e1',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 100,
+          amount: 10000,
           categoryId: 'dining',
           accountId: 'cash',
           note: '',
@@ -75,17 +75,17 @@ void main() {
     // 生成一条已到账退款、净额归零、原账户余额 = 1000 − 100 + 100 = 1000。
     final refunds = controller.refundsForEntry('e1');
     expect(refunds.length, 1);
-    expect(refunds.single.amount, 100);
+    expect(refunds.single.amount, 10000);
     expect(refunds.single.settledAt, isNotNull);
     expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 0);
     final cash = controller.accounts.firstWhere((a) => a.id == 'cash');
-    expect(controller.accountBalance(cash), 1000);
+    expect(controller.accountBalance(cash), 100000);
 
     // 模拟进程重启，确保不是只改了内存状态。
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
     final reloaded = await makeController(store);
-    expect(reloaded.refundsForEntry('e1').single.amount, 100);
+    expect(reloaded.refundsForEntry('e1').single.amount, 10000);
     expect(reloaded.entries.firstWhere((e) => e.id == 'e1').netAmount, 0);
     reloaded.dispose();
   });
@@ -102,7 +102,7 @@ void main() {
           name: '现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 1000,
+          initialBalance: 100000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -114,14 +114,14 @@ void main() {
           id: 'partial-refund-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 250.89,
+          amount: 25089,
           categoryId: 'dining',
           accountId: 'cash',
           note: '',
           occurredAt: DateTime(2026, 7, 4),
         ),
       );
-    for (final amount in <double>[50, 50, 51, 51]) {
+    for (final amount in <int>[5000, 5000, 5100, 5100]) {
       controller.addRefund(
         expenseId: 'partial-refund-expense',
         amount: amount,
@@ -170,7 +170,7 @@ void main() {
         id: 'e2',
         bookId: bookId,
         type: EntryType.expense,
-        amount: 50,
+        amount: 5000,
         categoryId: 'dining',
         accountId: '',
         note: '',
@@ -219,12 +219,12 @@ void main() {
           id: 'locked-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 50,
+          amount: 5000,
           categoryId: 'dining',
           accountId: '',
           note: '',
           occurredAt: DateTime(2026, 7, 4),
-          refundedBaseAmount: 10,
+          refundedBaseAmount: 1000,
         ),
       )
       ..addEntry(
@@ -232,14 +232,14 @@ void main() {
           id: 'linked-refund',
           bookId: bookId,
           type: EntryType.refund,
-          amount: 10,
+          amount: 1000,
           categoryId: 'dining',
           accountId: '',
           note: '',
           occurredAt: DateTime(2026, 7, 5),
           refundOf: 'locked-expense',
           settledAt: DateTime(2026, 7, 5),
-          baseAmount: 10,
+          baseAmount: 1000,
         ),
       );
 
@@ -272,7 +272,7 @@ void main() {
           name: '美元现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 100,
+          initialBalance: 10000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -287,7 +287,7 @@ void main() {
           name: '欧元现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 100,
+          initialBalance: 10000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -320,10 +320,10 @@ void main() {
         id: 'usd-refund-expense',
         bookId: bookId,
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         currencyCode: 'USD',
-        accountAmount: 100,
-        baseAmount: 720,
+        accountAmount: 10000,
+        baseAmount: 72000,
         categoryId: controller.categoriesForType(EntryType.expense).first.id,
         accountId: 'usd-refund-account',
         note: '',
@@ -332,12 +332,12 @@ void main() {
     );
     final refund = controller.addRefund(
       expenseId: 'usd-refund-expense',
-      amount: 50,
+      amount: 5000,
       accountId: 'eur-refund-account',
       initiatedAt: DateTime(2026, 1, 1),
       settledAt: DateTime(2026, 1, 1),
-      accountAmount: 46,
-      baseAmount: 360,
+      accountAmount: 4600,
+      baseAmount: 36000,
       conversionSource: ConversionSource.manual,
     )!;
 
@@ -382,8 +382,8 @@ void main() {
 
     expect(result, isNotNull);
     expect(result!.refund!.occurredAt, DateTime(2026, 1, 2));
-    expect(result!.refund!.accountAmount, 46);
-    expect(result!.refund!.baseAmount, 360);
+    expect(result!.refund!.accountAmount, 4600);
+    expect(result!.refund!.baseAmount, 36000);
   });
 
   testWidgets('待退款清单：显示待到账退款并可标记已到账', (WidgetTester tester) async {
@@ -395,7 +395,7 @@ void main() {
         id: 'e3',
         bookId: bookId,
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         categoryId: 'dining',
         accountId: '',
         note: '退货订单',
@@ -405,7 +405,7 @@ void main() {
     // 待到账退款（settledAt 为 null）。
     controller.addRefund(
       expenseId: 'e3',
-      amount: 40,
+      amount: 4000,
       accountId: '',
       initiatedAt: DateTime(2026, 7, 4),
     );
@@ -435,7 +435,7 @@ void main() {
 
     // 核销前再次确认实际到账/本位币冲抵额；保存后净额降为 60。
     expect(controller.pendingRefunds, isEmpty);
-    expect(controller.entries.firstWhere((e) => e.id == 'e3').netAmount, 60);
+    expect(controller.entries.firstWhere((e) => e.id == 'e3').netAmount, 6000);
   });
 
   testWidgets('添加退款：数字键盘显示「最多」上限并当场封顶', (WidgetTester tester) async {
@@ -450,7 +450,7 @@ void main() {
           name: '现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 1000,
+          initialBalance: 100000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -462,7 +462,7 @@ void main() {
           id: 'e4',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'dining',
           accountId: 'cash',
           note: '',
@@ -472,7 +472,7 @@ void main() {
     // 先退 50 → 剩余可退 150。
     controller.addRefund(
       expenseId: 'e4',
-      amount: 50,
+      amount: 5000,
       accountId: 'cash',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 5),
@@ -526,7 +526,7 @@ void main() {
           name: '现金',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 1000,
+          initialBalance: 100000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -538,7 +538,7 @@ void main() {
           id: 'e5',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 200,
+          amount: 20000,
           categoryId: 'dining',
           accountId: 'cash',
           note: '',

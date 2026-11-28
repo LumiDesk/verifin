@@ -16,9 +16,9 @@ class InMemoryLedgerRepository implements LedgerRepository {
   List<Attachment> _attachments = <Attachment>[];
   List<RecurringRule> _recurringRules = <RecurringRule>[];
   List<ExchangeRate> _exchangeRates = <ExchangeRate>[];
-  Map<String, double> _monthlyBudgets = <String, double>{};
-  Map<String, double> _categoryBudgets = <String, double>{};
-  Map<String, double> _dailyBudgets = <String, double>{};
+  Map<String, int> _monthlyBudgets = <String, int>{};
+  Map<String, int> _categoryBudgets = <String, int>{};
+  Map<String, int> _dailyBudgets = <String, int>{};
 
   @override
   Future<List<LedgerEntry>> loadEntries() async =>
@@ -137,41 +137,41 @@ class InMemoryLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Future<Map<String, double>> loadMonthlyBudgets() async =>
-      Map<String, double>.of(_monthlyBudgets);
+  Future<Map<String, int>> loadMonthlyBudgets() async =>
+      Map<String, int>.of(_monthlyBudgets);
 
   @override
-  Future<void> saveMonthlyBudgets(Map<String, double> budgets) async {
-    _monthlyBudgets = Map<String, double>.of(budgets);
+  Future<void> saveMonthlyBudgets(Map<String, int> budgets) async {
+    _monthlyBudgets = Map<String, int>.of(budgets);
   }
 
   @override
-  Future<Map<String, double>> loadCategoryBudgets() async =>
-      Map<String, double>.of(_categoryBudgets);
+  Future<Map<String, int>> loadCategoryBudgets() async =>
+      Map<String, int>.of(_categoryBudgets);
 
   @override
-  Future<void> saveCategoryBudgets(Map<String, double> budgets) async {
-    _categoryBudgets = Map<String, double>.of(budgets);
+  Future<void> saveCategoryBudgets(Map<String, int> budgets) async {
+    _categoryBudgets = Map<String, int>.of(budgets);
   }
 
   @override
-  Future<Map<String, double>> loadDailyBudgets() async =>
-      Map<String, double>.of(_dailyBudgets);
+  Future<Map<String, int>> loadDailyBudgets() async =>
+      Map<String, int>.of(_dailyBudgets);
 
   @override
-  Future<void> saveDailyBudgets(Map<String, double> budgets) async {
-    _dailyBudgets = Map<String, double>.of(budgets);
+  Future<void> saveDailyBudgets(Map<String, int> budgets) async {
+    _dailyBudgets = Map<String, int>.of(budgets);
   }
 
   @override
   Future<void> saveBudgetSettings({
-    required Map<String, double> monthlyBudgets,
-    required Map<String, double> categoryBudgets,
-    required Map<String, double> dailyBudgets,
+    required Map<String, int> monthlyBudgets,
+    required Map<String, int> categoryBudgets,
+    required Map<String, int> dailyBudgets,
   }) async {
-    _monthlyBudgets = Map<String, double>.of(monthlyBudgets);
-    _categoryBudgets = Map<String, double>.of(categoryBudgets);
-    _dailyBudgets = Map<String, double>.of(dailyBudgets);
+    _monthlyBudgets = Map<String, int>.of(monthlyBudgets);
+    _categoryBudgets = Map<String, int>.of(categoryBudgets);
+    _dailyBudgets = Map<String, int>.of(dailyBudgets);
   }
 
   @override
@@ -185,9 +185,9 @@ class InMemoryLedgerRepository implements LedgerRepository {
     _entries = List<LedgerEntry>.of(snapshot.entries);
     _recurringRules = List<RecurringRule>.of(snapshot.recurringRules);
     _exchangeRates = List<ExchangeRate>.of(snapshot.exchangeRates);
-    _monthlyBudgets = Map<String, double>.of(snapshot.monthlyBudgets);
-    _categoryBudgets = Map<String, double>.of(snapshot.categoryBudgets);
-    _dailyBudgets = Map<String, double>.of(snapshot.dailyBudgets);
+    _monthlyBudgets = Map<String, int>.of(snapshot.monthlyBudgets);
+    _categoryBudgets = Map<String, int>.of(snapshot.categoryBudgets);
+    _dailyBudgets = Map<String, int>.of(snapshot.dailyBudgets);
   }
 
   @override

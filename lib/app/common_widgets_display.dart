@@ -192,7 +192,7 @@ class CurrencyAmountField extends StatelessWidget {
 
   final String label;
   final String currencyCode;
-  final double? amount;
+  final int? amount;
   final String missingText;
   final VoidCallback? onTap;
 

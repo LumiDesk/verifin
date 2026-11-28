@@ -8,7 +8,7 @@ import 'support/test_harness.dart';
 void main() {
   useTestDatabases();
 
-  Account account(String id, String bookId, double initial) => Account(
+  Account account(String id, String bookId, int initial) => Account(
     id: id,
     bookId: bookId,
     name: id,
@@ -21,7 +21,7 @@ void main() {
     hidden: false,
   );
 
-  LedgerEntry expense(String bookId, {String id = 'e1', double amount = 100}) =>
+  LedgerEntry expense(String bookId, {String id = 'e1', int amount = 10000}) =>
       LedgerEntry(
         id: id,
         bookId: bookId,
@@ -33,29 +33,59 @@ void main() {
         occurredAt: DateTime(2026, 7, 4),
       );
 
-  test('跨账户退款：原账户扣全额、到账账户单独入账', () async {
+  test('多笔退款缓存按本位币最小单位归一，不留浮点尾差', () async {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
       ..addAccount(account('A', bookId, 1000))
-      ..addAccount(account('B', bookId, 500))
+      ..addEntry(expense(bookId, amount: 30));
+
+    controller.addRefund(
+      expenseId: 'e1',
+      amount: 10,
+      accountId: 'A',
+      initiatedAt: DateTime(2026, 7, 4),
+      settledAt: DateTime(2026, 7, 5),
+      baseAmount: 10,
+    );
+    controller.addRefund(
+      expenseId: 'e1',
+      amount: 20,
+      accountId: 'A',
+      initiatedAt: DateTime(2026, 7, 4),
+      settledAt: DateTime(2026, 7, 6),
+      baseAmount: 20,
+    );
+
+    final saved = controller.entries.firstWhere((entry) => entry.id == 'e1');
+    expect(saved.refundedBaseAmount, 30);
+    expect(saved.netBaseAmount, 0);
+    controller.dispose();
+  });
+
+  test('跨账户退款：原账户扣全额、到账账户单独入账', () async {
+    final controller = await makeController();
+    final bookId = controller.activeBook.id;
+    controller
+      ..addAccount(account('A', bookId, 100000))
+      ..addAccount(account('B', bookId, 50000))
       ..addEntry(expense(bookId));
 
     final a = controller.accounts.firstWhere((x) => x.id == 'A');
     final b = controller.accounts.firstWhere((x) => x.id == 'B');
-    expect(controller.accountBalance(a), 900); // 1000 − 100
+    expect(controller.accountBalance(a), 90000); // 1000 − 100
 
     // 全额退款到另一个账户 B。
     controller.addRefund(
       expenseId: 'e1',
-      amount: 100,
+      amount: 10000,
       accountId: 'B',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 6),
     );
 
-    expect(controller.accountBalance(a), 900); // A 仍扣全额，不因退款回补
-    expect(controller.accountBalance(b), 600); // 退款进 B：500 + 100
+    expect(controller.accountBalance(a), 90000); // A 仍扣全额，不因退款回补
+    expect(controller.accountBalance(b), 60000); // 退款进 B：500 + 100
     expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 0);
     controller.dispose();
   });
@@ -64,28 +94,28 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
+      ..addAccount(account('A', bookId, 100000))
       ..addEntry(expense(bookId));
 
     controller.addRefund(
       expenseId: 'e1',
-      amount: 30,
+      amount: 3000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 5),
     );
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 70);
-    expect(controller.remainingRefundable('e1'), 70);
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 7000);
+    expect(controller.remainingRefundable('e1'), 7000);
 
     controller.addRefund(
       expenseId: 'e1',
-      amount: 20,
+      amount: 2000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 6),
       settledAt: DateTime(2026, 7, 7),
     );
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 50);
-    expect(controller.remainingRefundable('e1'), 50);
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 5000);
+    expect(controller.remainingRefundable('e1'), 5000);
     expect(controller.refundsForEntry('e1').length, 2);
     controller.dispose();
   });
@@ -94,11 +124,11 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
+      ..addAccount(account('A', bookId, 100000))
       ..addEntry(expense(bookId));
     controller.addRefund(
       expenseId: 'e1',
-      amount: 40,
+      amount: 4000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 5),
@@ -120,23 +150,23 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
+      ..addAccount(account('A', bookId, 100000))
       ..addEntry(expense(bookId));
     final a = controller.accounts.single;
 
     final refund = controller.addRefund(
       expenseId: 'e1',
-      amount: 40,
+      amount: 4000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 5),
     );
-    expect(controller.accountBalance(a), 940);
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 60);
+    expect(controller.accountBalance(a), 94000);
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 6000);
 
     await controller.deleteRefund(refund!.id);
-    expect(controller.accountBalance(a), 900); // 回到只有支出的状态
-    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 100);
+    expect(controller.accountBalance(a), 90000); // 回到只有支出的状态
+    expect(controller.entries.firstWhere((e) => e.id == 'e1').netAmount, 10000);
     controller.dispose();
   });
 
@@ -144,13 +174,13 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
+      ..addAccount(account('A', bookId, 100000))
       ..addEntry(expense(bookId));
 
     // 已到账，到账日 7/6。
     controller.addRefund(
       expenseId: 'e1',
-      amount: 10,
+      amount: 1000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 6),
@@ -158,7 +188,7 @@ void main() {
     // 待到账，发起日 7/10（更晚）。
     controller.addRefund(
       expenseId: 'e1',
-      amount: 10,
+      amount: 1000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 10),
     );
@@ -174,29 +204,29 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
+      ..addAccount(account('A', bookId, 100000))
       ..addEntry(expense(bookId));
 
     final first = controller.addRefund(
       expenseId: 'e1',
-      amount: 30,
+      amount: 3000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 4),
       settledAt: DateTime(2026, 7, 5),
     );
     controller.addRefund(
       expenseId: 'e1',
-      amount: 40,
+      amount: 4000,
       accountId: 'A',
       initiatedAt: DateTime(2026, 7, 6),
       settledAt: DateTime(2026, 7, 7),
     );
     // 想把第一笔改到 80：剩余可退（不含本笔）= 100 − 40 = 60，截到 60。
-    controller.updateRefund(first!.copyWith(amount: 80));
+    controller.updateRefund(first!.copyWith(amount: 8000));
     final updated = controller
         .refundsForEntry('e1')
         .firstWhere((r) => r.id == first.id);
-    expect(updated.amount, 60);
+    expect(updated.amount, 6000);
     expect(controller.remainingRefundable('e1'), 0);
     controller.dispose();
   });
@@ -205,10 +235,10 @@ void main() {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     controller
-      ..addAccount(account('A', bookId, 1000))
-      ..addEntry(expense(bookId, amount: 250.89));
+      ..addAccount(account('A', bookId, 100000))
+      ..addEntry(expense(bookId, amount: 25089));
 
-    for (final amount in <double>[50, 50, 51, 51]) {
+    for (final amount in <int>[5000, 5000, 5100, 5100]) {
       controller.addRefund(
         expenseId: 'e1',
         amount: amount,
@@ -219,7 +249,7 @@ void main() {
     }
 
     final remaining = controller.remainingRefundable('e1');
-    expect(remaining, 48.89);
+    expect(remaining, 4889);
     final refunds = controller.refundsForEntry('e1');
     final result = await controller.saveEntryAggregateDraftResult(
       entry: controller.entries.firstWhere((entry) => entry.id == 'e1'),
@@ -246,7 +276,7 @@ void main() {
     expect(result.isSuccess, isTrue);
     expect(controller.refundsForEntry('e1').length, 5);
     final saved = controller.entries.firstWhere((entry) => entry.id == 'e1');
-    expect(saved.refundedBaseAmount, 250.89);
+    expect(saved.refundedBaseAmount, 25089);
     expect(saved.netAmount, 0);
     controller.dispose();
   });
@@ -254,7 +284,7 @@ void main() {
   test('applyImportEntries：带退款标量的导入交易当场自愈成退款条目', () async {
     final controller = await makeController();
     final bookId = controller.activeBook.id;
-    controller.addAccount(account('A', bookId, 1000));
+    controller.addAccount(account('A', bookId, 100000));
     // 模拟平台导入（如一木「退款」列）：一条带 refundedAmount 标量的支出。
     await controller.applyImportEntries(
       entries: <LedgerEntry>[
@@ -262,12 +292,12 @@ void main() {
           id: 'imp1',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 100,
+          amount: 10000,
           categoryId: 'dining',
           accountId: 'A',
           note: '',
           occurredAt: DateTime(2026, 7, 4),
-          refundedAmount: 30,
+          refundedAmount: 3000,
         ),
       ],
       candidateAccounts: const <Account>[],
@@ -276,11 +306,14 @@ void main() {
     // 标量当场迁成一条已到账退款条目，净额 = 70，余额 = 1000 − 100 + 30 = 930。
     final refunds = controller.refundsForEntry('imp1');
     expect(refunds.length, 1);
-    expect(refunds.single.amount, 30);
+    expect(refunds.single.amount, 3000);
     expect(refunds.single.settledAt, isNotNull);
-    expect(controller.entries.firstWhere((e) => e.id == 'imp1').netAmount, 70);
+    expect(
+      controller.entries.firstWhere((e) => e.id == 'imp1').netAmount,
+      7000,
+    );
     final a = controller.accounts.firstWhere((x) => x.id == 'A');
-    expect(controller.accountBalance(a), 930);
+    expect(controller.accountBalance(a), 93000);
     controller.dispose();
   });
 }

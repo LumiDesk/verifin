@@ -1,11 +1,16 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common/sqflite_logger.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:verifin/app/attachments/attachment_store.dart';
 import 'package:verifin/app/models.dart';
+import 'package:verifin/local_storage/local_storage.dart';
 import 'package:verifin/data/app_database.dart';
 import 'package:verifin/data/ledger_repository.dart';
+
+import 'support/test_harness.dart';
 
 /// Issue 45 的附件回归测试：旧库的 `attachments.data_url` 里可能内嵌几十~上百 MB 的
 /// base64 图片。
@@ -112,6 +117,45 @@ void main() {
     }
   });
 
+  test('附件写入不使用 SQLite 3.24+ 的 UPSERT 语法', () async {
+    final app = await openApp();
+    final repo = SqliteLedgerRepository(app);
+    await insertLegacyRow(app, id: 'legacy-1', entryId: 'e1', sortOrder: 0);
+
+    sqlLog.clear();
+    await repo.saveAttachments(<Attachment>[
+      const Attachment(id: 'legacy-1', entryId: 'e1', byteSize: 42),
+      const Attachment(id: 'new-1', entryId: 'e1', byteSize: 7),
+    ]);
+
+    final writes = sqlLog
+        .where(
+          (sql) =>
+              sql.contains('attachments') &&
+              (sql.contains('INSERT') || sql.contains('UPDATE')),
+        )
+        .toList();
+    expect(writes, isNotEmpty);
+    for (final sql in writes) {
+      expect(
+        sql.toUpperCase(),
+        isNot(contains('ON CONFLICT')),
+        reason:
+            'Android 7–9 的系统 SQLite 低于 3.24，UPSERT 会直接 syntax error；'
+            '必须使用 UPDATE-then-INSERT：$sql',
+      );
+    }
+    // 已存在行只更新元数据，旧的 data_url 仍要保留给迁移任务。
+    expect(
+      await repo.loadAttachmentDataUrl('legacy-1'),
+      startsWith('data:image/jpeg;base64,'),
+    );
+    expect((await repo.loadAttachments()).map((a) => a.id), <String>[
+      'legacy-1',
+      'new-1',
+    ]);
+  });
+
   test('迁移期按 id 读、列待迁移、清空 data_url', () async {
     final app = await openApp();
     final repo = SqliteLedgerRepository(app);
@@ -162,9 +206,9 @@ void main() {
         ],
         entries: const <LedgerEntry>[],
         recurringRules: const <RecurringRule>[],
-        monthlyBudgets: const <String, double>{},
-        categoryBudgets: const <String, double>{},
-        dailyBudgets: const <String, double>{},
+        monthlyBudgets: const <String, int>{},
+        categoryBudgets: const <String, int>{},
+        dailyBudgets: const <String, int>{},
       ),
     );
 
@@ -222,5 +266,42 @@ void main() {
     ]);
     await repo.saveAttachments(const <Attachment>[]);
     expect(await repo.loadAttachments(), isEmpty);
+  });
+
+  test('文件已存在时迁移只清 data_url，不改写文件字节', () async {
+    final app = await openApp();
+    final repo = SqliteLedgerRepository(app);
+    // 先放一个账本，避免控制器把「全新库」按空数据整替播种（那会按设计清掉空表）。
+    await repo.saveBooks(<LedgerBook>[
+      LedgerBook(
+        id: defaultLedgerBookId,
+        name: '默认账本',
+        createdAt: DateTime(2026),
+        isDefault: true,
+      ),
+    ]);
+    await insertLegacyRow(
+      app,
+      id: 'already-file',
+      entryId: 'e1',
+      sortOrder: 0,
+      dataUrl: 'data:image/jpeg;base64,QUJD',
+    );
+    final store = InMemoryAttachmentStore();
+    final bytes = Uint8List.fromList(<int>[7, 8, 9]);
+    await store.writeBytes('already-file', bytes);
+    final controller = await createTestController(
+      LocalKeyValueStore(),
+      repository: repo,
+      attachmentStore: store,
+    );
+    final result = await controller.migrateLegacyAttachments();
+    expect(result.converted, greaterThanOrEqualTo(1));
+    expect(result.failed, 0);
+    // 文件已存在：不清空文件、只把旧列置空（否则迁移永远不收敛）。
+    expect(await store.readBytes('already-file'), bytes);
+    expect(await repo.loadAttachmentDataUrl('already-file'), isNull);
+    expect(await repo.attachmentIdsWithLegacyData(), isEmpty);
+    controller.dispose();
   });
 }

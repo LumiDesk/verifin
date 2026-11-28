@@ -185,18 +185,18 @@ void main() {
       name: '旧账户',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 123.45,
+      initialBalance: 12345,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
       hidden: false,
-      creditLimit: 999.99,
+      creditLimit: 99999,
     );
     final expense = LedgerEntry(
       id: 'legacy-expense',
       bookId: 'legacy',
       type: EntryType.expense,
-      amount: 12.34,
+      amount: 1234,
       categoryId: 'dining',
       accountId: account.id,
       note: '',
@@ -207,7 +207,7 @@ void main() {
       id: 'legacy-transfer',
       bookId: 'legacy',
       type: EntryType.transfer,
-      amount: 56.78,
+      amount: 5678,
       categoryId: 'transfer_out',
       accountId: account.id,
       toAccountId: 'legacy-target',
@@ -219,7 +219,7 @@ void main() {
       id: 'legacy-rule',
       bookId: 'legacy',
       type: EntryType.expense,
-      amount: 88.88,
+      amount: 8888,
       categoryId: 'housing',
       accountId: account.id,
       note: '',
@@ -237,9 +237,9 @@ void main() {
         attachments: const <Attachment>[],
         entries: <LedgerEntry>[expense, transfer],
         recurringRules: <RecurringRule>[rule],
-        monthlyBudgets: const <String, double>{'legacy:2025-01': 3000},
-        categoryBudgets: const <String, double>{'legacy:2025-01:dining': 500},
-        dailyBudgets: const <String, double>{'legacy': 100},
+        monthlyBudgets: const <String, int>{'legacy:2025-01': 300000},
+        categoryBudgets: const <String, int>{'legacy:2025-01:dining': 50000},
+        dailyBudgets: const <String, int>{'legacy': 10000},
       ),
     );
     final controller = await createTestController(
@@ -257,24 +257,24 @@ void main() {
       CurrencySetupStatus.confirmed,
     );
     expect(controller.accounts.single.currencyCode, 'KWD');
-    expect(controller.accounts.single.initialBalance, 123.45);
-    expect(controller.accounts.single.creditLimit, 999.99);
+    expect(controller.accounts.single.initialBalance, 12345);
+    expect(controller.accounts.single.creditLimit, 99999);
     final restoredExpense = controller.entries.singleWhere(
       (entry) => entry.id == expense.id,
     );
-    expect(restoredExpense.amount, 12.34);
-    expect(restoredExpense.accountAmount, 12.34);
-    expect(restoredExpense.baseAmount, 12.34);
+    expect(restoredExpense.amount, 1234);
+    expect(restoredExpense.accountAmount, 1234);
+    expect(restoredExpense.baseAmount, 1234);
     expect(restoredExpense.currencyCode, 'KWD');
     final restoredTransfer = controller.entries.singleWhere(
       (entry) => entry.id == transfer.id,
     );
-    expect(restoredTransfer.amount, 56.78);
-    expect(restoredTransfer.toAccountAmount, 56.78);
+    expect(restoredTransfer.amount, 5678);
+    expect(restoredTransfer.toAccountAmount, 5678);
     expect(restoredTransfer.baseAmount, 0);
-    expect(controller.recurringRules.single.amount, 88.88);
+    expect(controller.recurringRules.single.amount, 8888);
     expect(controller.recurringRules.single.currencyCode, 'KWD');
-    expect(controller.recurringRules.single.baseAmount, 88.88);
+    expect(controller.recurringRules.single.baseAmount, 8888);
     expect(
       await controller.reinterpretLegacyLedgerBookCurrency('legacy', 'USD'),
       isFalse,
@@ -287,7 +287,7 @@ void main() {
     expect(restarted.activeBook.baseCurrencyCode, 'KWD');
     expect(
       restarted.entries.singleWhere((e) => e.id == expense.id).amount,
-      12.34,
+      1234,
     );
     controller.dispose();
     restarted.dispose();
@@ -313,9 +313,9 @@ void main() {
         attachments: const <Attachment>[],
         entries: const <LedgerEntry>[],
         recurringRules: const <RecurringRule>[],
-        monthlyBudgets: const <String, double>{},
-        categoryBudgets: const <String, double>{},
-        dailyBudgets: const <String, double>{},
+        monthlyBudgets: const <String, int>{},
+        categoryBudgets: const <String, int>{},
+        dailyBudgets: const <String, int>{},
       ),
     );
     final controller = await createTestController(
@@ -340,38 +340,38 @@ void main() {
       id: 'expense',
       bookId: 'book',
       type: EntryType.expense,
-      amount: 10,
+      amount: 1000,
       currencyCode: 'USD',
-      accountAmount: 72.35,
-      baseAmount: 72.35,
-      refundedBaseAmount: 20,
+      accountAmount: 7235,
+      baseAmount: 7235,
+      refundedBaseAmount: 2000,
       conversionSource: ConversionSource.manual,
       categoryId: 'dining',
       accountId: 'cny-card',
       note: '',
       occurredAt: DateTime(2026, 8, 1),
     );
-    expect(signedAmount(expense), closeTo(-52.35, 0.000001));
-    expect(accountDeltaForEntry(expense, 'cny-card'), -72.35);
+    expect(signedAmount(expense), -5235);
+    expect(accountDeltaForEntry(expense, 'cny-card'), -7235);
 
     final transfer = LedgerEntry(
       id: 'transfer',
       bookId: 'book',
       type: EntryType.transfer,
-      amount: 100,
+      amount: 10000,
       currencyCode: 'USD',
-      accountAmount: 100,
-      toAccountAmount: 720,
+      accountAmount: 10000,
+      toAccountAmount: 72000,
       baseAmount: 0,
       categoryId: 'transfer_out',
       accountId: 'usd-cash',
       toAccountId: 'cny-card',
-      fee: 1,
+      fee: 100,
       note: '',
       occurredAt: DateTime(2026, 8, 1),
     );
-    expect(accountDeltaForEntry(transfer, 'usd-cash'), -101);
-    expect(accountDeltaForEntry(transfer, 'cny-card'), 720);
+    expect(accountDeltaForEntry(transfer, 'usd-cash'), -10100);
+    expect(accountDeltaForEntry(transfer, 'cny-card'), 72000);
     expect(signedAmount(transfer), 0);
   });
 
@@ -384,7 +384,7 @@ void main() {
       name: '人民币账户',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 100,
+      initialBalance: 10000,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
@@ -397,7 +397,7 @@ void main() {
       name: '美元账户',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 10,
+      initialBalance: 1000,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
@@ -411,7 +411,7 @@ void main() {
     expect(missing.completeTotal, isNull);
     expect(missing.missingCurrencyCodes, <String>{'USD'});
     expect(missing.affectedAccountIds, <String>{'usd-account'});
-    expect(missing.amountsByAccountId['cny-account'], 100);
+    expect(missing.amountsByAccountId['cny-account'], 10000);
 
     expect(
       await controller.saveExchangeRateDraft(
@@ -423,8 +423,8 @@ void main() {
     );
     final complete = controller.accountBalancesInBase();
     expect(complete.isComplete, isTrue);
-    expect(complete.amountsByAccountId['usd-account'], 72);
-    expect(complete.completeTotal, 172);
+    expect(complete.amountsByAccountId['usd-account'], 7200);
+    expect(complete.completeTotal, 17200);
     expect(controller.activeBook.id, bookId);
     controller.dispose();
   });
@@ -465,10 +465,10 @@ void main() {
       id: 'expense',
       bookId: controller.activeBook.id,
       type: EntryType.expense,
-      amount: 100,
+      amount: 10000,
       currencyCode: 'USD',
-      accountAmount: 100,
-      baseAmount: 720,
+      accountAmount: 10000,
+      baseAmount: 72000,
       conversionSource: ConversionSource.manual,
       categoryId: 'dining',
       accountId: 'usd-account',
@@ -479,10 +479,10 @@ void main() {
       id: 'refund',
       bookId: controller.activeBook.id,
       type: EntryType.refund,
-      amount: 50,
+      amount: 5000,
       currencyCode: 'USD',
-      accountAmount: 370,
-      baseAmount: 360,
+      accountAmount: 37000,
+      baseAmount: 36000,
       conversionSource: ConversionSource.manual,
       categoryId: 'dining',
       accountId: 'cny-account',
@@ -502,9 +502,9 @@ void main() {
     final saved = controller.entries.singleWhere(
       (entry) => entry.id == expense.id,
     );
-    expect(saved.refundedBaseAmount, 360);
-    expect(saved.netBaseAmount, 360);
-    expect(accountDeltaForEntry(refund, 'cny-account'), 370);
+    expect(saved.refundedBaseAmount, 36000);
+    expect(saved.netBaseAmount, 36000);
+    expect(accountDeltaForEntry(refund, 'cny-account'), 37000);
     controller.dispose();
   });
 
@@ -516,10 +516,10 @@ void main() {
       id: 'foreign-cash',
       bookId: controller.activeBook.id,
       type: EntryType.expense,
-      amount: 10,
+      amount: 1000,
       currencyCode: 'USD',
       accountAmount: null,
-      baseAmount: 72.35,
+      baseAmount: 7235,
       conversionSource: ConversionSource.manual,
       categoryId: 'dining',
       accountId: '',
@@ -546,7 +546,7 @@ void main() {
 
     expect(
       await controller.saveEntryAggregateDraft(
-        entry: entry.copyWith(baseAmount: 73),
+        entry: entry.copyWith(baseAmount: 7300),
         isNew: false,
         rememberRateCurrencyCode: 'USD',
         rememberRateToBase: 7.3,
@@ -558,7 +558,7 @@ void main() {
     expect(controller.exchangeRates.single.rateToBase, 7.3);
 
     final restarted = await controllerWith(repository);
-    expect(restarted.entries.single.baseAmount, 73);
+    expect(restarted.entries.single.baseAmount, 7300);
     expect(restarted.exchangeRates.single.rateToBase, 7.3);
     controller.dispose();
     restarted.dispose();

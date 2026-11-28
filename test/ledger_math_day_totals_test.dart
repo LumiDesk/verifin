@@ -5,9 +5,9 @@ import 'package:verifin/app/models.dart';
 LedgerEntry _entry({
   required String id,
   required EntryType type,
-  required double amount,
+  required int amount,
   required DateTime occurredAt,
-  double refundedAmount = 0,
+  int refundedAmount = 0,
 }) {
   return LedgerEntry(
     id: id,
@@ -29,31 +29,31 @@ void main() {
       _entry(
         id: 'a',
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         occurredAt: DateTime(2026, 5, 10, 8),
       ),
       _entry(
         id: 'b',
         type: EntryType.expense,
-        amount: 50,
+        amount: 5000,
         occurredAt: DateTime(2026, 5, 10, 22),
-        refundedAmount: 20,
+        refundedAmount: 2000,
       ),
       _entry(
         id: 'income-today',
         type: EntryType.income,
-        amount: 999,
+        amount: 99900,
         occurredAt: DateTime(2026, 5, 10, 9),
       ),
       _entry(
         id: 'yesterday',
         type: EntryType.expense,
-        amount: 999,
+        amount: 99900,
         occurredAt: DateTime(2026, 5, 9, 23),
       ),
     ];
     // 100 + (50 - 20 refunded) = 130.
-    expect(dayExpenseTotal(entries, today), 130);
+    expect(dayExpenseTotal(entries, today), 13000);
   });
 
   test('dayExpenseTotal returns 0 when nothing today', () {
@@ -61,7 +61,7 @@ void main() {
       _entry(
         id: 'a',
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         occurredAt: DateTime(2026, 5, 9),
       ),
     ];

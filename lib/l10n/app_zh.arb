@@ -188,6 +188,8 @@
   "commonConfirm": "确认",
   "commonEdit": "编辑",
   "commonDelete": "删除",
+  "commonExpand": "展开",
+  "commonCollapse": "收起",
   "commonBack": "返回",
   "@commonBack": {
     "description": "页头返回按钮 tooltip"
@@ -2378,6 +2380,7 @@
   "visionEntryImageTooLarge": "图片过大，请换一张或重新选择",
   "captureEntryNoTransaction": "没有识别到交易，请确认内容是账单截图或账单文本",
   "captureEntryFailedTitle": "识别失败",
+  "captureEntryFailedMessage": "识别没有完成，请稍后重试。详情已写入软件日志。",
   "uploadingWebdav": "正在上传到 WebDAV...",
   "uploadedFile": "已上传：{name}",
   "@uploadedFile": {
@@ -2497,6 +2500,12 @@
   },
   "gotIt": "知道了",
   "importPreviewTitle": "导入预览",
+  "importDuplicatesTitle": "检测到 {count} 笔疑似已导入",
+  "@importDuplicatesTitle": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "importDuplicatesHint": "这些交易与现有账目在日期、金额、账户、分类和备注上完全一致，已默认排除；如果确认是新消费，可点右侧「全部包含」。",
+  "importDuplicatesIncludeAll": "全部包含",
   "importPreviewTargetBook": "导入到「{book}」",
   "@importPreviewTargetBook": {
     "placeholders": {"book": {"type": "String"}}
@@ -2710,6 +2719,7 @@
   "reminderTestBody": "这是一条测试通知——能看到它就说明通知功能正常。",
   "reminderTestSent": "已发送测试通知，请下拉通知栏查看。若收不到每日提醒，多为系统后台限制：请在系统设置里为本应用允许通知，并加入省电 / 自启动白名单。",
   "reminderTestFailed": "测试通知发送失败，请检查通知权限和系统后台限制后重试。",
+  "reminderScheduleFailed": "提醒设置已保存，但系统没有接受通知排程。请检查通知与精确闹钟权限，或先用「发送测试通知」确认。",
   "cropAdjustHint": "调整图片位置",
   "cropDone": "完成裁剪",
   "zoomLabel": "缩放",

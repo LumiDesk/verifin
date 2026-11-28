@@ -53,6 +53,7 @@ class StartupCoordinator extends ChangeNotifier {
   bool _inFlight = false;
   bool _abandoned = false;
   bool _released = false;
+  final Completer<void> _releasedCompleter = Completer<void>();
   bool _disposed = false;
   bool _running = false;
   StartupStage _stage = StartupStage.preferences;
@@ -67,6 +68,12 @@ class StartupCoordinator extends ChangeNotifier {
 
   bool get isRunning => _running;
   bool get abandoned => _abandoned;
+
+  /// 资源是否已回收（或在回收中）。
+  bool get isReleased => _released;
+
+  /// 等待本轮资源回收完成；没有在途任务时立即完成。
+  Future<void> get released => _releasedCompleter.future;
   StartupStage get stage => _stage;
   StartupStage? get failedStage => _failedStage;
   Object? get error => _error;
@@ -195,17 +202,19 @@ class StartupCoordinator extends ChangeNotifier {
 
   Future<void> _release() async {
     if (_released) {
-      return;
+      return released;
     }
     _released = true;
     final release = _releaseResources;
-    if (release == null) {
-      return;
+    if (release != null) {
+      try {
+        await release();
+      } catch (error, stackTrace) {
+        _onReleaseError?.call(error, stackTrace);
+      }
     }
-    try {
-      await release();
-    } catch (error, stackTrace) {
-      _onReleaseError?.call(error, stackTrace);
+    if (!_releasedCompleter.isCompleted) {
+      _releasedCompleter.complete();
     }
   }
 

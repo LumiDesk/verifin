@@ -13,6 +13,7 @@ import '../models.dart';
 import '../budget_status.dart';
 import '../credit_card.dart';
 import '../currency_math.dart';
+import '../money.dart';
 import '../../l10n/app_localizations.dart';
 import '../ledger_math.dart';
 import '../report_analysis.dart';
@@ -51,7 +52,7 @@ class AiToolContext {
   List<Tag> get tags => ledger.tags;
 
   /// 账户当前余额查询（含初始余额与全部交易累积）。
-  double balanceOf(Account account) => ledger.balanceOf(account);
+  int balanceOf(Account account) => ledger.balanceOf(account);
 
   /// 统计、筛选与工具回传金额使用的当前账本本位币。
   String get baseCurrencyCode => ledger.baseCurrencyCode;
@@ -110,7 +111,9 @@ class AiStatItem {
     this.emphasize = false,
   });
   final String label;
-  final double value;
+
+  /// 金额（本位币 minor unit 整数）。
+  final int value;
 
   /// 是否强调（如净额）。
   final bool emphasize;
@@ -136,7 +139,9 @@ class AiRankingRow {
     required this.count,
   });
   final String label;
-  final double amount;
+
+  /// 金额（本位币 minor unit 整数）。
+  final int amount;
 
   /// 占比 0..1。
   final double percent;
@@ -152,7 +157,9 @@ class AiTrendDisplay extends AiResultDisplay {
     this.isExpense = true,
   });
   final String title;
-  final List<double> values;
+
+  /// 金额序列（本位币 minor unit 整数）；图表坐标由渲染层换算。
+  final List<int> values;
   final List<String> labels;
   final bool isExpense;
 }
@@ -254,6 +261,14 @@ double? _num(Map<String, Object?> args, String key) {
 int? _int(Map<String, Object?> args, String key) {
   final value = _num(args, key);
   return value?.round();
+}
+
+/// 金额筛选参数：模型给的是主单位数字，转成本位币 minor unit 再比较。
+int? _minorArg(AiToolContext ctx, Map<String, Object?> args, String key) {
+  final value = _num(args, key);
+  return value == null
+      ? null
+      : minorUnitsFromMajor(value, ctx.baseCurrencyCode);
 }
 
 /// 解析交易类型，默认 [fallback]。
@@ -375,7 +390,7 @@ String _typeLabel(AppLocalizations l10n, EntryType type) => switch (type) {
 /// 走 [AiToolContext.currencyDisplay] 而不是 `formatMoney` 的默认值：后者恒为
 /// `MoneyCodeDisplay.code`，单币种账本里也会写出 `CNY 12000`，既与界面上已经隐藏
 /// 单位的金额对不上，也会诱导模型在回答正文里照抄币种代码。
-String _baseMoney(AiToolContext context, num value) => formatMoney(
+String _baseMoney(AiToolContext context, int value) => formatMoney(
   value,
   context.baseCurrencyCode,
   display: context.currencyDisplay,
@@ -642,8 +657,8 @@ class QueryTransactionsTool extends AiQueryTool {
       LedgerQuery(
         types: types,
         window: window,
-        minAmount: _num(args, 'minAmount'),
-        maxAmount: _num(args, 'maxAmount'),
+        minAmount: _minorArg(ctx, args, 'minAmount'),
+        maxAmount: _minorArg(ctx, args, 'maxAmount'),
         keyword: _str(args, 'keyword') ?? '',
         sortBy: sortBy,
         limit: limit.clamp(1, 100),
@@ -837,7 +852,7 @@ class TrendTool extends AiQueryTool {
     final granularity = trend.granularity == ReportTrendGranularity.monthly
         ? l10n.aiGranularityMonthly
         : l10n.aiGranularityDaily;
-    final total = trend.values.fold<double>(0, (sum, value) => sum + value);
+    final total = trend.values.fold<int>(0, (sum, value) => sum + value);
     return AiToolResult(
       summary: trend.points.isEmpty
           ? l10n.aiNoRecords(rangeLabel, typeLabel)
@@ -890,8 +905,8 @@ class CompareTool extends AiQueryTool {
     final parsed = raw == null ? null : DateTime.tryParse('$raw-01');
     final month = parsed ?? DateTime(ctx.now.year, ctx.now.month);
     final comparison = reportMonthlyComparison(ctx.entries, month);
-    String delta(double current, double previous) {
-      if (isZeroAmount(previous)) {
+    String delta(int current, int previous) {
+      if (previous == 0) {
         return isZeroAmount(current) ? l10n.usageFlat : l10n.aiNoBaseline;
       }
       final percent = (current - previous) / previous * 100;
@@ -1042,8 +1057,8 @@ class NetWorthTool extends AiQueryTool {
         ),
       );
     }
-    var assets = 0.0;
-    var liabilities = 0.0;
+    var assets = 0;
+    var liabilities = 0;
     for (final account in valued) {
       final amount = converted.amountsByAccountId[account.id] ?? 0;
       if (amount > 0) {
@@ -1104,7 +1119,12 @@ class CreditCardBillTool extends AiQueryTool {
           : currentBillingCycle(card.statementDay!, ctx.now);
       final bill = cycle == null
           ? null
-          : billingCycleExpense(ctx.entries, card.id, cycle);
+          : billingCycleExpenseInAccountCurrency(
+              ctx.entries,
+              card.id,
+              cycle,
+              card.currencyCode,
+            );
       rows.add(<String>[
         card.name,
         if (ctx.currencyDisplay != MoneyCodeDisplay.none) card.currencyCode,
@@ -1233,7 +1253,10 @@ class BudgetStatusTool extends AiQueryTool {
           );
     final daily = status.remainingDays > 0 && status.remaining > 0
         ? l10n.aiDailyRemainingLine(
-            _baseMoney(ctx, status.remaining / status.remainingDays),
+            _baseMoney(
+              ctx,
+              roundMinorUnitsDivision(status.remaining, status.remainingDays),
+            ),
           )
         : '';
     return AiToolResult(

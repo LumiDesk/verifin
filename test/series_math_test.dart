@@ -5,7 +5,7 @@ import 'package:verifin/app/models.dart';
 import 'package:verifin/app/series_math.dart';
 import 'package:verifin/l10n/app_localizations.dart';
 
-Account _account(String id, {double initial = 0}) => Account(
+Account _account(String id, {int initial = 0}) => Account(
   id: id,
   bookId: 'b',
   name: id,
@@ -18,7 +18,7 @@ Account _account(String id, {double initial = 0}) => Account(
   hidden: false,
 );
 
-LedgerEntry _expense(String id, double amount, String accountId, DateTime at) =>
+LedgerEntry _expense(String id, int amount, String accountId, DateTime at) =>
     LedgerEntry(
       id: id,
       bookId: 'b',
@@ -33,15 +33,15 @@ LedgerEntry _expense(String id, double amount, String accountId, DateTime at) =>
 void main() {
   test('逐笔结余按生效日累加，包含账户初始余额', () {
     final balances = accountBalanceAfterEntry(
-      accounts: <Account>[_account('cash', initial: 1000)],
+      accounts: <Account>[_account('cash', initial: 100000)],
       entries: <LedgerEntry>[
-        _expense('b', 40, 'cash', DateTime(2026, 6, 2)),
-        _expense('a', 30, 'cash', DateTime(2026, 6, 1)),
+        _expense('b', 4000, 'cash', DateTime(2026, 6, 2)),
+        _expense('a', 3000, 'cash', DateTime(2026, 6, 1)),
       ],
     );
 
-    expect(balances['a'], 970);
-    expect(balances['b'], 930, reason: '按时间顺序累计，而不是按传入顺序');
+    expect(balances['a'], 97000);
+    expect(balances['b'], 93000, reason: '按时间顺序累计，而不是按传入顺序');
   });
 
   test('转账同时更新两端账户，手续费由转出账户承担', () {
@@ -49,29 +49,51 @@ void main() {
       id: 't',
       bookId: 'b',
       type: EntryType.transfer,
-      amount: 200,
+      amount: 20000,
       categoryId: 'transfer_out',
       accountId: 'a',
       toAccountId: 'b',
       note: '',
       occurredAt: DateTime(2026, 6, 3),
-      fee: 2,
+      fee: 200,
     );
     final balances = accountBalanceAfterEntry(
       accounts: <Account>[
-        _account('a', initial: 1000),
+        _account('a', initial: 100000),
         _account('b', initial: 0),
       ],
       entries: <LedgerEntry>[transfer],
     );
 
-    expect(balances['t'], 798, reason: '转出账户扣 200 本金 + 2 手续费');
+    expect(balances['t'], 79800, reason: '转出账户扣 200 本金 + 2 手续费');
+  });
+
+  test('同账户转账的逐笔结余只算一次（净额为 −手续费）', () {
+    final transfer = LedgerEntry(
+      id: 'self',
+      bookId: 'b',
+      type: EntryType.transfer,
+      amount: 10000,
+      categoryId: 'transfer_out',
+      accountId: 'cash',
+      toAccountId: 'cash',
+      note: '',
+      occurredAt: DateTime(2026, 6, 3),
+      fee: 200,
+    );
+    final balances = accountBalanceAfterEntry(
+      accounts: <Account>[_account('cash', initial: 100000)],
+      entries: <LedgerEntry>[transfer],
+    );
+
+    // 转出 −10000 − 200 手续费 + 转入 +10000 = −200；不能把合并后的两端 delta 再加一遍。
+    expect(balances['self'], 99800);
   });
 
   test('无账户的交易不产生逐笔结余', () {
     final balances = accountBalanceAfterEntry(
       accounts: <Account>[_account('cash', initial: 0)],
-      entries: <LedgerEntry>[_expense('n', 10, '', DateTime(2026, 6, 4))],
+      entries: <LedgerEntry>[_expense('n', 1000, '', DateTime(2026, 6, 4))],
     );
 
     expect(balances.containsKey('n'), isFalse);
@@ -82,7 +104,7 @@ void main() {
       id: 'r',
       bookId: 'b',
       type: EntryType.refund,
-      amount: 50,
+      amount: 5000,
       categoryId: 'food',
       accountId: 'cash',
       note: '',
@@ -95,15 +117,15 @@ void main() {
       entries: <LedgerEntry>[refund],
     );
 
-    expect(balances['r'], 50);
+    expect(balances['r'], 5000);
   });
 
   group('earliestEntryDate', () {
     test('空账本没有下界，否则取最早一笔的发生时间', () {
       expect(earliestEntryDate(<LedgerEntry>[]), isNull);
       final entries = <LedgerEntry>[
-        _expense('later', 10, 'cash', DateTime(2026, 5, 3)),
-        _expense('earliest', 10, 'cash', DateTime(2024, 12, 31, 23, 40)),
+        _expense('later', 1000, 'cash', DateTime(2026, 5, 3)),
+        _expense('earliest', 1000, 'cash', DateTime(2024, 12, 31, 23, 40)),
       ];
       expect(earliestEntryDate(entries), DateTime(2024, 12, 31, 23, 40));
     });
@@ -119,11 +141,11 @@ void main() {
 
       final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
       expect(
-        balanceAxisLabels(const <double>[0, -3363], l10n, currencyCode: 'CNY'),
+        balanceAxisLabels(const <int>[0, -336300], l10n, currencyCode: 'CNY'),
         <String>['-3363', '-1682', '0'],
       );
       expect(
-        balanceAxisLabels(const <double>[0, 585], l10n, currencyCode: 'CNY'),
+        balanceAxisLabels(const <int>[0, 58500], l10n, currencyCode: 'CNY'),
         <String>['0', '292.50', '585.00'],
       );
     });
@@ -135,7 +157,7 @@ void main() {
 
       final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
       final labels = balanceAxisLabels(
-        const <double>[0, 0.002],
+        const <int>[0, 2],
         l10n,
         currencyCode: 'KWD',
       );

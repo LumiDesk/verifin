@@ -15,18 +15,19 @@ class _AddAccountPageState extends State<AddAccountPage> {
   final _noteController = TextEditingController();
   AccountType _type = AccountType.onlinePayment;
   String _iconCode = 'wallet';
-  String _groupId = 'ungrouped';
+  String _groupId = ungroupedAccountGroupId;
   String? _currencyCode;
   bool _iconManuallySelected = false;
   // 「后四位跟随完整卡号」开关，新账户默认打开。
   bool _cardLast4Follows = true;
   // 信用类账户的额度 / 账单日 / 还款日：新建时就能填，省去建完再去详情页补一次。
   // 初始余额同样走统一数字键盘（可为负），不再用系统键盘输入。
-  double? _balance;
-  double? _creditLimit;
+  int? _balance;
+  int? _creditLimit;
   int? _statementDay;
   int? _dueDay;
   bool _saved = false;
+  bool _saving = false;
   final EditorExitController _exitController = EditorExitController();
 
   @override
@@ -82,7 +83,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
                     showBack: true,
                     actions: <Widget>[
                       SaveHeaderAction(
-                        onPressed: _isDirty ? _saveAndExit : null,
+                        onPressed: _isDirty && !_saving ? _saveAndExit : null,
                       ),
                     ],
                   ),
@@ -230,6 +231,9 @@ class _AddAccountPageState extends State<AddAccountPage> {
       context: context,
       selected: _iconCode,
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() {
         _iconCode = selected;
@@ -248,7 +252,12 @@ class _AddAccountPageState extends State<AddAccountPage> {
       );
       if (!mounted || !confirmed) return;
       controller = VeriFinScope.of(context);
-      setState(() => _currencyCode = controller.activeBook.baseCurrencyCode);
+      final previousCode = _currencyCode;
+      final nextCode = controller.activeBook.baseCurrencyCode;
+      setState(() {
+        _reinterpretAmounts(previousCode, nextCode);
+        _currencyCode = nextCode;
+      });
     }
     final selected = await showCurrencyPickerSheet(
       context: context,
@@ -259,8 +268,29 @@ class _AddAccountPageState extends State<AddAccountPage> {
       ),
     );
     if (selected != null && mounted) {
-      setState(() => _currencyCode = selected.code);
+      final previousCode = _currencyCode;
+      setState(() {
+        _reinterpretAmounts(previousCode, selected.code);
+        _currencyCode = selected.code;
+      });
     }
+  }
+
+  /// 切换币种但用户没有改数字时，保持主单位数值不变（CNY 100.00 → JPY 100）：
+  /// 已输入的余额/额度按新币种的 minor unit 精度重算，而不是原样当整数搬过去。
+  void _reinterpretAmounts(String? fromCode, String toCode) {
+    if (fromCode == null || fromCode == toCode) {
+      return;
+    }
+    int? reinterpret(int? amount) => amount == null
+        ? null
+        : proratedMinorUnits(
+            amount,
+            currencyMinorFactor(toCode),
+            currencyMinorFactor(fromCode),
+          );
+    _balance = reinterpret(_balance);
+    _creditLimit = reinterpret(_creditLimit);
   }
 
   void _handleNameChanged() {
@@ -280,21 +310,24 @@ class _AddAccountPageState extends State<AddAccountPage> {
   }
 
   Future<void> _pickAccountGroup(List<AccountGroup> groups) async {
-    final values = <String>['ungrouped', ...groups.map((group) => group.id)];
+    final values = <String>[
+      ungroupedAccountGroupId,
+      ...groups.map((group) => group.id),
+    ];
     final selected = await showOptionSheet<String>(
       context: context,
       title: AppLocalizations.of(context).accountGroupPickerTitle,
       values: values,
       selected: _groupId,
       labelOf: (value) {
-        if (value == 'ungrouped') {
+        if (value == ungroupedAccountGroupId) {
           return AppLocalizations.of(context).assetsUngrouped;
         }
         return groups
             .firstWhere(
               (group) => group.id == value,
               orElse: () => AccountGroup(
-                id: 'ungrouped',
+                id: ungroupedAccountGroupId,
                 bookId: defaultLedgerBookId,
                 name: AppLocalizations.of(context).assetsUngrouped,
                 sortOrder: 999,
@@ -303,20 +336,23 @@ class _AddAccountPageState extends State<AddAccountPage> {
             .name;
       },
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() => _groupId = selected);
     }
   }
 
   String _groupLabel(List<AccountGroup> groups) {
-    if (_groupId == 'ungrouped') {
+    if (_groupId == ungroupedAccountGroupId) {
       return AppLocalizations.of(context).assetsUngrouped;
     }
     return groups
         .firstWhere(
           (group) => group.id == _groupId,
           orElse: () => AccountGroup(
-            id: 'ungrouped',
+            id: ungroupedAccountGroupId,
             bookId: defaultLedgerBookId,
             name: AppLocalizations.of(context).assetsUngrouped,
             sortOrder: 999,
@@ -332,7 +368,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
             balanceChanged ||
             _type != AccountType.onlinePayment ||
             _iconCode != 'wallet' ||
-            _groupId != 'ungrouped' ||
+            _groupId != ungroupedAccountGroupId ||
             _currencyCode !=
                 VeriFinScope.of(context).activeBook.baseCurrencyCode ||
             _noteController.text.trim().isNotEmpty ||
@@ -348,13 +384,12 @@ class _AddAccountPageState extends State<AddAccountPage> {
 
   Future<void> _pickCreditLimit() async {
     final code = _currencyCode ?? defaultCurrencyCode;
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).creditLimitEditTitle,
+      currencyCode: code,
       initialAmount: _creditLimit,
       allowZero: true,
-      currencyCode: code,
-      maxFractionDigits: CurrencyCatalog.require(code).minorUnit,
     );
     if (value == null || !mounted) {
       return;
@@ -366,13 +401,13 @@ class _AddAccountPageState extends State<AddAccountPage> {
   Future<void> _pickBalance() async {
     final code =
         _currencyCode ?? VeriFinScope.of(context).activeBook.baseCurrencyCode;
-    final value = await showNumberPadSheet(
+    final value = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).accountBalanceCurrencyLabel(code),
+      currencyCode: code,
       initialAmount: _balance,
       allowNegative: true,
       allowZero: true,
-      currencyCode: code,
     );
     if (value == null || !mounted) {
       return;
@@ -408,9 +443,20 @@ class _AddAccountPageState extends State<AddAccountPage> {
   }
 
   Future<void> _saveAndExit() async {
-    if (await _save() && mounted) {
+    if (_saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    final saved = await _save();
+    if (!mounted) {
+      return;
+    }
+    if (saved) {
       setState(() => _saved = true);
       _exitController.exit();
+    } else {
+      // 失败/校验不通过时保留页面状态，允许修正后再次提交。
+      setState(() => _saving = false);
     }
   }
 
@@ -422,7 +468,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
     final controller = VeriFinScope.of(context);
     final saved = await controller.addAccountDraft(
       Account(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: newEntityId('account'),
         bookId: controller.activeBook.id,
         name: _nameController.text.trim(),
         type: _type,

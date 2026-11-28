@@ -224,8 +224,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
   List<Object?>? _deriveFilterSignature;
   List<LedgerEntry> _derivedEntries = const <LedgerEntry>[];
   List<DateEntryGroup> _derivedGroups = const <DateEntryGroup>[];
-  double _derivedExpense = 0;
-  double _derivedIncome = 0;
+  int _derivedExpense = 0;
+  int _derivedIncome = 0;
 
   @override
   void initState() {
@@ -641,19 +641,20 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 else if (!_groupByDate)
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(14, 0, 14, listBottomPadding),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          // 不分组时没有日期分组头，日期改由每行副行给出。
-                          _buildEntryListCard(
-                            controller,
-                            visibleFlat,
-                            showDate: true,
-                          ),
-                          const SizedBox(height: 18),
-                        ],
-                      ),
+                    sliver: TransactionListSliver(
+                      entries: visibleFlat,
+                      accounts: controller.accounts,
+                      categories: controller.categories,
+                      tags: controller.tags,
+                      selectionMode: _selectionMode,
+                      selectedIds: _selectedIds,
+                      showDate: true,
+                      baseCurrencyCode: controller.activeBook.baseCurrencyCode,
+                      balanceAfterEntry: controller.showRunningBalance
+                          ? controller.balanceAfterEntry
+                          : null,
+                      onEntryTap: _handleEntryTap,
+                      onEntryLongPress: _handleEntryLongPress,
                     ),
                   )
                 else
@@ -708,20 +709,24 @@ class _TransactionsPageState extends State<TransactionsPage> {
           : null,
       selectionMode: _selectionMode,
       selectedIds: _selectedIds,
-      onEntryTap: (entry) {
-        if (_selectionMode) {
-          _toggleSelected(entry.id);
-        } else {
-          openEntryDetail(context, entry);
-        }
-      },
-      onEntryLongPress: (entry) {
-        setState(() {
-          _selectionMode = true;
-          _selectedIds.add(entry.id);
-        });
-      },
+      onEntryTap: _handleEntryTap,
+      onEntryLongPress: _handleEntryLongPress,
     );
+  }
+
+  void _handleEntryTap(LedgerEntry entry) {
+    if (_selectionMode) {
+      _toggleSelected(entry.id);
+    } else {
+      openEntryDetail(context, entry);
+    }
+  }
+
+  void _handleEntryLongPress(LedgerEntry entry) {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds.add(entry.id);
+    });
   }
 
   List<LedgerEntry> _filteredEntries(List<LedgerEntry> entries) {
@@ -894,7 +899,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     VeriFinController controller, {
     required bool descending,
   }) {
-    double? valueOf(LedgerEntry entry) => comparableEntryAmountInBase(
+    int? valueOf(LedgerEntry entry) => comparableEntryAmountInBase(
       entry: entry,
       accounts: controller.accounts,
       baseCurrencyCode: controller.activeBook.baseCurrencyCode,
@@ -1052,6 +1057,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
         _ => controller.tagById(value)?.label ?? l10n.unknownTag,
       },
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() {
         _selectedTagId = selected == _allFilterValue ? null : selected;
@@ -1100,7 +1108,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final defaultAccount = controller.accounts
         .where((account) => account.id == controller.defaultAccountId)
         .firstOrNull;
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).quickEntry,
       showTitle: false,

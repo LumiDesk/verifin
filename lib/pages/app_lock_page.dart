@@ -184,7 +184,7 @@ class _DigitKey extends StatelessWidget {
       key: Key('pin_key_$digit'),
       color: isDark
           ? Theme.of(context).colorScheme.surfaceContainerHighest
-          : const Color(0xFFEAF0F8),
+          : veriKeypadKeyLight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(veriRadiusMd),
       ),

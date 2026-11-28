@@ -671,6 +671,9 @@ class _CategoryManageRow extends StatelessWidget {
                   key: ValueKey<String>(
                     'category_manage_toggle_${category.id}',
                   ),
+                  tooltip: collapsed
+                      ? AppLocalizations.of(context).commonExpand
+                      : AppLocalizations.of(context).commonCollapse,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(

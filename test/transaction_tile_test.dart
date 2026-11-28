@@ -59,7 +59,7 @@ void main() {
       id: 'e1',
       bookId: 'b1',
       type: EntryType.expense,
-      amount: 30,
+      amount: 3000,
       categoryId: categoryId,
       accountId: 'acc1',
       note: note,
@@ -74,7 +74,7 @@ void main() {
     bool showDate = false,
     String? baseCurrencyCode,
     List<Account>? tileAccounts,
-    double? runningBalance,
+    int? runningBalance,
   }) async {
     await tester.pumpWidget(
       zhMaterialApp(
@@ -144,10 +144,10 @@ void main() {
         id: 'foreign',
         bookId: 'b1',
         type: EntryType.expense,
-        amount: 10,
+        amount: 1000,
         currencyCode: 'USD',
-        accountAmount: 72,
-        baseAmount: 72,
+        accountAmount: 7200,
+        baseAmount: 7200,
         conversionSource: ConversionSource.manual,
         categoryId: 'lunch',
         accountId: account.id,
@@ -181,10 +181,10 @@ void main() {
         id: 'same',
         bookId: 'b1',
         type: EntryType.transfer,
-        amount: 100,
+        amount: 10000,
         currencyCode: 'CNY',
-        accountAmount: 100,
-        toAccountAmount: 100,
+        accountAmount: 10000,
+        toAccountAmount: 10000,
         baseAmount: 0,
         categoryId: 'transfer_out',
         accountId: account.id,
@@ -223,10 +223,10 @@ void main() {
         id: 'fx',
         bookId: 'b1',
         type: EntryType.transfer,
-        amount: 720,
+        amount: 72000,
         currencyCode: 'CNY',
-        accountAmount: 720,
-        toAccountAmount: 100,
+        accountAmount: 72000,
+        toAccountAmount: 10000,
         baseAmount: 0,
         categoryId: 'transfer_out',
         accountId: account.id,
@@ -243,7 +243,7 @@ void main() {
   });
 
   testWidgets('逐笔结余在单币种账本不带单位', (tester) async {
-    await pumpTile(tester, entry(), runningBalance: 970);
+    await pumpTile(tester, entry(), runningBalance: 97000);
 
     expect(find.textContaining('余额'), findsOneWidget);
     expect(find.textContaining('970'), findsOneWidget);
@@ -252,7 +252,7 @@ void main() {
 
   testWidgets('逐笔结余在多币种账本保留单位（反向保护）', (tester) async {
     amount_format.activeBookUsesMultipleCurrencies = true;
-    await pumpTile(tester, entry(), runningBalance: 970);
+    await pumpTile(tester, entry(), runningBalance: 97000);
 
     expect(find.textContaining('970 ¥'), findsOneWidget);
   });

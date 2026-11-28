@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:charset/charset.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/backup/import/raw_import.dart';
 import 'package:verifin/app/backup/payment_import.dart';
 import 'package:verifin/app/backup/transaction_import.dart'
     show transactionCsvExport;
@@ -87,7 +88,7 @@ void main() {
 
     test('金额与分类正确解析', () {
       final amounts = plan.entries.map((e) => e.amount).toList()..sort();
-      expect(amounts, <double>[2.00, 10.90]);
+      expect(amounts, <int>[200, 1090]);
       final cats = plan.newCategories.map((c) => c.label).toSet();
       expect(cats, containsAll(<String>['商业服务', '餐饮美食']));
     });
@@ -183,7 +184,7 @@ void main() {
       expect(expense.occurredAt.year, 2026);
       expect(expense.occurredAt.month, 7);
       expect(expense.occurredAt.day, 3);
-      expect(expense.amount, 15);
+      expect(expense.amount, 1500);
     });
 
     test('「交易类型」映射为分类候选，交易引用对应类型的候选（issue #16）', () {
@@ -242,14 +243,14 @@ void main() {
 
     test('账户为空的行导入为无账户交易（accountId 为空）', () {
       final noAccount = plan.entries
-          .where((e) => e.type == EntryType.expense && e.amount == 49)
+          .where((e) => e.type == EntryType.expense && e.amount == 4900)
           .single;
       expect(noAccount.accountId, isEmpty);
     });
 
     test('单边转账：转出端为空、转入端为支付宝', () {
       final oneSided = plan.entries
-          .where((e) => e.type == EntryType.transfer && e.amount == 243)
+          .where((e) => e.type == EntryType.transfer && e.amount == 24300)
           .single;
       expect(oneSided.accountId, isEmpty);
       final to = plan.newAccounts.firstWhere(
@@ -262,7 +263,7 @@ void main() {
       final expense = plan.entries.firstWhere(
         (e) => e.type == EntryType.expense,
       );
-      expect(expense.amount, 3);
+      expect(expense.amount, 300);
       expect(expense.note, '晚饭');
     });
 
@@ -278,7 +279,7 @@ void main() {
       );
       expect(from.name, '微信');
       expect(to.name, '支付宝');
-      expect(transfer.amount, 12.48);
+      expect(transfer.amount, 1248);
     });
   });
 
@@ -290,7 +291,7 @@ void main() {
         Uint8List.fromList(<int>[0xEF, 0xBB, 0xBF, ...utf8.encode(content)]),
       );
       expect(plan.importedCount, 1);
-      expect(plan.entries.first.amount, 23.5);
+      expect(plan.entries.first.amount, 2350);
     });
 
     test('外币列与导入汇率生成完整交易', () {
@@ -304,8 +305,8 @@ void main() {
 
       final entry = plan.entries.single;
       expect(entry.currencyCode, 'USD');
-      expect(entry.accountAmount, 10);
-      expect(entry.baseAmount, 72);
+      expect(entry.accountAmount, 1000);
+      expect(entry.baseAmount, 7200);
       expect(plan.newAccounts.single.currencyCode, 'USD');
       expect(plan.exchangeRateCandidates.single.rate.rateToBase, 7.2);
     });
@@ -329,7 +330,7 @@ void main() {
         rateOverrides: const <String, double>{'USD': 7.2},
       );
       expect(resolved.conversionIssues, isEmpty);
-      expect(resolved.entries.single.baseAmount, 72);
+      expect(resolved.entries.single.baseAmount, 7200);
     });
 
     test('交易 CSV 导出后重新导入保留三层金额', () {
@@ -359,10 +360,10 @@ void main() {
             id: 'expense-usd',
             bookId: 'book_default',
             type: EntryType.expense,
-            amount: 10,
+            amount: 1000,
             currencyCode: 'USD',
-            accountAmount: 72,
-            baseAmount: 72,
+            accountAmount: 7200,
+            baseAmount: 7200,
             conversionSource: ConversionSource.imported,
             categoryId: category.id,
             accountId: account.id,
@@ -381,10 +382,10 @@ void main() {
       );
 
       final entry = plan.entries.single;
-      expect(entry.amount, 10);
+      expect(entry.amount, 1000);
       expect(entry.currencyCode, 'USD');
-      expect(entry.accountAmount, 72);
-      expect(entry.baseAmount, 72);
+      expect(entry.accountAmount, 7200);
+      expect(entry.baseAmount, 7200);
       expect(entry.note, 'lunch, with comma');
       expect(plan.newAccounts.single.currencyCode, 'CNY');
     });
@@ -416,16 +417,16 @@ void main() {
             id: 'expense-usd',
             bookId: 'book_default',
             type: EntryType.expense,
-            amount: 10,
+            amount: 1000,
             currencyCode: 'USD',
-            accountAmount: 10,
-            baseAmount: 72,
+            accountAmount: 1000,
+            baseAmount: 7200,
             conversionSource: ConversionSource.manual,
             categoryId: category.id,
             accountId: account.id,
             note: '',
             occurredAt: DateTime(2026, 7, 1),
-            refundedBaseAmount: 36,
+            refundedBaseAmount: 3600,
           ),
         ],
         accounts: <Account>[account],
@@ -444,11 +445,11 @@ void main() {
       final refund = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.refund,
       );
-      expect(expense.refundedBaseAmount, 36);
+      expect(expense.refundedBaseAmount, 3600);
       expect(refund.currencyCode, 'USD');
-      expect(refund.amount, 5);
-      expect(refund.accountAmount, 5);
-      expect(refund.baseAmount, 36);
+      expect(refund.amount, 500);
+      expect(refund.accountAmount, 500);
+      expect(refund.baseAmount, 3600);
       expect(refund.refundOf, expense.id);
     });
 
@@ -469,10 +470,10 @@ void main() {
       final refund = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.refund,
       );
-      expect(expense.refundedBaseAmount, 216);
-      expect(refund.amount, 30);
-      expect(refund.accountAmount, 30);
-      expect(refund.baseAmount, 216);
+      expect(expense.refundedBaseAmount, 21600);
+      expect(refund.amount, 3000);
+      expect(refund.accountAmount, 3000);
+      expect(refund.baseAmount, 21600);
       expect(refund.settledAt, DateTime(2026, 7, 1));
       expect(refund.refundOf, expense.id);
     });
@@ -516,25 +517,25 @@ void main() {
         id: 'expense-usd',
         bookId: 'book_default',
         type: EntryType.expense,
-        amount: 100,
+        amount: 10000,
         currencyCode: 'USD',
-        accountAmount: 100,
-        baseAmount: 720,
+        accountAmount: 10000,
+        baseAmount: 72000,
         conversionSource: ConversionSource.manual,
         categoryId: category.id,
         accountId: usd.id,
         note: '午餐',
         occurredAt: DateTime(2026, 7, 1),
-        refundedBaseAmount: 150,
+        refundedBaseAmount: 15000,
       );
       final settled = LedgerEntry(
         id: 'refund-settled',
         bookId: 'book_default',
         type: EntryType.refund,
-        amount: 20,
+        amount: 2000,
         currencyCode: 'USD',
-        accountAmount: 150,
-        baseAmount: 150,
+        accountAmount: 15000,
+        baseAmount: 15000,
         conversionSource: ConversionSource.manual,
         categoryId: category.id,
         accountId: cny.id,
@@ -548,10 +549,10 @@ void main() {
         id: 'refund-pending',
         bookId: 'book_default',
         type: EntryType.refund,
-        amount: 30,
+        amount: 3000,
         currencyCode: 'USD',
-        accountAmount: 30,
-        baseAmount: 216,
+        accountAmount: 3000,
+        baseAmount: 21600,
         conversionSource: ConversionSource.manual,
         categoryId: category.id,
         accountId: usd.id,
@@ -586,15 +587,15 @@ void main() {
           plan.entries.where((entry) => entry.type == EntryType.refund).toList()
             ..sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
       expect(importedRefunds, hasLength(2));
-      expect(importedExpense.refundedBaseAmount, 150);
+      expect(importedExpense.refundedBaseAmount, 15000);
 
       final importedSettled = importedRefunds[0];
       expect(importedSettled.refundOf, importedExpense.id);
-      expect(importedSettled.amount, 20);
+      expect(importedSettled.amount, 2000);
       expect(importedSettled.currencyCode, 'USD');
       expect(importedSettled.accountId, cny.id);
-      expect(importedSettled.accountAmount, 150);
-      expect(importedSettled.baseAmount, 150);
+      expect(importedSettled.accountAmount, 15000);
+      expect(importedSettled.baseAmount, 15000);
       expect(importedSettled.occurredAt, DateTime(2026, 7, 5));
       expect(importedSettled.settledAt, DateTime(2026, 7, 10));
       expect(importedSettled.note, '退到人民币');
@@ -603,10 +604,10 @@ void main() {
 
       final importedPending = importedRefunds[1];
       expect(importedPending.refundOf, importedExpense.id);
-      expect(importedPending.amount, 30);
+      expect(importedPending.amount, 3000);
       expect(importedPending.accountId, usd.id);
-      expect(importedPending.accountAmount, 30);
-      expect(importedPending.baseAmount, 216);
+      expect(importedPending.accountAmount, 3000);
+      expect(importedPending.baseAmount, 21600);
       expect(importedPending.occurredAt, DateTime(2026, 7, 15));
       expect(importedPending.settledAt, isNull);
       expect(importedPending.note, '待到账');
@@ -671,8 +672,8 @@ void main() {
           .where((entry) => entry.type == EntryType.refund)
           .toList();
       expect(refunds, hasLength(1));
-      expect(refunds.single.amount, 60);
-      expect(expense.refundedBaseAmount, 60);
+      expect(refunds.single.amount, 6000);
+      expect(expense.refundedBaseAmount, 6000);
     });
 
     test('跨币转账 CSV 重建不同币种的两端账户', () {
@@ -715,10 +716,10 @@ void main() {
             id: 'cross-transfer',
             bookId: 'book_default',
             type: EntryType.transfer,
-            amount: 720,
+            amount: 72000,
             currencyCode: 'CNY',
-            accountAmount: 720,
-            toAccountAmount: 100,
+            accountAmount: 72000,
+            toAccountAmount: 10000,
             baseAmount: 0,
             conversionSource: ConversionSource.manual,
             categoryId: transferCategory.id,
@@ -744,8 +745,8 @@ void main() {
       };
       expect(byId[entry.accountId]!.currencyCode, 'CNY');
       expect(byId[entry.toAccountId]!.currencyCode, 'USD');
-      expect(entry.accountAmount, 720);
-      expect(entry.toAccountAmount, 100);
+      expect(entry.accountAmount, 72000);
+      expect(entry.toAccountAmount, 10000);
     });
   });
 
@@ -766,7 +767,7 @@ void main() {
 
     test('收入按二级分类映射、金额取绝对值、日期正确', () {
       final income = plan.entries.firstWhere(
-        (e) => e.type == EntryType.income && e.amount == 200,
+        (e) => e.type == EntryType.income && e.amount == 20000,
       );
       expect(income.occurredAt.year, 2026);
       final category = plan.newCategories.firstWhere(
@@ -777,7 +778,7 @@ void main() {
     });
 
     test('支出按二级分类、金额取绝对值', () {
-      final expense = plan.entries.firstWhere((e) => e.amount == 500);
+      final expense = plan.entries.firstWhere((e) => e.amount == 50000);
       expect(expense.type, EntryType.expense);
       final category = plan.newCategories.firstWhere(
         (c) => c.id == expense.categoryId,
@@ -786,7 +787,7 @@ void main() {
     });
 
     test('账户为空记为「无账户」', () {
-      final noAccount = plan.entries.firstWhere((e) => e.amount == 3);
+      final noAccount = plan.entries.firstWhere((e) => e.amount == 300);
       expect(noAccount.accountId, isEmpty);
     });
   });
@@ -824,7 +825,7 @@ void main() {
 
     test('二级分类为空时按顶级分类处理', () {
       // 「其他」无二级分类 → 顶级分类、无 parent。
-      final entry = plan.entries.firstWhere((e) => e.amount == 5);
+      final entry = plan.entries.firstWhere((e) => e.amount == 500);
       final leaf = categoryOf(entry)!;
       expect(leaf.label, '其他');
       expect(leaf.parentId, isNull);
@@ -893,7 +894,7 @@ void main() {
     });
 
     test('「子类」还原成父子层级：食品餐饮 → 午餐', () {
-      final entry = plan.entries.firstWhere((e) => e.amount == 18.5);
+      final entry = plan.entries.firstWhere((e) => e.amount == 1850);
       final leaf = leafOf(entry);
       expect(leaf.label, '午餐');
       final parent = parentOf(leaf);
@@ -903,7 +904,7 @@ void main() {
     });
 
     test('另一父级：出行交通 → 加油', () {
-      final entry = plan.entries.firstWhere((e) => e.amount == 80);
+      final entry = plan.entries.firstWhere((e) => e.amount == 8000);
       final leaf = leafOf(entry);
       expect(leaf.label, '加油');
       expect(parentOf(leaf).label, '出行交通');
@@ -922,7 +923,7 @@ void main() {
     });
 
     test('标签一并导入（「代购」挂到对应支出）', () {
-      final entry = plan.entries.firstWhere((e) => e.amount == 18.5);
+      final entry = plan.entries.firstWhere((e) => e.amount == 1850);
       final labels = entry.tagIds
           .map((id) => plan.newTags.firstWhere((t) => t.id == id).label)
           .toList();
@@ -947,16 +948,16 @@ void main() {
     });
 
     test('部分退款：净额-5 + 退款10 → 原始金额15、退款10、净额5', () {
-      final e = plan.entries.firstWhere((e) => e.refundedAmount == 10);
+      final e = plan.entries.firstWhere((e) => e.refundedAmount == 1000);
       expect(e.type, EntryType.expense);
-      expect(e.amount, 15);
-      expect(e.netAmount, 5);
+      expect(e.amount, 1500);
+      expect(e.netAmount, 500);
     });
 
     test('全额退款：净额0 + 退款20 → 原始金额20、退款20、净额0', () {
-      final e = plan.entries.firstWhere((e) => e.refundedAmount == 20);
+      final e = plan.entries.firstWhere((e) => e.refundedAmount == 2000);
       expect(e.type, EntryType.expense);
-      expect(e.amount, 20);
+      expect(e.amount, 2000);
       expect(e.netAmount, 0);
       expect(e.note, '阿巴阿巴');
     });
@@ -964,17 +965,17 @@ void main() {
     test('无退款支出金额不受影响（|净额|即原始金额）', () {
       final baseline = plan.entries.firstWhere((e) => e.note == 'baseline');
       expect(baseline.type, EntryType.expense);
-      expect(baseline.amount, 15);
+      expect(baseline.amount, 1500);
       expect(baseline.refundedAmount, 0);
 
       final withNote = plan.entries.firstWhere((e) => e.note == '备注测试');
-      expect(withNote.amount, closeTo(8.8, 1e-9));
+      expect(withNote.amount, 880);
       expect(withNote.refundedAmount, 0);
     });
 
     test('收入行忽略退款列', () {
       final income = plan.entries.firstWhere((e) => e.type == EntryType.income);
-      expect(income.amount, 100);
+      expect(income.amount, 10000);
       expect(income.refundedAmount, 0);
     });
   });
@@ -992,16 +993,16 @@ void main() {
     });
 
     test('优惠不加回：礼物原价143、优惠20 → 记实付123（退款0、净额123）', () {
-      final gift = plan.entries.firstWhere((e) => e.amount == 123);
+      final gift = plan.entries.firstWhere((e) => e.amount == 12300);
       expect(gift.type, EntryType.expense);
       expect(gift.refundedAmount, 0);
-      expect(gift.netAmount, 123);
+      expect(gift.netAmount, 12300);
     });
 
     test('优惠+全额退款：原价12811、优惠500、全退 → 金额12311、退款12311、净额0', () {
-      final phone = plan.entries.firstWhere((e) => e.refundedAmount == 12311);
+      final phone = plan.entries.firstWhere((e) => e.refundedAmount == 1231100);
       expect(phone.type, EntryType.expense);
-      expect(phone.amount, 12311); // 优惠后应付，而非原价 12811。
+      expect(phone.amount, 1231100); // 优惠后应付，而非原价 12811。
       expect(phone.netAmount, 0);
     });
 
@@ -1049,7 +1050,7 @@ void main() {
       expect(plan.errorCount, 0);
       final transfer = plan.entries.single;
       expect(transfer.type, EntryType.transfer);
-      expect(transfer.amount, 20);
+      expect(transfer.amount, 2000);
       expect(transfer.fee, 0);
       // 转账须落到转账分类（默认「转出」），不能留空——空 categoryId 会被交易列表
       // 回退成「已删除分类」占位（issue #14）。
@@ -1159,7 +1160,7 @@ void main() {
       final expense = plan.entries.firstWhere(
         (e) => e.type == EntryType.expense,
       );
-      expect(expense.amount, 23.5);
+      expect(expense.amount, 2350);
       expect(expense.occurredAt, expenseAt);
       expect(expense.note, '午饭');
       final category = plan.newCategories.firstWhere(
@@ -1174,7 +1175,7 @@ void main() {
 
     test('收入：无二级分类时回退一级分类', () {
       final income = plan.entries.firstWhere((e) => e.type == EntryType.income);
-      expect(income.amount, 8000);
+      expect(income.amount, 800000);
       final category = plan.newCategories.firstWhere(
         (c) => c.id == income.categoryId,
       );
@@ -1194,7 +1195,7 @@ void main() {
       expect(from.name, '招商储蓄卡');
       expect(to.name, '现金');
       expect(transfer.note, '取现');
-      expect(transfer.amount, 500);
+      expect(transfer.amount, 50000);
     });
 
     test('转账：剥离「(账单:X 优惠:Y)」尾注', () {
@@ -1227,7 +1228,7 @@ void main() {
     final at = DateTime(2026, 7, 5, 12);
 
     // 某账户导入后的显示余额 = 初始余额 + 该账户在导入交易中的增量合计。
-    double displayedBalance(ImportPlan plan, Account account) {
+    int displayedBalance(ImportPlan plan, Account account) {
       var balance = account.initialBalance;
       for (final entry in plan.entries) {
         balance += accountDeltaForEntry(entry, account.id);
@@ -1285,7 +1286,7 @@ void main() {
 
     test('有流水账户回推初始余额，显示余额对齐 Tally 当前余额', () {
       final wechat = plan.newAccounts.firstWhere((a) => a.name == '微信余额');
-      expect(displayedBalance(plan, wechat), closeTo(1035.18, 0.001));
+      expect(displayedBalance(plan, wechat), 103518);
     });
 
     test('无流水账户按当前余额补建，且标记为独立账户', () {
@@ -1293,13 +1294,13 @@ void main() {
       expect(qq.initialBalance, 0);
       expect(plan.standaloneAccountIds, contains(qq.id));
       final mama = plan.newAccounts.firstWhere((a) => a.name == '妈妈');
-      expect(mama.initialBalance, 2000);
-      expect(displayedBalance(plan, mama), 2000);
+      expect(mama.initialBalance, 200000);
+      expect(displayedBalance(plan, mama), 200000);
     });
 
     test('负债账户记为负余额', () {
       final huabei = plan.newAccounts.firstWhere((a) => a.name == '花呗');
-      expect(huabei.initialBalance, -300);
+      expect(huabei.initialBalance, -30000);
     });
 
     test('isIncludedInTotal=false 映射到 includeInAssets=false', () {
@@ -1358,8 +1359,8 @@ void main() {
     test('支出：关联退款折叠进 refundedAmount（净额=金额−退款）', () {
       final e = byNote('午饭');
       expect(e.type, EntryType.expense);
-      expect(e.amount, 30);
-      expect(e.refundedAmount, 10);
+      expect(e.amount, 3000);
+      expect(e.refundedAmount, 1000);
       expect(acctName(e.accountId), '现金');
     });
 
@@ -1377,13 +1378,13 @@ void main() {
     test('孤立退款（原单不在文件）回落为收入、不丢钱', () {
       final e = byNote('孤立退款');
       expect(e.type, EntryType.income);
-      expect(e.amount, 5);
+      expect(e.amount, 500);
     });
 
     test('转账带手续费；还款=资金账户→信用卡 的转账', () {
       final t = byNote('取现');
       expect(t.type, EntryType.transfer);
-      expect(t.fee, 2);
+      expect(t.fee, 200);
       expect(acctName(t.accountId), '现金');
       expect(acctName(t.toAccountId), '工商银行');
       final h = byNote('还花呗');
@@ -1395,11 +1396,44 @@ void main() {
     test('报销记为支出、报销记录记为收入', () {
       final b = byNote('车票');
       expect(b.type, EntryType.expense);
-      expect(b.amount, 114);
+      expect(b.amount, 11400);
       final br = byNote('报销到账');
       expect(br.type, EntryType.income);
-      expect(br.amount, 114);
+      expect(br.amount, 11400);
       expect(acctName(br.accountId), '工商银行');
     });
+  });
+
+  test('applyImportRateOverrides 命中币种才回填，空覆盖原样返回', () {
+    final parsed = ParsedImport(
+      records: <RawImportRecord>[
+        RawImportRecord(
+          date: DateTime(2026, 5, 1),
+          type: EntryType.expense,
+          amount: 10.0,
+          currencyCode: 'USD',
+          account: '美元现金',
+        ),
+        RawImportRecord(
+          date: DateTime(2026, 5, 2),
+          type: EntryType.expense,
+          amount: 50.0,
+          currencyCode: 'CNY',
+          account: '现金',
+        ),
+      ],
+      errors: const <ImportRowError>[],
+      accounts: const <RawImportAccount>[],
+    );
+    expect(
+      identical(applyImportRateOverrides(parsed, const {}), parsed),
+      isTrue,
+    );
+    final resolved = applyImportRateOverrides(parsed, <String, double>{
+      'USD': 7.2,
+    });
+    expect(resolved.records.first.rateToBase, 7.2);
+    expect(resolved.records.last.rateToBase, isNull);
+    expect(resolved.records, hasLength(2));
   });
 }

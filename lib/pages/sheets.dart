@@ -14,6 +14,7 @@ import '../app/feedback.dart';
 import '../app/haptics.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/net_security.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
@@ -862,9 +863,9 @@ Future<void> _showBudgetOverrideSheet({
   required DateTime month,
   required String subject,
   required bool isOverride,
-  required double defaultBudget,
-  required double currentBudget,
-  required ValueChanged<double> setOverride,
+  required int defaultBudget,
+  required int currentBudget,
+  required ValueChanged<int> setOverride,
   required VoidCallback clearOverride,
 }) async {
   final controller = VeriFinScope.of(context);
@@ -907,7 +908,7 @@ Future<void> _showBudgetOverrideSheet({
     return;
   }
 
-  final amount = await showNumberPadSheet(
+  final amount = await showAmountPadSheet(
     context,
     title: l10n.budgetOverrideAmountTitle(scope),
     initialAmount: currentBudget > 0 ? currentBudget : null,
@@ -954,6 +955,38 @@ Future<double?> showNumberPadSheet(
       showTitle: showTitle,
     ),
   );
+}
+
+/// 金额输入弹窗：数字键盘的统一金额入口。入参与返回值都是 **minor unit 整数**；
+/// 键盘内部仍用主单位文本展示与编辑，只在边界换算一次。
+Future<int?> showAmountPadSheet(
+  BuildContext context, {
+  required String title,
+  required String currencyCode,
+  int? initialAmount,
+  int? maxAmount,
+  bool allowNegative = false,
+  bool allowZero = false,
+  bool showTitle = true,
+}) async {
+  final major = await showNumberPadSheet(
+    context,
+    title: title,
+    initialAmount: initialAmount == null
+        ? null
+        : majorUnitsFromMinor(initialAmount, currencyCode),
+    maxAmount: maxAmount == null
+        ? null
+        : majorUnitsFromMinor(maxAmount, currencyCode),
+    allowNegative: allowNegative,
+    allowZero: allowZero,
+    currencyCode: currencyCode,
+    showTitle: showTitle,
+  );
+  if (major == null) {
+    return null;
+  }
+  return minorUnitsFromMajor(major, currencyCode);
 }
 
 /// 多级分类选择弹窗:统一的分类选择入口(带图标、可折叠父子层级)。返回所选分类
@@ -1012,7 +1045,7 @@ Future<Account?> showAccountPickerSheet({
   required String title,
   required List<Account> accounts,
   required String? selectedId,
-  required double Function(Account account) balanceOf,
+  required int Function(Account account) balanceOf,
   String? noneLabel,
   String? noneHint,
   String? allLabel,
@@ -1131,7 +1164,7 @@ List<({String title, List<Account> accounts})> _accountPickerSections(
       sections: <AccountGroup>[
         ...controller.accountGroups,
         AccountGroup(
-          id: 'ungrouped',
+          id: ungroupedAccountGroupId,
           bookId: controller.activeBook.id,
           name: l10n.assetsUngrouped,
           sortOrder: 999,
@@ -1144,7 +1177,7 @@ List<({String title, List<Account> accounts})> _accountPickerSections(
         mode: mode,
         sectionId: group.id,
         accounts: accounts.where(
-          (account) => (account.groupId ?? 'ungrouped') == group.id,
+          (account) => (account.groupId ?? ungroupedAccountGroupId) == group.id,
         ),
       );
       if (inGroup.isNotEmpty) {
@@ -1179,7 +1212,7 @@ class _AccountPickerRow extends StatelessWidget {
   });
 
   final Account account;
-  final double balance;
+  final int balance;
   final bool selected;
 
   @override

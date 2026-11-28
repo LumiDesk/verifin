@@ -156,8 +156,10 @@ void main() {
       final entries = await repo.loadEntries();
       expect(entries, hasLength(4));
       final lunch = entries.singleWhere((e) => e.id == 'e1');
-      expect(lunch.amount, 25.5);
+      expect(lunch.amount, 2550);
       expect(lunch.note, '午饭');
+      // 旧 epoch 毫秒迁移后仍是同一本地日历日与时刻，不因时区解释改变日期。
+      expect(lunch.occurredAt, DateTime(2026, 1, 10, 12));
       expect(lunch.fee, 0);
       expect(lunch.reimbursable, isFalse);
       // v17 新增列：旧交易一律回落「照常计入预算」。
@@ -167,14 +169,14 @@ void main() {
       expect(lunch.settledAt, isNull);
       expect(lunch.tagIds, isEmpty);
       expect(lunch.currencyCode, 'CNY');
-      expect(lunch.accountAmount, 25.5);
+      expect(lunch.accountAmount, 2550);
       expect(lunch.toAccountAmount, isNull);
-      expect(lunch.baseAmount, 25.5);
+      expect(lunch.baseAmount, 2550);
       expect(lunch.conversionSource, ConversionSource.legacy);
       final transfer = entries.singleWhere((entry) => entry.id == 'e4');
       expect(transfer.currencyCode, 'CNY');
-      expect(transfer.accountAmount, 50);
-      expect(transfer.toAccountAmount, 50);
+      expect(transfer.accountAmount, 5000);
+      expect(transfer.toAccountAmount, 5000);
       expect(transfer.baseAmount, 0);
       expect(transfer.conversionSource, ConversionSource.legacy);
 
@@ -206,8 +208,8 @@ void main() {
         groupColumns.map((row) => row['name']),
         isNot(contains('icon_code')),
       );
-      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 3000.0});
-      expect(await repo.loadCategoryBudgets(), {'default:cat-a': 500.0});
+      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 300000});
+      expect(await repo.loadCategoryBudgets(), {'default:cat-a': 50000});
       expect(await repo.loadDailyBudgets(), isEmpty);
       expect(await repo.loadTags(), isEmpty);
       expect(await repo.loadAttachments(), isEmpty);
@@ -250,8 +252,8 @@ void main() {
       app,
     ).loadRecurringRules()).single;
     expect(rule.currencyCode, 'CNY');
-    expect(rule.accountAmount, 66.6);
-    expect(rule.toAccountAmount, 66.6);
+    expect(rule.accountAmount, 6660);
+    expect(rule.toAccountAmount, 6660);
     expect(rule.baseAmount, 0);
     expect(rule.ratePolicy, RecurringRatePolicy.fixedAmounts);
     await app.close();
@@ -346,8 +348,8 @@ void main() {
     expect(diningByBook['default']!.id, isNot(diningByBook['book_b']!.id));
 
     // 交易与分类预算的引用改写到各自账本（含预算键）。
-    expect(await repo.loadCategoryBudgets(), <String, double>{
-      'default:default:${diningByBook['default']!.id}': 500.0,
+    expect(await repo.loadCategoryBudgets(), <String, int>{
+      'default:default:${diningByBook['default']!.id}': 50000,
     });
 
     // 标签同样每账本一份，交易的 tagIds 指向自己账本的那条。
@@ -365,6 +367,264 @@ void main() {
       expect(entry.tagIds, <String>[
         tagByBook[entry.bookId]!.id,
       ], reason: '交易的标签引用必须指向自己账本的标签副本');
+    }
+    await app.close();
+  });
+
+  test('v19 → v20：交易/退款到账/周期规则日期迁移为本地日历日与当日时刻', () async {
+    final path = '${tempDir.path}/v19_calendar_dates.db';
+    final raw = await databaseFactoryFfi.openDatabase(path);
+    for (final statement in _schemaV1) {
+      await raw.execute(statement);
+    }
+    for (var version = 2; version <= 19; version++) {
+      await AppDatabase.migrations[version]!(raw);
+    }
+    final occurred = DateTime(2026, 3, 10, 23, 30, 15);
+    final settled = DateTime(2026, 3, 12, 8, 15);
+    await raw.insert('entries', <String, Object?>{
+      'id': 'entry-date',
+      'book_id': 'default',
+      'type': 'refund',
+      'amount': 12.0,
+      'category_id': 'cat-a',
+      'account_id': 'acc-1',
+      'to_account_id': null,
+      'note': '退款',
+      'occurred_at': occurred.millisecondsSinceEpoch,
+      'settled_at': settled.millisecondsSinceEpoch,
+      'refund_of': 'entry-origin',
+    });
+    await raw.insert('recurring_rules', <String, Object?>{
+      'id': 'rule-date',
+      'book_id': 'default',
+      'type': 'expense',
+      'amount': 30.0,
+      'category_id': 'cat-a',
+      'account_id': 'acc-1',
+      'to_account_id': null,
+      'note': '房租',
+      'frequency': 'monthly',
+      'start_date': DateTime(2026, 1, 31, 9, 5).millisecondsSinceEpoch,
+      'next_run_date': DateTime(2026, 2, 28, 9, 5).millisecondsSinceEpoch,
+      'active': 1,
+      'sort_order': 0,
+    });
+    await raw.execute('PRAGMA user_version = 19');
+    await raw.close();
+
+    final app = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
+    final repo = SqliteLedgerRepository(app);
+    // 旧行按迁移当时的设备本地时区解释一次，之后不再随时区漂移。
+    final entry = (await repo.loadEntries()).single;
+    expect(entry.occurredAt, occurred);
+    expect(entry.settledAt, DateTime(2026, 3, 12));
+    final rule = (await repo.loadRecurringRules()).single;
+    expect(rule.startDate, DateTime(2026, 1, 31));
+    expect(rule.nextRunDate, DateTime(2026, 2, 28));
+
+    // 落库形态是日历日键 + 当日秒偏移，而不是 epoch 毫秒。
+    final entryRow = (await app.db.query('entries')).single;
+    expect(entryRow['occurred_date'], '2026-03-10');
+    expect(entryRow['occurred_time'], 23 * 3600 + 30 * 60 + 15);
+    expect(entryRow['settled_date'], '2026-03-12');
+    expect(entryRow.containsKey('occurred_at'), isFalse);
+    final ruleRow = (await app.db.query('recurring_rules')).single;
+    expect(ruleRow['start_date'], '2026-01-31');
+    expect(ruleRow['next_run_date'], '2026-02-28');
+    await app.close();
+  });
+
+  test('v20 → v21：REAL 主单位金额迁移为 INTEGER minor unit', () async {
+    final path = '${tempDir.path}/v20_minor_units.db';
+    final raw = await databaseFactoryFfi.openDatabase(path);
+    for (final statement in _schemaV1) {
+      await raw.execute(statement);
+    }
+    for (var version = 2; version <= 20; version++) {
+      await AppDatabase.migrations[version]!(raw);
+    }
+    for (final (id, name, currency) in <(String, String, String)>[
+      ('default', '人民币账本', 'CNY'),
+      ('book_jpy', '日元账本', 'JPY'),
+      ('book_kwd', '第纳尔账本', 'KWD'),
+    ]) {
+      await raw.insert('ledger_books', <String, Object?>{
+        'id': id,
+        'name': name,
+        'created_at': 1,
+        'is_default': id == 'default' ? 1 : 0,
+        'base_currency_code': currency,
+        'currency_setup_status': 'confirmed',
+        'sort_order': 0,
+      });
+    }
+    for (final (id, bookId, currency, initial)
+        in <(String, String, String, double)>[
+          ('acc_cny', 'default', 'CNY', 123.45),
+          ('acc_usd', 'default', 'USD', 10),
+          ('acc_jpy', 'book_jpy', 'JPY', 1000),
+          ('acc_kwd', 'book_kwd', 'KWD', 1.234),
+        ]) {
+      await raw.insert('accounts', <String, Object?>{
+        'id': id,
+        'book_id': bookId,
+        'name': id,
+        'type': 'cash',
+        'group_id': null,
+        'initial_balance': initial,
+        'currency_code': currency,
+        'icon_code': 'wallet',
+        'note': '',
+        'include_in_assets': 1,
+        'hidden': 0,
+        'card_last4': '',
+        'card_number': '',
+        'card_last4_follows': 1,
+        'credit_limit': id == 'acc_cny' ? 8000.5 : null,
+        'sort_order': 0,
+        'statement_day': null,
+        'due_day': null,
+      });
+    }
+    await raw.insert('entries', <String, Object?>{
+      'id': 'e_cny',
+      'book_id': 'default',
+      'type': 'expense',
+      'amount': 25.5,
+      'currency_code': 'CNY',
+      'account_amount': 25.5,
+      'to_account_amount': null,
+      'base_amount': 25.5,
+      'conversion_source': 'identity',
+      'category_id': 'cat',
+      'account_id': 'acc_cny',
+      'to_account_id': null,
+      'note': '',
+      'occurred_date': '2026-01-01',
+      'occurred_time': 0,
+      'tag_ids': null,
+      'fee': 0.0,
+      'reimbursable': 0,
+      'excluded_from_budget': 0,
+      'refunded_amount': 5.25,
+      'refund_of': null,
+      'settled_date': null,
+    });
+    await raw.insert('entries', <String, Object?>{
+      'id': 'e_usd',
+      'book_id': 'default',
+      'type': 'expense',
+      'amount': 10.0,
+      'currency_code': 'USD',
+      'account_amount': 10.0,
+      'to_account_amount': null,
+      'base_amount': 72.0,
+      'conversion_source': 'rateTable',
+      'category_id': 'cat',
+      'account_id': 'acc_usd',
+      'to_account_id': null,
+      'note': '',
+      'occurred_date': '2026-01-02',
+      'occurred_time': 0,
+      'tag_ids': null,
+      'fee': 0.0,
+      'reimbursable': 0,
+      'excluded_from_budget': 0,
+      'refunded_amount': 0.0,
+      'refund_of': null,
+      'settled_date': null,
+    });
+    await raw.insert('recurring_rules', <String, Object?>{
+      'id': 'rule_jpy',
+      'book_id': 'book_jpy',
+      'type': 'expense',
+      'amount': 3000.0,
+      'currency_code': 'JPY',
+      'account_amount': 3000.0,
+      'to_account_amount': null,
+      'base_amount': 3000.0,
+      'rate_policy': 'fixedAmounts',
+      'category_id': 'cat',
+      'account_id': 'acc_jpy',
+      'to_account_id': null,
+      'note': '',
+      'frequency': 'monthly',
+      'start_date': '2026-01-01',
+      'next_run_date': '2026-02-01',
+      'active': 1,
+      'sort_order': 0,
+    });
+    await raw.insert('monthly_budgets', <String, Object?>{
+      'scope_key': 'default:default',
+      'amount': 3000.0,
+    });
+    await raw.insert('category_budgets', <String, Object?>{
+      'scope_key': 'book_jpy:default:cat',
+      'amount': 5000.0,
+    });
+    await raw.insert('daily_budgets', <String, Object?>{
+      'scope_key': 'book_kwd',
+      'amount': 1.5,
+    });
+    await raw.execute('PRAGMA user_version = 20');
+    await raw.close();
+
+    final app = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
+    final repo = SqliteLedgerRepository(app);
+    final entries = await repo.loadEntries();
+    final cny = entries.singleWhere((entry) => entry.id == 'e_cny');
+    expect(cny.amount, 2550);
+    expect(cny.accountAmount, 2550);
+    expect(cny.baseAmount, 2550);
+    expect(cny.refundedBaseAmount, 525);
+    final usd = entries.singleWhere((entry) => entry.id == 'e_usd');
+    expect(usd.amount, 1000);
+    expect(usd.accountAmount, 1000);
+    expect(usd.baseAmount, 7200);
+
+    final accounts = await repo.loadAccounts();
+    expect(
+      accounts.singleWhere((account) => account.id == 'acc_cny').initialBalance,
+      12345,
+    );
+    expect(
+      accounts.singleWhere((account) => account.id == 'acc_cny').creditLimit,
+      800050,
+    );
+    expect(
+      accounts.singleWhere((account) => account.id == 'acc_jpy').initialBalance,
+      1000,
+    );
+    expect(
+      accounts.singleWhere((account) => account.id == 'acc_kwd').initialBalance,
+      1234,
+    );
+
+    final rule = (await repo.loadRecurringRules()).single;
+    expect(rule.amount, 3000);
+    expect(rule.accountAmount, 3000);
+    expect(rule.baseAmount, 3000);
+
+    expect(await repo.loadMonthlyBudgets(), <String, int>{
+      'default:default': 300000,
+    });
+    expect(await repo.loadCategoryBudgets(), <String, int>{
+      'book_jpy:default:cat': 5000,
+    });
+    expect(await repo.loadDailyBudgets(), <String, int>{'book_kwd': 1500});
+
+    // 列声明类型已是 INTEGER，不再是 REAL。
+    for (final (table, column) in const <(String, String)>[
+      ('entries', 'amount'),
+      ('entries', 'base_amount'),
+      ('accounts', 'initial_balance'),
+      ('recurring_rules', 'amount'),
+      ('monthly_budgets', 'amount'),
+    ]) {
+      final info = await app.db.rawQuery('PRAGMA table_info($table)');
+      final type = info.firstWhere((row) => row['name'] == column)['type'];
+      expect(type, 'INTEGER', reason: '$table.$column');
     }
     await app.close();
   });

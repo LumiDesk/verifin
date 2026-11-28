@@ -11,17 +11,16 @@ import 'package:verifin/local_storage/local_storage.dart';
 import 'support/in_memory_ledger_repository.dart';
 import 'support/test_harness.dart';
 
-LedgerEntry _expense(String id, String categoryId, double amount) =>
-    LedgerEntry(
-      id: id,
-      bookId: defaultLedgerBookId,
-      type: EntryType.expense,
-      amount: amount,
-      categoryId: categoryId,
-      accountId: 'cash',
-      note: '',
-      occurredAt: DateTime(2026, 7, 1),
-    );
+LedgerEntry _expense(String id, String categoryId, int amount) => LedgerEntry(
+  id: id,
+  bookId: defaultLedgerBookId,
+  type: EntryType.expense,
+  amount: amount,
+  categoryId: categoryId,
+  accountId: 'cash',
+  note: '',
+  occurredAt: DateTime(2026, 7, 1),
+);
 
 Future<VeriFinController> _controllerWith({
   required List<Category> categories,
@@ -104,10 +103,10 @@ void main() {
     ];
     // 一半交易挂在真「餐饮」，一半挂在一个查不到分类的悬空 id。
     final entries = <LedgerEntry>[
-      _expense('a', 'dining', 10),
-      _expense('b', 'dining', 20),
-      _expense('c', 'ghost_dining', 30),
-      _expense('d', 'ghost_dining', 40),
+      _expense('a', 'dining', 1000),
+      _expense('b', 'dining', 2000),
+      _expense('c', 'ghost_dining', 3000),
+      _expense('d', 'ghost_dining', 4000),
     ];
 
     test('悬空引用不再冒名成第二个「餐饮」，而是归为「已删除分类」占位', () {
@@ -115,12 +114,12 @@ void main() {
       final dining = stats.where((s) => s.category.label == '餐饮').toList();
       expect(dining, hasLength(1));
       expect(dining.single.categoryId, 'dining');
-      expect(dining.single.amount, 30);
+      expect(dining.single.amount, 3000);
 
       final ghost = stats.where((s) => s.categoryId == 'ghost_dining').toList();
       expect(ghost, hasLength(1));
       expect(ghost.single.category.label, isNot('餐饮'));
-      expect(ghost.single.amount, 70);
+      expect(ghost.single.amount, 7000);
     });
 
     test('下钻按聚合原始 key 取数，两个统计行各自 scope 到正确的交易', () {
@@ -130,7 +129,7 @@ void main() {
         'dining',
         EntryType.expense,
       );
-      expect(diningChildren.fold<double>(0, (sum, s) => sum + s.amount), 30);
+      expect(diningChildren.fold<int>(0, (sum, s) => sum + s.amount), 3000);
 
       final ghostChildren = reportCategoryChildStats(
         entries,
@@ -138,7 +137,7 @@ void main() {
         'ghost_dining',
         EntryType.expense,
       );
-      expect(ghostChildren.fold<double>(0, (sum, s) => sum + s.amount), 70);
+      expect(ghostChildren.fold<int>(0, (sum, s) => sum + s.amount), 7000);
     });
 
     test('categoryByIdFrom 对未知 id 返回占位而非列表首个分类', () {
@@ -161,7 +160,7 @@ void main() {
             parentId: 'gone',
           ),
         ],
-        entries: <LedgerEntry>[_expense('a', 'orphan', 5)],
+        entries: <LedgerEntry>[_expense('a', 'orphan', 500)],
       );
       final orphan = controller.categories.firstWhere((c) => c.id == 'orphan');
       expect(orphan.parentId, isNull);
@@ -186,8 +185,8 @@ void main() {
           ),
         ],
         entries: <LedgerEntry>[
-          _expense('a', 'dining1', 10),
-          _expense('b', 'dining2', 20),
+          _expense('a', 'dining1', 1000),
+          _expense('b', 'dining2', 2000),
         ],
       );
       final dining = controller.categories
@@ -214,8 +213,8 @@ void main() {
           ),
         ],
         entries: <LedgerEntry>[
-          _expense('a', 'dining', 10),
-          _expense('b', 'ghost', 20),
+          _expense('a', 'dining', 1000),
+          _expense('b', 'ghost', 2000),
         ],
       );
       final ids = controller.categories.map((c) => c.id).toSet();
@@ -242,7 +241,7 @@ void main() {
             iconCode: 'restaurant',
           ),
         ],
-        entries: <LedgerEntry>[_expense('a', 'dining', 10)],
+        entries: <LedgerEntry>[_expense('a', 'dining', 1000)],
       );
       expect(controller.categories.map((c) => c.id), contains('dining'));
       expect(
@@ -270,7 +269,7 @@ void main() {
             id: 't1',
             bookId: defaultLedgerBookId,
             type: EntryType.transfer,
-            amount: 100,
+            amount: 10000,
             categoryId: '',
             accountId: 'cash',
             toAccountId: '',
@@ -297,18 +296,18 @@ void main() {
         entries: <LedgerEntry>[
           // 历史微信/支付宝导入遗留：缺失分类被落成空串，会被交易列表回退成
           // 「已删除分类」且无法筛选。自愈应按类型归入「未分类」。
-          _expense('a', '', 10),
+          _expense('a', '', 1000),
           LedgerEntry(
             id: 'b',
             bookId: defaultLedgerBookId,
             type: EntryType.income,
-            amount: 20,
+            amount: 2000,
             categoryId: '',
             accountId: 'cash',
             note: '',
             occurredAt: DateTime(2026, 7, 2),
           ),
-          _expense('c', 'dining', 30),
+          _expense('c', 'dining', 3000),
         ],
       );
       final expense = controller.entries.firstWhere((e) => e.id == 'a');
@@ -332,7 +331,7 @@ void main() {
       expect(labels, hasLength(2));
     });
 
-    test('空分类只治收/支：转账缺「转账」分类时保持空串、不误入「未分类」', () async {
+    test('转账缺「转账」分类时补齐分类并修正空分类，不误入「未分类」', () async {
       final controller = await _controllerWith(
         // 只有支出分类、没有任何转账分类（非空列表避免触发默认分类播种）。
         categories: <Category>[
@@ -349,7 +348,7 @@ void main() {
             id: 't2',
             bookId: defaultLedgerBookId,
             type: EntryType.transfer,
-            amount: 50,
+            amount: 5000,
             categoryId: '',
             accountId: 'cash',
             toAccountId: '',
@@ -359,12 +358,13 @@ void main() {
         ],
       );
       final transfer = controller.entries.firstWhere((e) => e.id == 't2');
-      expect(transfer.categoryId, isEmpty);
-      expect(
-        controller.categories.any((c) => c.type == EntryType.transfer),
-        isFalse,
-        reason: '不该为转账凭空创建「未分类」或转账分类',
-      );
+      expect(transfer.categoryId, isNotEmpty);
+      final transferCategories = controller.categories
+          .where((c) => c.type == EntryType.transfer)
+          .toList();
+      expect(transferCategories, hasLength(1));
+      expect(transfer.categoryId, transferCategories.single.id);
+      expect(transferCategories.single.label, '转出');
     });
   });
 

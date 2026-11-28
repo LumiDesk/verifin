@@ -101,8 +101,8 @@ mixin _ControllerState on ChangeNotifier {
   List<AccountGroup>? _accountGroupsView;
   List<Category>? _categoriesView;
   List<ExchangeRate>? _exchangeRatesView;
-  Map<String, double>? _accountBalanceCache;
-  Map<String, double>? _balanceAfterEntryCache;
+  Map<String, int>? _accountBalanceCache;
+  Map<String, int>? _balanceAfterEntryCache;
 
   void _invalidateDerivedViews() {
     _entriesView = null;
@@ -123,10 +123,10 @@ mixin _ControllerState on ChangeNotifier {
 
   final List<Attachment> _attachments = <Attachment>[];
   final List<RecurringRule> _recurringRules = <RecurringRule>[];
-  final Map<String, double> _monthlyBudgets = <String, double>{};
-  final Map<String, double> _categoryBudgets = <String, double>{};
-  // 按日预算：每个账本一条「每日花销上限」，键为 bookId、值为金额（适用于每一天）。
-  final Map<String, double> _dailyBudgets = <String, double>{};
+  final Map<String, int> _monthlyBudgets = <String, int>{};
+  final Map<String, int> _categoryBudgets = <String, int>{};
+  // 按日预算：每个账本一条「每日花销上限」，键为 bookId、值为金额（minor unit 整数）。
+  final Map<String, int> _dailyBudgets = <String, int>{};
   // 默认付款账户：每个账本各存一个账户 id（键为 bookId）。设备本地偏好。
   final Map<String, String> _defaultAccountIds = <String, String>{};
   // 预算周期起始日：每个账本一个（键为 bookId，值 1–28），缺省 = 1（自然月）。
@@ -374,10 +374,32 @@ mixin _ControllerState on ChangeNotifier {
         ..clear()
         ..addAll(_seedCategoriesFor(defaultLedgerBookId));
       _normalizeGroupOrder();
-      await _repository.saveBooks(_ledgerBooks);
-      await _repository.saveAccounts(_accounts);
-      await _repository.saveAccountGroups(_accountGroups);
-      await _repository.saveCategories(_categories);
+      if (!await _repository.hasAnyData()) {
+        // 全新库：账本/账户/分组/分类一次事务播种，避免进程在四段写入之间被杀
+        // 后留下「有账本、无默认账户」的半初始化库。
+        await _repository.replaceAllLedgerData(
+          LedgerDataSnapshot(
+            books: List<LedgerBook>.of(_ledgerBooks),
+            accounts: List<Account>.of(_accounts),
+            accountGroups: List<AccountGroup>.of(_accountGroups),
+            categories: List<Category>.of(_categories),
+            tags: const <Tag>[],
+            attachments: const <Attachment>[],
+            entries: const <LedgerEntry>[],
+            recurringRules: const <RecurringRule>[],
+            monthlyBudgets: const <String, int>{},
+            categoryBudgets: const <String, int>{},
+            dailyBudgets: const <String, int>{},
+          ),
+        );
+      } else {
+        // 历史/异常库（如只有孤儿交易、没有账本）：保留逐表写入，避免整替把
+        // 账本之外的数据一起清掉。
+        await _repository.saveBooks(_ledgerBooks);
+        await _repository.saveAccounts(_accounts);
+        await _repository.saveAccountGroups(_accountGroups);
+        await _repository.saveCategories(_categories);
+      }
     } else {
       _ledgerBooks
         ..clear()
@@ -403,8 +425,8 @@ mixin _ControllerState on ChangeNotifier {
       _activeBookId = defaultLedgerBookId;
       _store.write(_activeBookKey, _activeBookId);
     }
+    // 仓储已按 occurred_at DESC, id DESC 排序；这里不再做一次全量排序。
     final entries = await _repository.loadEntries();
-    entries.sort(_compareEntriesLatestFirst);
     _entries
       ..clear()
       ..addAll(entries);
@@ -437,7 +459,12 @@ mixin _ControllerState on ChangeNotifier {
     final refundHealed = _syncRefundData();
     // 标签自愈放在退款自愈之后：合成的退款条目同样要过一遍引用检查。
     final tagHealed = _healTagData();
-    if (categoryHealed || tagHealed || refundHealed || categoriesSeeded) {
+    final ruleHealed = _healRecurringRules();
+    if (categoryHealed ||
+        tagHealed ||
+        refundHealed ||
+        ruleHealed ||
+        categoriesSeeded) {
       _persistAllLedgerData();
     }
     notifyListeners();
@@ -538,6 +565,24 @@ mixin _ControllerState on ChangeNotifier {
             type,
             english: _seedEnglish,
           ),
+        );
+        changed = true;
+      }
+    }
+
+    // 每本账本至少要有一种用户可选类型的分类：交易详情切类型、新建周期规则
+    // 都依赖 categoriesForType(type).first；外部/异构备份可能只带部分分类。
+    final seeds = categorySeedsFor(english: _seedEnglish);
+    for (final bookId in scope) {
+      for (final type in EntryType.userSelectable) {
+        if (_categories.any(
+          (category) => category.bookId == bookId && category.type == type,
+        )) {
+          continue;
+        }
+        final seed = seeds.firstWhere((item) => item.type == type);
+        _categories.add(
+          seed.build(id: _generateId('category'), bookId: bookId),
         );
         changed = true;
       }
@@ -727,16 +772,19 @@ mixin _ControllerState on ChangeNotifier {
       if (e.type == EntryType.expense &&
           e.refundedBaseAmount > 0 &&
           !expensesWithRefundEntry.contains(e.id)) {
-        final refundedBaseAmount = e.refundedBaseAmount
-            .clamp(0.0, e.baseAmount)
-            .toDouble();
+        final refundedBaseAmount = clampMinorUnits(
+          e.refundedBaseAmount,
+          0,
+          e.baseAmount,
+        );
         if (refundedBaseAmount <= 0 || e.baseAmount <= 0 || e.amount <= 0) {
           continue;
         }
-        final ratio = (refundedBaseAmount / e.baseAmount).clamp(0.0, 1.0);
-        final amount = normalizeCurrencyAmount(
-          e.amount * ratio,
-          e.currencyCode,
+        // 旧标量只记了「已退本位币金额」，按原支出三层金额比例拆回原币/账户币种。
+        final amount = proratedMinorUnits(
+          e.amount,
+          refundedBaseAmount,
+          e.baseAmount,
         );
         final account = _accounts
             .where(
@@ -746,9 +794,10 @@ mixin _ControllerState on ChangeNotifier {
             .firstOrNull;
         final accountAmount = e.accountAmount == null || account == null
             ? null
-            : normalizeCurrencyAmount(
-                e.accountAmount! * ratio,
-                account.currencyCode,
+            : proratedMinorUnits(
+                e.accountAmount!,
+                refundedBaseAmount,
+                e.baseAmount,
               );
         synthesized.add(
           LedgerEntry(
@@ -784,7 +833,7 @@ mixin _ControllerState on ChangeNotifier {
     Iterable<LedgerEntry> source,
   ) {
     final next = List<LedgerEntry>.of(source);
-    final settledByExpense = <String, double>{};
+    final settledByExpense = <String, int>{};
     for (final e in next) {
       if (e.type == EntryType.refund &&
           e.settledAt != null &&
@@ -796,17 +845,12 @@ mixin _ControllerState on ChangeNotifier {
     for (var i = 0; i < next.length; i++) {
       final e = next[i];
       if (e.type != EntryType.expense) continue;
-      final target = (settledByExpense[e.id] ?? 0)
-          .clamp(0.0, e.baseAmount)
-          .toDouble();
-      final baseCode = _ledgerBooks
-          .where((book) => book.id == e.bookId)
-          .firstOrNull
-          ?.baseCurrencyCode;
-      final tolerance = CurrencyCatalog.isSupported(baseCode)
-          ? currencyAmountTolerance(baseCode!)
-          : 0.005;
-      if ((e.refundedBaseAmount - target).abs() >= tolerance) {
+      final target = clampMinorUnits(
+        settledByExpense[e.id] ?? 0,
+        0,
+        e.baseAmount,
+      );
+      if (e.refundedBaseAmount != target) {
         next[i] = e.copyWith(refundedBaseAmount: target);
       }
     }
@@ -839,6 +883,45 @@ mixin _ControllerState on ChangeNotifier {
     final changed = migrated || cached;
     if (changed) {
       _entries.sort(_compareEntriesLatestFirst);
+    }
+    return changed;
+  }
+
+  /// 停用引用不存在账户/分类的周期规则，避免补记出「有统计、无余额」的悬空交易。
+  ///
+  /// 外部/异构备份可能带入这类规则；正常删除路径已会停用相关规则，这里只兜底
+  /// 载入与导入。返回是否有改动。
+  bool _healRecurringRules() {
+    var changed = false;
+    for (var i = 0; i < _recurringRules.length; i++) {
+      final rule = _recurringRules[i];
+      final accountExists =
+          rule.accountId.isEmpty ||
+          _accounts.any(
+            (account) =>
+                account.id == rule.accountId && account.bookId == rule.bookId,
+          );
+      final to = rule.toAccountId;
+      final toExists =
+          to == null ||
+          to.isEmpty ||
+          _accounts.any(
+            (account) => account.id == to && account.bookId == rule.bookId,
+          );
+      final categoryExists =
+          rule.categoryId.isEmpty ||
+          _categories.any(
+            (category) =>
+                category.id == rule.categoryId &&
+                category.bookId == rule.bookId,
+          );
+      if (accountExists && toExists && categoryExists) {
+        continue;
+      }
+      if (rule.active) {
+        _recurringRules[i] = rule.copyWith(active: false);
+        changed = true;
+      }
     }
     return changed;
   }
@@ -916,16 +999,10 @@ mixin _ControllerState on ChangeNotifier {
     });
   }
 
-  /// 进程内单调自增序号，配合微秒时间戳生成不会碰撞的 id：连续两次生成可能落在
-  /// 同一微秒，单靠 microsecondsSinceEpoch 会得到相同 id（删一个会连带删同 id 的）。
-  int _idSeq = 0;
-
-  /// 生成唯一 id：`前缀_微秒时间戳_单调序号`。即便同一微秒批量生成也各不相同。
-  /// 放在状态层，供 [_syncRefundData] 等载入期基础流程与 [_ControllerOps] 共用。
-  /// id 是纯标识、不承载语义；测试可注入确定性生成器（见 [_injectedIdFactory]）。
+  /// 生成唯一 id：页面与 Controller 共用 [newEntityId] 的单调序号。
+  /// 测试可注入确定性生成器（见 [_injectedIdFactory]）。
   String _generateId(String prefix) =>
-      _injectedIdFactory?.call(prefix) ??
-      '${prefix}_${DateTime.now().microsecondsSinceEpoch}_${_idSeq++}';
+      _injectedIdFactory?.call(prefix) ?? newEntityId(prefix);
 
   void _persistEntries() {
     _trackWrite(_repository.saveEntries(List<LedgerEntry>.of(_entries)));
@@ -1048,7 +1125,15 @@ mixin _ControllerState on ChangeNotifier {
   /// 清列失败也只是下次重复转换一次。
   Future<bool> _materializeLegacyAttachment(String id) async {
     if (_attachmentStore.existsSync(id)) {
-      return true;
+      // 文件已存在也可能是「写文件成功、清 data_url 前被杀」的中间态；清列是
+      // 幂等的，成功后才能让迁移真正收敛、旧列最终被回收。
+      try {
+        await _repository.clearAttachmentDataUrl(id);
+        return true;
+      } catch (error, stackTrace) {
+        _handlePersistError(error, stackTrace);
+        return false;
+      }
     }
     final String? legacy;
     try {
@@ -1145,24 +1230,27 @@ mixin _ControllerState on ChangeNotifier {
     _trackWrite(
       _repository.saveRecurringRules(List<RecurringRule>.of(_recurringRules)),
     );
+    // 周期规则也参与 bookUsesMultipleCurrencies 判定，外币规则会改变
+    // 桌面组件的单位显示，必须让投影失效。
+    _markWidgetProjectionChanged();
   }
 
   void _persistBudgets() {
     _trackWrite(
-      _repository.saveMonthlyBudgets(Map<String, double>.of(_monthlyBudgets)),
+      _repository.saveMonthlyBudgets(Map<String, int>.of(_monthlyBudgets)),
     );
     _markWidgetProjectionChanged();
   }
 
   void _persistCategoryBudgets() {
     _trackWrite(
-      _repository.saveCategoryBudgets(Map<String, double>.of(_categoryBudgets)),
+      _repository.saveCategoryBudgets(Map<String, int>.of(_categoryBudgets)),
     );
   }
 
   void _persistDailyBudgets() {
     _trackWrite(
-      _repository.saveDailyBudgets(Map<String, double>.of(_dailyBudgets)),
+      _repository.saveDailyBudgets(Map<String, int>.of(_dailyBudgets)),
     );
   }
 
@@ -1176,9 +1264,9 @@ mixin _ControllerState on ChangeNotifier {
     List<LedgerEntry>? entries,
     List<RecurringRule>? recurringRules,
     List<ExchangeRate>? exchangeRates,
-    Map<String, double>? monthlyBudgets,
-    Map<String, double>? categoryBudgets,
-    Map<String, double>? dailyBudgets,
+    Map<String, int>? monthlyBudgets,
+    Map<String, int>? categoryBudgets,
+    Map<String, int>? dailyBudgets,
   }) {
     return LedgerDataSnapshot(
       books: books ?? List<LedgerBook>.of(_ledgerBooks),
@@ -1189,10 +1277,9 @@ mixin _ControllerState on ChangeNotifier {
       attachments: attachments ?? List<Attachment>.of(_attachments),
       entries: entries ?? List<LedgerEntry>.of(_entries),
       recurringRules: recurringRules ?? List<RecurringRule>.of(_recurringRules),
-      monthlyBudgets: monthlyBudgets ?? Map<String, double>.of(_monthlyBudgets),
-      categoryBudgets:
-          categoryBudgets ?? Map<String, double>.of(_categoryBudgets),
-      dailyBudgets: dailyBudgets ?? Map<String, double>.of(_dailyBudgets),
+      monthlyBudgets: monthlyBudgets ?? Map<String, int>.of(_monthlyBudgets),
+      categoryBudgets: categoryBudgets ?? Map<String, int>.of(_categoryBudgets),
+      dailyBudgets: dailyBudgets ?? Map<String, int>.of(_dailyBudgets),
       exchangeRates: exchangeRates ?? List<ExchangeRate>.of(_exchangeRates),
     );
   }
@@ -1231,6 +1318,12 @@ mixin _ControllerState on ChangeNotifier {
       await _attachmentStore.purgeStaging();
     } catch (error) {
       _logger?.error('清理附件暂存失败', source: 'attachments', error: error);
+    }
+    try {
+      // 加密备份先写明文 zip、恢复先解出明文目录；进程被杀时可能残留。
+      await _attachmentStore.purgeCache();
+    } catch (error) {
+      _logger?.error('清理备份缓存失败', source: 'backup', error: error);
     }
   }
 

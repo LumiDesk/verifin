@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import 'app_theme.dart';
 import 'ledger_math.dart';
+import 'money.dart';
 import 'models.dart';
 
 /// 首页走势卡片可展示的统计指标。每个指标自带周期口径（本月/今日/本周/本年/总）与
@@ -224,11 +225,13 @@ class HomeMetricContext {
   final List<LedgerEntry> entries;
   final List<Account> accounts;
 
-  /// 账户当前余额（由 controller.accountBalance 注入，兼容未落库账户）。
-  final double Function(Account) balanceOf;
+  /// 账户当前余额（账户币种 minor unit 整数；由 controller.accountBalance 注入，
+  /// 兼容未落库账户）。
+  final int Function(Account) balanceOf;
 
-  /// 账户余额折算成本位币后的值；缺汇率时返回 null。未注入时保持单币种兼容。
-  final double? Function(Account)? balanceInBaseOf;
+  /// 账户余额折算成本位币后的值（minor unit 整数）；缺汇率时返回 null。
+  /// 未注入时保持单币种兼容。
+  final int? Function(Account)? balanceInBaseOf;
   final DateTime now;
 }
 
@@ -249,7 +252,7 @@ bool _inWeek(LedgerEntry entry, DateTime now) {
   return !date.isBefore(start) && date.isBefore(endExclusive);
 }
 
-double _sum(
+int _sum(
   HomeMetricContext ctx,
   EntryType type,
   bool Function(LedgerEntry) inPeriod,
@@ -257,13 +260,13 @@ double _sum(
   return sumByType(ctx.entries.where(inPeriod), type);
 }
 
-double _net(HomeMetricContext ctx, bool Function(LedgerEntry) inPeriod) {
+int _net(HomeMetricContext ctx, bool Function(LedgerEntry) inPeriod) {
   return _sum(ctx, EntryType.income, inPeriod) -
       _sum(ctx, EntryType.expense, inPeriod);
 }
 
-List<double>? _assetBalances(HomeMetricContext ctx) {
-  final balances = <double>[];
+List<int>? _assetBalances(HomeMetricContext ctx) {
+  final balances = <int>[];
   for (final account in ctx.accounts.where(
     (account) => account.includeInAssets && !account.hidden,
   )) {
@@ -276,8 +279,11 @@ List<double>? _assetBalances(HomeMetricContext ctx) {
   return balances;
 }
 
-/// 计算指定指标当前的数值（当前账本口径）。纯函数。
-double computeHomeMetric(HomeMetric metric, HomeMetricContext ctx) {
+/// 计算指定指标当前的数值（当前账本口径，minor unit 整数）。纯函数。
+///
+/// 日均指标按「本月已过天数」四舍五入到最小货币单位；缺汇率导致资产无法合计时
+/// 返回 null（展示层显示占位符，而不是部分和）。
+int? computeHomeMetric(HomeMetric metric, HomeMetricContext ctx) {
   final now = ctx.now;
   switch (metric) {
     case HomeMetric.monthExpense:
@@ -288,9 +294,15 @@ double computeHomeMetric(HomeMetric metric, HomeMetricContext ctx) {
       return _net(ctx, (e) => _inMonth(e, now));
     case HomeMetric.dailyAvgExpense:
       // 本月已过天数（含今天）为分母，反映当前的日均节奏。
-      return _sum(ctx, EntryType.expense, (e) => _inMonth(e, now)) / now.day;
+      return roundMinorUnitsDivision(
+        _sum(ctx, EntryType.expense, (e) => _inMonth(e, now)),
+        now.day,
+      );
     case HomeMetric.dailyAvgIncome:
-      return _sum(ctx, EntryType.income, (e) => _inMonth(e, now)) / now.day;
+      return roundMinorUnitsDivision(
+        _sum(ctx, EntryType.income, (e) => _inMonth(e, now)),
+        now.day,
+      );
     case HomeMetric.todayExpense:
       return _sum(ctx, EntryType.expense, (e) => _inToday(e, now));
     case HomeMetric.todayIncome:
@@ -315,36 +327,36 @@ double computeHomeMetric(HomeMetric metric, HomeMetricContext ctx) {
       return _net(ctx, (_) => true);
     case HomeMetric.totalAssets:
       final balances = _assetBalances(ctx);
-      if (balances == null) return double.nan;
-      return balances.where((b) => b > 0).fold<double>(0, (sum, b) => sum + b);
+      if (balances == null) return null;
+      return balances.where((b) => b > 0).fold<int>(0, (sum, b) => sum + b);
     case HomeMetric.totalLiabilities:
       // 负债以正数（绝对值）展示。
       final balances = _assetBalances(ctx);
-      if (balances == null) return double.nan;
+      if (balances == null) return null;
       return balances
           .where((b) => b < 0)
-          .fold<double>(0, (sum, b) => sum + b)
+          .fold<int>(0, (sum, b) => sum + b)
           .abs();
     case HomeMetric.netAssets:
       final balances = _assetBalances(ctx);
-      if (balances == null) return double.nan;
-      return balances.fold<double>(0, (sum, b) => sum + b);
+      if (balances == null) return null;
+      return balances.fold<int>(0, (sum, b) => sum + b);
     case HomeMetric.reimbursablePending:
       // 待报销：标记为待报销的支出中尚未被冲抵的部分之和。
       return ctx.entries
           .where((e) => e.type == EntryType.expense && e.reimbursable)
-          .fold<double>(0, (sum, e) => sum + e.netBaseAmount);
+          .fold<int>(0, (sum, e) => sum + e.netBaseAmount);
     case HomeMetric.reimbursed:
       // 已报销：待报销支出里已经回款/冲抵的金额之和。
       return ctx.entries
           .where((e) => e.type == EntryType.expense && e.reimbursable)
-          .fold<double>(0, (sum, e) => sum + e.refundedBaseAmount);
+          .fold<int>(0, (sum, e) => sum + e.refundedBaseAmount);
   }
 }
 
 /// 指标按风格格式化为展示字符串（读全局金额小数位偏好）。
-String formatHomeMetric(HomeMetric metric, double value) {
-  if (!value.isFinite) return '—';
+String formatHomeMetric(HomeMetric metric, int? value) {
+  if (value == null) return '—';
   switch (homeMetricStyle(metric)) {
     case HomeMetricStyle.expense:
       return formatExpenseAmount(value);
@@ -361,11 +373,11 @@ String formatHomeMetric(HomeMetric metric, double value) {
 /// 纯取色函数没有 context，明暗由调用方以 [brightness] 传入。
 Color homeMetricColor(
   HomeMetric metric,
-  double value,
+  int? value,
   Color mutedColor,
   Brightness brightness,
 ) {
-  if (!value.isFinite || isZeroAmount(value)) {
+  if (value == null || value == 0) {
     return mutedColor;
   }
   switch (homeMetricStyle(metric)) {

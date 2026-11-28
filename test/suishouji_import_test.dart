@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:verifin/app/backup/import/plan_builder.dart';
 import 'package:verifin/app/backup/import/suishouji.dart';
 import 'package:verifin/app/backup/payment_import.dart';
 import 'package:verifin/app/models.dart';
@@ -190,7 +189,7 @@ void main() {
     test('退款按收入兜底并回到原账户，备注保留', () {
       final refund = plan.entries.firstWhere((entry) => entry.note == '#退款#');
       expect(refund.type, EntryType.income);
-      expect(refund.amount, 20);
+      expect(refund.amount, 2000);
       expect(accountNames[refund.accountId], '现金');
     });
 
@@ -198,22 +197,26 @@ void main() {
       final transfer = plan.entries.singleWhere(
         (entry) => entry.type == EntryType.transfer,
       );
-      expect(transfer.amount, 100);
+      expect(transfer.amount, 10000);
       expect(accountNames[transfer.accountId], '银行卡');
       expect(accountNames[transfer.toAccountId], '现金');
     });
 
     test('余额变更按符号落到余额调整系统分类', () {
-      final increase = plan.entries.singleWhere((entry) => entry.amount == 30);
+      final increase = plan.entries.singleWhere(
+        (entry) => entry.amount == 3000,
+      );
       expect(increase.type, EntryType.income);
       expect(categories[increase.categoryId]?.key, balanceAdjustIncomeKey);
-      final decrease = plan.entries.singleWhere((entry) => entry.amount == 10);
+      final decrease = plan.entries.singleWhere(
+        (entry) => entry.amount == 1000,
+      );
       expect(decrease.type, EntryType.expense);
       expect(categories[decrease.categoryId]?.key, balanceAdjustExpenseKey);
     });
 
     test('商家并入备注，成员/项目/记账人不进入账目', () {
-      final lunch = plan.entries.firstWhere((entry) => entry.amount == 25.5);
+      final lunch = plan.entries.firstWhere((entry) => entry.amount == 2550);
       expect(lunch.note, '午饭 商家A');
       expect(plan.entries.any((entry) => entry.note.contains('成员A')), isFalse);
       expect(plan.entries.any((entry) => entry.note.contains('日常消费')), isFalse);

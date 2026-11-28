@@ -40,10 +40,12 @@ class LedgerQuery {
   final DateWindow? window;
 
   /// 净额下限（含）；按 [LedgerEntry.netAmount] 比较。
-  final double? minAmount;
+  /// 净额下限（含），minor unit 整数。
+  final int? minAmount;
 
   /// 净额上限（含）。
-  final double? maxAmount;
+  /// 净额上限（含），minor unit 整数。
+  final int? maxAmount;
 
   /// 分类 id 集合（按交易自身 [LedgerEntry.categoryId] 精确匹配；如需含子分类，
   /// 由调用方先展开后传入）；为空不限。
@@ -72,7 +74,7 @@ class LedgerQuery {
 List<LedgerEntry> queryLedgerEntries(
   Iterable<LedgerEntry> entries,
   LedgerQuery query, {
-  double? Function(LedgerEntry entry)? amountOf,
+  int? Function(LedgerEntry entry)? amountOf,
 }) {
   final limit = query.limit;
   if (limit != null && limit <= 0) return const <LedgerEntry>[];

@@ -162,6 +162,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDelete => 'Delete';
 
   @override
+  String get commonExpand => 'Expand';
+
+  @override
+  String get commonCollapse => 'Collapse';
+
+  @override
   String get commonBack => 'Back';
 
   @override
@@ -3688,6 +3694,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureEntryFailedTitle => 'Recognition failed';
 
   @override
+  String get captureEntryFailedMessage =>
+      'Recognition didn\'t finish. Please try again later; details were written to the app log.';
+
+  @override
   String get uploadingWebdav => 'Uploading to WebDAV…';
 
   @override
@@ -3810,6 +3820,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importPreviewTitle => 'Import preview';
+
+  @override
+  String importDuplicatesTitle(int count) {
+    return '$count entries look like duplicates';
+  }
+
+  @override
+  String get importDuplicatesHint =>
+      'These entries match existing records on date, amount, account, category and note, so they are excluded by default. Tap \"Include all\" if they are genuinely new.';
+
+  @override
+  String get importDuplicatesIncludeAll => 'Include all';
 
   @override
   String importPreviewTargetBook(String book) {
@@ -4187,6 +4209,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reminderTestFailed =>
       'The test notification could not be sent. Check notification permission and system background restrictions, then try again.';
+
+  @override
+  String get reminderScheduleFailed =>
+      'Your reminder was saved, but the system did not accept the notification schedule. Check notification and exact-alarm permissions, or use \"Send a test notification\" first.';
 
   @override
   String get cropAdjustHint => 'Adjust image position';

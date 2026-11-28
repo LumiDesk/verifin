@@ -209,7 +209,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.accounts.single.name, '招行信用卡');
-    expect(controller.accounts.single.initialBalance, -500);
+    // 键盘按主单位输入 -500，落库是 minor unit：-50000 分。
+    expect(controller.accounts.single.initialBalance, -50000);
   });
 
   testWidgets('账户详情可把余额调整为负数并提示欠款', (tester) async {
@@ -255,7 +256,60 @@ void main() {
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
 
-    expect(controller.accountBalance(account), -500);
+    expect(controller.accountBalance(account), -50000);
+  });
+
+  testWidgets('余额调整后再改账户字段不会被自动保存回写旧余额', (tester) async {
+    final controller = await makeController();
+    final account = Account(
+      id: 'balance-rebase-account',
+      bookId: controller.activeBook.id,
+      name: '现金',
+      type: AccountType.cash,
+      groupId: null,
+      initialBalance: 0,
+      iconCode: 'wallet',
+      note: '',
+      includeInAssets: true,
+      hidden: false,
+      currencyCode: controller.activeBook.baseCurrencyCode,
+    );
+    expect(await controller.addAccountDraft(account), isTrue);
+    await tester.binding.setSurfaceSize(const Size(460, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(home: AccountDetailPage(account: account)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('调整余额'));
+    await tester.pumpAndSettle();
+    for (final key in <String>['2', '5', '0']) {
+      await tester.tap(find.byKey(Key('number_key_$key')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('number_pad_ok')));
+    await tester.pumpAndSettle();
+    // 不生成交易，只改初始余额。
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(controller.accounts.single.initialBalance, 25000);
+
+    // 任意字段自动保存后，校正仍应保留。
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.accounts.single.initialBalance,
+      25000,
+      reason: '账户详情的自动保存不得用草稿里的旧 initialBalance 覆盖余额命令',
+    );
+    expect(controller.accountBalance(controller.accounts.single), 25000);
   });
 
   testWidgets('资产背景入口位于资产操作菜单的显示设置中', (WidgetTester tester) async {
@@ -320,7 +374,7 @@ void main() {
         name: '人民币现金',
         type: AccountType.cash,
         groupId: null,
-        initialBalance: 100,
+        initialBalance: 10000,
         iconCode: 'cash',
         note: '',
         includeInAssets: true,
@@ -335,7 +389,7 @@ void main() {
         name: '美元现金',
         type: AccountType.cash,
         groupId: null,
-        initialBalance: 10,
+        initialBalance: 1000,
         iconCode: 'cash',
         note: '',
         includeInAssets: true,
@@ -487,7 +541,7 @@ void main() {
         name: '美元现金',
         type: AccountType.cash,
         groupId: null,
-        initialBalance: 8,
+        initialBalance: 800,
         iconCode: 'cash',
         note: '',
         includeInAssets: true,
@@ -515,7 +569,7 @@ void main() {
       name: '美元现金',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 10,
+      initialBalance: 1000,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
@@ -529,10 +583,10 @@ void main() {
           id: 'usd-report-entry',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           currencyCode: 'USD',
-          accountAmount: 10,
-          baseAmount: 72,
+          accountAmount: 1000,
+          baseAmount: 7200,
           categoryId: controller.categoriesForType(EntryType.expense).first.id,
           accountId: account.id,
           note: '',
@@ -613,7 +667,7 @@ void main() {
           body: AccountSectionCard(
             title: '现金',
             accounts: const <Account>[included, excluded],
-            balances: const <Account, double>{included: 100, excluded: 500},
+            balances: const <Account, int>{included: 10000, excluded: 50000},
           ),
         ),
       ),
@@ -655,7 +709,6 @@ void main() {
     );
     final theme = buildVeriFinTheme(Brightness.light);
     late Color zeroColor;
-    late Color nearZeroColor;
     late Color positiveColor;
     late Color negativeColor;
     late Color excludedColor;
@@ -666,7 +719,6 @@ void main() {
         home: Builder(
           builder: (context) {
             zeroColor = accountBalanceColor(context, account, 0);
-            nearZeroColor = accountBalanceColor(context, account, -1e-12);
             positiveColor = accountBalanceColor(context, account, 1);
             negativeColor = accountBalanceColor(context, account, -1);
             excludedColor = accountBalanceColor(context, excludedAccount, 0);
@@ -677,7 +729,6 @@ void main() {
     );
 
     expect(zeroColor, theme.colorScheme.onSurface);
-    expect(nearZeroColor, theme.colorScheme.onSurface);
     expect(positiveColor, veriSemanticFor(Brightness.light, veriIncome));
     expect(negativeColor, veriSemanticFor(Brightness.light, veriExpense));
     expect(excludedColor, theme.colorScheme.onSurface.withValues(alpha: 0.42));
@@ -708,7 +759,7 @@ void main() {
           body: AccountSectionCard(
             title: '信用卡',
             accounts: const <Account>[account],
-            balances: const <Account, double>{account: -120},
+            balances: const <Account, int>{account: -12000},
           ),
         ),
       ),

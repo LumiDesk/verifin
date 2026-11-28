@@ -5,12 +5,14 @@ import 'app_theme.dart';
 import 'calendar_days.dart';
 import 'currency_math.dart';
 import 'models.dart';
+import 'money.dart';
 import '../l10n/app_localizations.dart';
 
 // 日历日算术（跨夏令时稳定）随 ledger_math 一并提供，调用点 import 不变。
 export 'calendar_days.dart';
 
-double signedAmount(LedgerEntry entry) {
+/// 收支统计口径的带符号金额（minor unit 整数）：支出为负、收入为正、转账/退款为 0。
+int signedAmount(LedgerEntry entry) {
   switch (entry.type) {
     case EntryType.expense:
       // 退款/报销回款冲抵后的净支出。
@@ -25,7 +27,8 @@ double signedAmount(LedgerEntry entry) {
   }
 }
 
-double accountDeltaForEntry(LedgerEntry entry, String accountId) {
+/// 某账户因一笔交易产生的余额变化（minor unit 整数；已含转账手续费与退款到账口径）。
+int accountDeltaForEntry(LedgerEntry entry, String accountId) {
   switch (entry.type) {
     case EntryType.expense:
       // 支出按「全额」扣原账户；退款的回款由独立的退款条目（refund）单独入到账账户，
@@ -34,7 +37,7 @@ double accountDeltaForEntry(LedgerEntry entry, String accountId) {
     case EntryType.income:
       return entry.accountId == accountId ? (entry.accountAmount ?? 0) : 0;
     case EntryType.transfer:
-      var delta = 0.0;
+      var delta = 0;
       // 用累加而非 if/else return：兼容「转出=转入」的同账户转账（净额应为 −手续费，
       // 而非把入账吞掉）。
       if (entry.accountId == accountId) {
@@ -67,7 +70,7 @@ bool entryTouchesAccount(LedgerEntry entry, String accountId) {
 /// 浮点减法的结果必须先按 [expense.currencyCode] 的 minor unit 归一化，再用于显示、
 /// 数字键盘上限或草稿金额——`250.89 - 202.0` 会得到 `48.889999999999986`，直接写入
 /// `LedgerEntry.amount` 会被保存校验判为未归一化金额。
-double remainingRefundableAmount(
+int remainingRefundableAmount(
   LedgerEntry expense,
   Iterable<LedgerEntry> entries, {
   String? excludeRefundId,
@@ -75,7 +78,7 @@ double remainingRefundableAmount(
   if (expense.type != EntryType.expense) {
     return 0;
   }
-  var refunded = 0.0;
+  var refunded = 0;
   for (final entry in entries) {
     if (entry.bookId != expense.bookId ||
         entry.type != EntryType.refund ||
@@ -85,8 +88,8 @@ double remainingRefundableAmount(
     }
     refunded += entry.amount;
   }
-  final remaining = (expense.amount - refunded).clamp(0.0, expense.amount);
-  return normalizeCurrencyAmount(remaining.toDouble(), expense.currencyCode);
+  final remaining = expense.amount - refunded;
+  return clampMinorUnits(remaining, 0, expense.amount);
 }
 
 Color colorForType(BuildContext context, EntryType type) {
@@ -103,16 +106,16 @@ Color colorForType(BuildContext context, EntryType type) {
   }
 }
 
-double sumByType(Iterable<LedgerEntry> entries, EntryType type) {
+int sumByType(Iterable<LedgerEntry> entries, EntryType type) {
   return entries
       .where((entry) => entry.type == type)
       // 支出按净额（扣除退款/报销回款）统计。
-      .fold<double>(0, (sum, entry) => sum + statAmountForEntry(entry));
+      .fold<int>(0, (sum, entry) => sum + statAmountForEntry(entry));
 }
 
 /// 统计图中单笔条目的金额。转账的本位币金额按设计恒为 0，展示统计时使用
 /// 原始转出金额，否则“转账”筛选会出现全 0 的图表和列表。
-double statAmountForEntry(LedgerEntry entry) {
+int statAmountForEntry(LedgerEntry entry) {
   return switch (entry.type) {
     EntryType.expense => entry.netBaseAmount,
     EntryType.income || EntryType.refund => entry.baseAmount,
@@ -132,16 +135,12 @@ bool countsTowardBudget(LedgerEntry entry) =>
 /// **所有预算取数都必须走这里**（预算页、首页与看板预算卡、桌面小组件预算、
 /// AI `budgetStatus` 工具）。直接用 `sumByType(entries, expense)` 会让同一笔
 /// 交易在一处算进预算、在另一处不算。
-double budgetExpenseTotal(Iterable<LedgerEntry> entries) => entries
+int budgetExpenseTotal(Iterable<LedgerEntry> entries) => entries
     .where(countsTowardBudget)
-    .fold<double>(0, (sum, entry) => sum + statAmountForEntry(entry));
+    .fold<int>(0, (sum, entry) => sum + statAmountForEntry(entry));
 
-bool isZeroAmount(num value) =>
-    isZeroCurrencyAmount(value, activeBaseCurrencyCode);
-
-/// 将金额规整到最小货币单位（分），消除 `double` 连续加减留下的浮点残差。
-double normalizeAmount(num value) =>
-    normalizeCurrencyAmount(value, activeBaseCurrencyCode);
+/// 金额（minor unit 整数）是否为零。
+bool isZeroAmount(int minorUnits) => minorUnits == 0;
 
 class DateWindow {
   const DateWindow({required this.start, required this.end});
@@ -222,12 +221,12 @@ int quarterOfMonth(int month) => ((month - 1) ~/ 3) + 1;
 
 /// 某年 12 个月、指定类型的净额合计（按月聚合，用于按年查看的走势）。
 /// 下标 0–11 对应 1–12 月，无数据的月为 0。
-List<double> monthlyNetValuesForType(
+List<int> monthlyNetValuesForType(
   Iterable<LedgerEntry> entries,
   int year,
   EntryType type,
 ) {
-  final values = List<double>.filled(12, 0);
+  final values = List<int>.filled(12, 0);
   for (final entry in entries) {
     if (entry.type == type && entry.occurredAt.year == year) {
       values[entry.occurredAt.month - 1] += statAmountForEntry(entry);
@@ -248,13 +247,13 @@ List<LedgerEntry> entriesInWindow(
   }).toList();
 }
 
-List<double> valuesForTypeInWindow(
+List<int> valuesForTypeInWindow(
   Iterable<LedgerEntry> entries,
   DateWindow window,
   EntryType type,
 ) {
   final days = window.days;
-  final values = List<double>.filled(days.length, 0);
+  final values = List<int>.filled(days.length, 0);
   for (final entry in entries) {
     if (entry.type != type) {
       continue;
@@ -299,33 +298,33 @@ List<String> sparseLabelsForWindow(
 }
 
 /// 指定日期当天的支出净额合计（用于桌面小组件「今日支出」）。
-double dayExpenseTotal(Iterable<LedgerEntry> entries, DateTime day) {
+int dayExpenseTotal(Iterable<LedgerEntry> entries, DateTime day) {
   return entries
       .where(
         (entry) =>
             entry.type == EntryType.expense &&
             DateUtils.isSameDay(entry.occurredAt, day),
       )
-      .fold<double>(0, (sum, entry) => sum + entry.netBaseAmount);
+      .fold<int>(0, (sum, entry) => sum + entry.netBaseAmount);
 }
 
 /// 指定日期当天、**预算口径**的支出合计（用于按日预算的今日进度）。
 ///
 /// 与 [dayExpenseTotal] 的差别只有一点：跳过「不计入预算」的交易。桌面小组件的
 /// 「今日支出」用的是前者——它展示实际花销，不受预算口径影响。
-double dayBudgetExpenseTotal(Iterable<LedgerEntry> entries, DateTime day) {
+int dayBudgetExpenseTotal(Iterable<LedgerEntry> entries, DateTime day) {
   return entries
       .where(
         (entry) =>
             countsTowardBudget(entry) &&
             DateUtils.isSameDay(entry.occurredAt, day),
       )
-      .fold<double>(0, (sum, entry) => sum + statAmountForEntry(entry));
+      .fold<int>(0, (sum, entry) => sum + statAmountForEntry(entry));
 }
 
-List<double> monthlyExpenseValues(Iterable<LedgerEntry> entries) {
+List<int> monthlyExpenseValues(Iterable<LedgerEntry> entries) {
   final now = DateTime.now();
-  final values = List<double>.filled(12, 0);
+  final values = List<int>.filled(12, 0);
   for (final entry in entries) {
     if (entry.type == EntryType.expense && entry.occurredAt.year == now.year) {
       values[entry.occurredAt.month - 1] += entry.netBaseAmount;
@@ -334,8 +333,9 @@ List<double> monthlyExpenseValues(Iterable<LedgerEntry> entries) {
   return values;
 }
 
-String formatAmount(num value) {
-  return formatCurrencyNumber(value, activeBaseCurrencyCode);
+/// 金额文本（minor unit 整数 → 当前账本本位币展示）。入参必须是 **minor unit**。
+String formatAmount(int minorUnits) {
+  return formatCurrencyNumber(minorUnits, activeBaseCurrencyCode);
 }
 
 /// 支出金额的展示文本：**只给绝对值，不带负号**。
@@ -345,52 +345,54 @@ String formatAmount(num value) {
 /// 对称（收入同样只给绝对值）。需要在**混合类型**的列表里用符号区分方向时，
 /// 用 [formatSignedAmount] / `formatSignedUserMoney`，或在需要「负的减少量」
 /// 语义的位置直接用 [formatAmount]（负数自带 `-`）。
-String formatExpenseAmount(num value) {
-  if (isZeroAmount(value)) {
+String formatExpenseAmount(int minorUnits) {
+  if (isZeroAmount(minorUnits)) {
     return '0';
   }
-  return formatAmount(value.abs());
+  return formatAmount(minorUnits.abs());
 }
 
-String formatIncomeAmount(num value) {
-  if (isZeroAmount(value)) {
+String formatIncomeAmount(int minorUnits) {
+  if (isZeroAmount(minorUnits)) {
     return '0';
   }
-  return formatAmount(value.abs());
+  return formatAmount(minorUnits.abs());
 }
 
-String formatSignedAmount(double value) {
-  if (isZeroAmount(value)) {
+String formatSignedAmount(int minorUnits) {
+  if (isZeroAmount(minorUnits)) {
     return '0';
   }
-  return value > 0
-      ? '+${formatAmount(value)}'
-      : '-${formatAmount(value.abs())}';
+  return minorUnits > 0
+      ? '+${formatAmount(minorUnits)}'
+      : '-${formatAmount(minorUnits.abs())}';
 }
 
 /// 紧凑金额（日历单元格等窄处）。中文以「万」为单位，其他语言以 k 为单位——
 /// 两种语言的数量级习惯不同，无法用单一 ARB 键表达，故按 locale 分支。
 String formatCompactAmount(
   AppLocalizations l10n,
-  num value, {
+  int minorUnits, {
   String? currencyCode,
 }) {
+  final code = currencyCode ?? activeBaseCurrencyCode;
+  final factor = currencyMinorFactor(code);
   String formatSmall() => currencyCode == null
-      ? formatAmount(value)
-      : formatCurrencyNumber(value, currencyCode);
-  final abs = value.abs();
+      ? formatAmount(minorUnits)
+      : formatCurrencyNumber(minorUnits, currencyCode);
+  final abs = minorUnits.abs();
   if (l10n.localeName.startsWith('zh')) {
-    if (abs >= 10000) {
-      final compact = value / 10000;
+    if (abs >= 10000 * factor) {
+      final compact = minorUnits / (10000 * factor);
       return '${compact.toStringAsFixed(compact.abs() >= 10 ? 0 : 1)}万';
     }
-    if (abs >= 1000) {
-      return value.toStringAsFixed(0);
+    if (abs >= 1000 * factor) {
+      return majorUnitsFromMinor(minorUnits, code).toStringAsFixed(0);
     }
     return formatSmall();
   }
-  if (abs >= 1000) {
-    final compact = value / 1000;
+  if (abs >= 1000 * factor) {
+    final compact = minorUnits / (1000 * factor);
     return '${compact.toStringAsFixed(compact.abs() >= 10 ? 0 : 1)}k';
   }
   return formatSmall();

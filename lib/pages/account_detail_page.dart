@@ -19,6 +19,7 @@ import '../app/haptics.dart';
 import '../app/icon_catalog.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
@@ -211,7 +212,9 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         height: 148,
                         child: InteractiveTrendChart(
                           color: veriSemantic(context, veriBlue),
-                          values: balanceTrendValues,
+                          values: balanceTrendValues
+                              .map((value) => value.toDouble())
+                              .toList(growable: false),
                           xLabels: _monthlyTrend
                               ? yearMonthAxisLabels()
                               : monthAxisLabels(DateTime.now()),
@@ -586,8 +589,8 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     );
   }
 
-  Future<void> _editBalance(Account account, double balance) async {
-    final amount = await showNumberPadSheet(
+  Future<void> _editBalance(Account account, int balance) async {
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).balanceAdjustTooltip,
       initialAmount: balance,
@@ -680,6 +683,19 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       }
     } else {
       controller.rebaseAccountBalance(account, amount);
+      // 余额命令改的是 Controller 的 initialBalance；草稿必须同步，
+      // 否则后续任意自动保存（图标/开关/备注）会带着旧余额把校正覆盖掉。
+      final updated = controller.accounts.firstWhere(
+        (item) => item.id == account.id,
+        orElse: () => account,
+      );
+      if (mounted) {
+        setState(() {
+          _draftAccount = _draftAccount.copyWith(
+            initialBalance: updated.initialBalance,
+          );
+        });
+      }
       VeriHaptics.commit();
     }
   }
@@ -688,7 +704,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     BuildContext context,
     Account account,
   ) async {
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).quickEntry,
       currencyCode: account.currencyCode,
@@ -755,10 +771,35 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
     );
     if (selected != null && mounted) {
       _apply(
-        () =>
-            _draftAccount = accountDraft.copyWith(currencyCode: selected.code),
+        () => _draftAccount = _reinterpretAccountCurrency(
+          accountDraft,
+          selected.code,
+        ),
       );
     }
+  }
+
+  /// 账户币种切换时保持主单位数值不变（CNY 100.00 → JPY 100）：把草稿里的
+  /// 初始余额 / 信用额度按新币种 minor unit 精度重算。
+  ///
+  /// 有非零余额或额度的已落库账户会被 controller 锁定、走不到这里；实际受影响的是
+  /// 「刚在草稿里填了信用额度、还没自动保存」就切换币种的场景。
+  Account _reinterpretAccountCurrency(Account account, String toCode) {
+    final fromCode = account.currencyCode;
+    if (fromCode == toCode) {
+      return account;
+    }
+    int reinterpret(int amount) => proratedMinorUnits(
+      amount,
+      currencyMinorFactor(toCode),
+      currencyMinorFactor(fromCode),
+    );
+    final limit = account.creditLimit;
+    return account.copyWith(
+      currencyCode: toCode,
+      initialBalance: reinterpret(account.initialBalance),
+      creditLimit: limit == null ? null : reinterpret(limit),
+    );
   }
 
   Future<void> _editAccountName(Account account) async {
@@ -822,7 +863,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
 
   /// 设置信用额度；输入 0 视为清除额度（不再展示可用额度）。
   Future<void> _editCreditLimit(Account account) async {
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).creditLimitEditTitle,
       initialAmount: account.creditLimit,
@@ -902,14 +943,17 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<void> _pickAccountGroup(Account account) async {
     final controller = VeriFinScope.of(context);
     final groups = controller.accountGroups;
-    final values = <String>['ungrouped', ...groups.map((group) => group.id)];
+    final values = <String>[
+      ungroupedAccountGroupId,
+      ...groups.map((group) => group.id),
+    ];
     final selected = await showOptionSheet<String>(
       context: context,
       title: AppLocalizations.of(context).accountGroupPickerTitle,
       values: values,
-      selected: account.groupId ?? 'ungrouped',
+      selected: account.groupId ?? ungroupedAccountGroupId,
       labelOf: (value) {
-        if (value == 'ungrouped') {
+        if (value == ungroupedAccountGroupId) {
           return AppLocalizations.of(context).assetsUngrouped;
         }
         return groups.firstWhere((group) => group.id == value).name;
@@ -923,7 +967,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<bool> _save() async {
     final controller = VeriFinScope.of(context);
     final account = _draftAccount;
+    // initialBalance 只由「调整余额」命令维护；普通字段自动保存若携带草稿里的
+    // 旧值，会把刚完成的校正覆盖回去。这里始终以已落库账户为准。
+    final persisted = controller.accounts.firstWhere(
+      (item) => item.id == account.id,
+      orElse: () => account,
+    );
     final normalized = account.copyWith(
+      initialBalance: persisted.initialBalance,
       cardLast4: account.type.supportsCardLast4 ? account.cardLast4 : '',
       cardNumber: account.type.supportsCardLast4 ? account.cardNumber : '',
       clearCreditLimit: !account.type.supportsCredit,
@@ -1056,7 +1107,9 @@ class AccountReportPage extends StatelessWidget {
                       height: 156,
                       child: InteractiveTrendChart(
                         color: Theme.of(context).colorScheme.primary,
-                        values: reportBalanceValues,
+                        values: reportBalanceValues
+                            .map((value) => value.toDouble())
+                            .toList(growable: false),
                         xLabels: monthAxisLabels(DateTime.now()),
                         yLabels: balanceAxisLabels(
                           reportBalanceValues,
@@ -1201,7 +1254,7 @@ class _CreditSummaryCard extends StatelessWidget {
   });
 
   final Account account;
-  final double balance;
+  final int balance;
   final List<LedgerEntry> entries;
 
   @override
@@ -1276,10 +1329,11 @@ class _CreditSummaryCard extends StatelessWidget {
             _CreditStat(
               label: l10n.currentBillLabel,
               value: formatUserMoney(
-                billingCycleExpense(
+                billingCycleExpenseInAccountCurrency(
                   entries,
                   account.id,
                   currentBillingCycle(statementDay, DateTime.now()),
+                  account.currencyCode,
                 ),
                 account.currencyCode,
               ),
