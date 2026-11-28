@@ -419,4 +419,35 @@ void main() {
     expect(find.byKey(const Key('open_recurring_editor')), findsOneWidget);
     expect(find.text('保存修改？'), findsNothing);
   });
+
+  testWidgets('新建周期规则保存按钮防连点：双击只创建一条规则', (tester) async {
+    final controller = await makeController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(home: const RecurringRuleEditPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('金额'));
+    await tester.pumpAndSettle();
+    for (final key in <String>['1', '0', '0']) {
+      await tester.tap(find.byKey(Key('number_key_$key')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('number_pad_ok')));
+    await tester.pumpAndSettle();
+    expect(find.text('100'), findsOneWidget);
+
+    final saveButton = find.byIcon(Icons.save_outlined);
+    expect(saveButton, findsOneWidget);
+    await tester.tap(saveButton);
+    // 第二次点击落在已禁用/已退场的按钮上属预期，显式关闭 hit-test 警告。
+    await tester.tap(saveButton, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(controller.recurringRules, hasLength(1));
+  });
 }
