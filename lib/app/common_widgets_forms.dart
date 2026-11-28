@@ -295,42 +295,50 @@ Future<T> runWithLoadingDialog<T>({
   final resolvedMessage =
       message ?? AppLocalizations.of(context).commonProcessing;
   final navigator = Navigator.of(context, rootNavigator: true);
-  var dialogOpen = true;
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      useRootNavigator: true,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: <Widget>[
-              const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.6),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: progressMessage == null
-                    ? Text(resolvedMessage)
-                    : ValueListenableBuilder<String>(
-                        valueListenable: progressMessage,
-                        builder: (context, value, _) => Text(value),
-                      ),
-              ),
-            ],
-          ),
+  final route = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: <Widget>[
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.6),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: progressMessage == null
+                  ? Text(resolvedMessage)
+                  : ValueListenableBuilder<String>(
+                      valueListenable: progressMessage,
+                      builder: (context, value, _) => Text(value),
+                    ),
+            ),
+          ],
         ),
       ),
-    ).whenComplete(() => dialogOpen = false),
+    ),
   );
+  final pushed = navigator.push<void>(route);
   try {
     return await task();
   } finally {
-    if (dialogOpen && navigator.mounted) {
-      navigator.pop();
+    // 按路由身份关闭本次 loading：期间若有其它入口推入了页面，不能用
+    // `navigator.pop()` 把别人的路由弹掉（分享/小组件入口会触发这种竞争）。
+    // 任务极快时 pushed 可能还没把 route 标为 active，等它注册后再关。
+    if (route.isActive) {
+      navigator.removeRoute(route);
+    } else {
+      unawaited(
+        pushed.whenComplete(() {
+          if (route.isActive) {
+            navigator.removeRoute(route);
+          }
+        }),
+      );
     }
   }
 }

@@ -258,6 +258,59 @@ void main() {
     expect(controller.accountBalance(account), -500);
   });
 
+  testWidgets('余额调整后再改账户字段不会被自动保存回写旧余额', (tester) async {
+    final controller = await makeController();
+    final account = Account(
+      id: 'balance-rebase-account',
+      bookId: controller.activeBook.id,
+      name: '现金',
+      type: AccountType.cash,
+      groupId: null,
+      initialBalance: 0,
+      iconCode: 'wallet',
+      note: '',
+      includeInAssets: true,
+      hidden: false,
+      currencyCode: controller.activeBook.baseCurrencyCode,
+    );
+    expect(await controller.addAccountDraft(account), isTrue);
+    await tester.binding.setSurfaceSize(const Size(460, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(home: AccountDetailPage(account: account)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('调整余额'));
+    await tester.pumpAndSettle();
+    for (final key in <String>['2', '5', '0']) {
+      await tester.tap(find.byKey(Key('number_key_$key')));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(const Key('number_pad_ok')));
+    await tester.pumpAndSettle();
+    // 不生成交易，只改初始余额。
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(controller.accounts.single.initialBalance, 250);
+
+    // 任意字段自动保存后，校正仍应保留。
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.accounts.single.initialBalance,
+      250,
+      reason: '账户详情的自动保存不得用草稿里的旧 initialBalance 覆盖余额命令',
+    );
+    expect(controller.accountBalance(controller.accounts.single), 250);
+  });
+
   testWidgets('资产背景入口位于资产操作菜单的显示设置中', (WidgetTester tester) async {
     await pumpApp(tester);
 

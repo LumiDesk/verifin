@@ -680,6 +680,19 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       }
     } else {
       controller.rebaseAccountBalance(account, amount);
+      // 余额命令改的是 Controller 的 initialBalance；草稿必须同步，
+      // 否则后续任意自动保存（图标/开关/备注）会带着旧余额把校正覆盖掉。
+      final updated = controller.accounts.firstWhere(
+        (item) => item.id == account.id,
+        orElse: () => account,
+      );
+      if (mounted) {
+        setState(() {
+          _draftAccount = _draftAccount.copyWith(
+            initialBalance: updated.initialBalance,
+          );
+        });
+      }
       VeriHaptics.commit();
     }
   }
@@ -902,14 +915,17 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<void> _pickAccountGroup(Account account) async {
     final controller = VeriFinScope.of(context);
     final groups = controller.accountGroups;
-    final values = <String>['ungrouped', ...groups.map((group) => group.id)];
+    final values = <String>[
+      ungroupedAccountGroupId,
+      ...groups.map((group) => group.id),
+    ];
     final selected = await showOptionSheet<String>(
       context: context,
       title: AppLocalizations.of(context).accountGroupPickerTitle,
       values: values,
-      selected: account.groupId ?? 'ungrouped',
+      selected: account.groupId ?? ungroupedAccountGroupId,
       labelOf: (value) {
-        if (value == 'ungrouped') {
+        if (value == ungroupedAccountGroupId) {
           return AppLocalizations.of(context).assetsUngrouped;
         }
         return groups.firstWhere((group) => group.id == value).name;
@@ -923,7 +939,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   Future<bool> _save() async {
     final controller = VeriFinScope.of(context);
     final account = _draftAccount;
+    // initialBalance 只由「调整余额」命令维护；普通字段自动保存若携带草稿里的
+    // 旧值，会把刚完成的校正覆盖回去。这里始终以已落库账户为准。
+    final persisted = controller.accounts.firstWhere(
+      (item) => item.id == account.id,
+      orElse: () => account,
+    );
     final normalized = account.copyWith(
+      initialBalance: persisted.initialBalance,
       cardLast4: account.type.supportsCardLast4 ? account.cardLast4 : '',
       cardNumber: account.type.supportsCardLast4 ? account.cardNumber : '',
       clearCreditLimit: !account.type.supportsCredit,
@@ -1276,10 +1299,11 @@ class _CreditSummaryCard extends StatelessWidget {
             _CreditStat(
               label: l10n.currentBillLabel,
               value: formatUserMoney(
-                billingCycleExpense(
+                billingCycleExpenseInAccountCurrency(
                   entries,
                   account.id,
                   currentBillingCycle(statementDay, DateTime.now()),
+                  account.currencyCode,
                 ),
                 account.currencyCode,
               ),

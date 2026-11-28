@@ -142,49 +142,6 @@ Map<String, List<double>> accountMonthlyBalanceSeriesBatch(
   return result;
 }
 
-/// 今年逐月净资产:基线包含往年全部流水,净资产保留正负号。
-
-List<double> monthlyNetAssetSeries(
-  List<Account> accounts,
-  List<LedgerEntry> entries,
-) {
-  final visibleAccounts = accounts
-      .where((account) => account.includeInAssets && !account.hidden)
-      .toList();
-  if (visibleAccounts.isEmpty) {
-    return List<double>.filled(12, 0);
-  }
-  final now = DateTime.now();
-  final yearStart = DateTime(now.year);
-  var baseline = visibleAccounts.fold<double>(
-    0,
-    (sum, account) => sum + account.initialBalance,
-  );
-  final monthlyDeltas = List<double>.filled(12, 0);
-  for (final entry in entries) {
-    var delta = 0.0;
-    for (final account in visibleAccounts) {
-      delta += accountDeltaForEntry(entry, account.id);
-    }
-    if (delta == 0) {
-      continue;
-    }
-    final effectDate = accountEffectDate(entry);
-    if (effectDate.isBefore(yearStart)) {
-      baseline += delta;
-    } else if (effectDate.year == now.year) {
-      monthlyDeltas[effectDate.month - 1] += delta;
-    }
-  }
-  final values = List<double>.filled(12, 0);
-  var runningTotal = baseline;
-  for (var month = 0; month < 12; month += 1) {
-    runningTotal += monthlyDeltas[month];
-    values[month] = runningTotal;
-  }
-  return values;
-}
-
 /// 余额类序列的纵轴刻度:范围取序列实际的 [min, max](含 0)。
 
 List<String> balanceAxisLabels(

@@ -20,7 +20,7 @@ RecurringRule _rule({
   type: type,
   amount: 100,
   categoryId: 'dining',
-  accountId: 'cash',
+  accountId: '',
   note: '房租',
   frequency: freq,
   startDate: start,
@@ -169,6 +169,28 @@ void main() {
       DateTime(2027, 2, 28),
       DateTime(2028, 2, 29),
     ]);
+  });
+
+  test('周期规则不能引用不存在的账户', () async {
+    final controller = await makeController();
+    final rule = RecurringRule(
+      id: 'ghost-rule',
+      bookId: controller.activeBook.id,
+      type: EntryType.expense,
+      amount: 100,
+      currencyCode: controller.activeBook.baseCurrencyCode,
+      accountAmount: 100,
+      baseAmount: 100,
+      categoryId: 'dining',
+      accountId: 'ghost-account',
+      note: '',
+      frequency: RecurringFrequency.monthly,
+      startDate: DateTime(2026, 9, 1),
+      nextRunDate: DateTime(2026, 9, 1),
+    );
+    expect(await controller.saveRecurringRuleDraft(rule, isNew: true), isFalse);
+    expect(controller.recurringRules, isEmpty);
+    controller.dispose();
   });
 
   test('applyDueRecurring 补记交易并推进 nextRunDate', () async {

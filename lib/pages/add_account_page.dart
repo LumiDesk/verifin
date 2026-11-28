@@ -15,7 +15,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
   final _noteController = TextEditingController();
   AccountType _type = AccountType.onlinePayment;
   String _iconCode = 'wallet';
-  String _groupId = 'ungrouped';
+  String _groupId = ungroupedAccountGroupId;
   String? _currencyCode;
   bool _iconManuallySelected = false;
   // 「后四位跟随完整卡号」开关，新账户默认打开。
@@ -27,6 +27,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
   int? _statementDay;
   int? _dueDay;
   bool _saved = false;
+  bool _saving = false;
   final EditorExitController _exitController = EditorExitController();
 
   @override
@@ -82,7 +83,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
                     showBack: true,
                     actions: <Widget>[
                       SaveHeaderAction(
-                        onPressed: _isDirty ? _saveAndExit : null,
+                        onPressed: _isDirty && !_saving ? _saveAndExit : null,
                       ),
                     ],
                   ),
@@ -230,6 +231,9 @@ class _AddAccountPageState extends State<AddAccountPage> {
       context: context,
       selected: _iconCode,
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() {
         _iconCode = selected;
@@ -280,21 +284,24 @@ class _AddAccountPageState extends State<AddAccountPage> {
   }
 
   Future<void> _pickAccountGroup(List<AccountGroup> groups) async {
-    final values = <String>['ungrouped', ...groups.map((group) => group.id)];
+    final values = <String>[
+      ungroupedAccountGroupId,
+      ...groups.map((group) => group.id),
+    ];
     final selected = await showOptionSheet<String>(
       context: context,
       title: AppLocalizations.of(context).accountGroupPickerTitle,
       values: values,
       selected: _groupId,
       labelOf: (value) {
-        if (value == 'ungrouped') {
+        if (value == ungroupedAccountGroupId) {
           return AppLocalizations.of(context).assetsUngrouped;
         }
         return groups
             .firstWhere(
               (group) => group.id == value,
               orElse: () => AccountGroup(
-                id: 'ungrouped',
+                id: ungroupedAccountGroupId,
                 bookId: defaultLedgerBookId,
                 name: AppLocalizations.of(context).assetsUngrouped,
                 sortOrder: 999,
@@ -303,20 +310,23 @@ class _AddAccountPageState extends State<AddAccountPage> {
             .name;
       },
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() => _groupId = selected);
     }
   }
 
   String _groupLabel(List<AccountGroup> groups) {
-    if (_groupId == 'ungrouped') {
+    if (_groupId == ungroupedAccountGroupId) {
       return AppLocalizations.of(context).assetsUngrouped;
     }
     return groups
         .firstWhere(
           (group) => group.id == _groupId,
           orElse: () => AccountGroup(
-            id: 'ungrouped',
+            id: ungroupedAccountGroupId,
             bookId: defaultLedgerBookId,
             name: AppLocalizations.of(context).assetsUngrouped,
             sortOrder: 999,
@@ -332,7 +342,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
             balanceChanged ||
             _type != AccountType.onlinePayment ||
             _iconCode != 'wallet' ||
-            _groupId != 'ungrouped' ||
+            _groupId != ungroupedAccountGroupId ||
             _currencyCode !=
                 VeriFinScope.of(context).activeBook.baseCurrencyCode ||
             _noteController.text.trim().isNotEmpty ||
@@ -408,9 +418,20 @@ class _AddAccountPageState extends State<AddAccountPage> {
   }
 
   Future<void> _saveAndExit() async {
-    if (await _save() && mounted) {
+    if (_saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    final saved = await _save();
+    if (!mounted) {
+      return;
+    }
+    if (saved) {
       setState(() => _saved = true);
       _exitController.exit();
+    } else {
+      // 失败/校验不通过时保留页面状态，允许修正后再次提交。
+      setState(() => _saving = false);
     }
   }
 
@@ -422,7 +443,7 @@ class _AddAccountPageState extends State<AddAccountPage> {
     final controller = VeriFinScope.of(context);
     final saved = await controller.addAccountDraft(
       Account(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: newEntityId('account'),
         bookId: controller.activeBook.id,
         name: _nameController.text.trim(),
         type: _type,

@@ -112,6 +112,45 @@ void main() {
     }
   });
 
+  test('附件写入不使用 SQLite 3.24+ 的 UPSERT 语法', () async {
+    final app = await openApp();
+    final repo = SqliteLedgerRepository(app);
+    await insertLegacyRow(app, id: 'legacy-1', entryId: 'e1', sortOrder: 0);
+
+    sqlLog.clear();
+    await repo.saveAttachments(<Attachment>[
+      const Attachment(id: 'legacy-1', entryId: 'e1', byteSize: 42),
+      const Attachment(id: 'new-1', entryId: 'e1', byteSize: 7),
+    ]);
+
+    final writes = sqlLog
+        .where(
+          (sql) =>
+              sql.contains('attachments') &&
+              (sql.contains('INSERT') || sql.contains('UPDATE')),
+        )
+        .toList();
+    expect(writes, isNotEmpty);
+    for (final sql in writes) {
+      expect(
+        sql.toUpperCase(),
+        isNot(contains('ON CONFLICT')),
+        reason:
+            'Android 7–9 的系统 SQLite 低于 3.24，UPSERT 会直接 syntax error；'
+            '必须使用 UPDATE-then-INSERT：$sql',
+      );
+    }
+    // 已存在行只更新元数据，旧的 data_url 仍要保留给迁移任务。
+    expect(
+      await repo.loadAttachmentDataUrl('legacy-1'),
+      startsWith('data:image/jpeg;base64,'),
+    );
+    expect((await repo.loadAttachments()).map((a) => a.id), <String>[
+      'legacy-1',
+      'new-1',
+    ]);
+  });
+
   test('迁移期按 id 读、列待迁移、清空 data_url', () async {
     final app = await openApp();
     final repo = SqliteLedgerRepository(app);

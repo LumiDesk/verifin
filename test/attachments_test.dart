@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/attachments/attachment_store.dart';
 import 'package:verifin/app/backup/backup_archive.dart';
 import 'package:verifin/app/models.dart';
 import 'package:verifin/local_storage/local_storage.dart';
@@ -53,14 +54,54 @@ void main() {
     controller.dispose();
   });
 
+  test('附件缩略图按 cacheWidth 降采样', () async {
+    final controller = await makeController();
+    controller.addEntry(_entry('e1', controller.activeBook.id));
+    await controller.addAttachment('e1', _bytesOf(_png));
+
+    final store = controller.attachmentStore;
+    final id = controller.attachmentsForEntry('e1').single.id;
+    final thumbnail = store.imageProviderFor(id, cacheWidth: 160);
+    expect(thumbnail, isA<ResizeImage>());
+    final resized = thumbnail as ResizeImage;
+    expect(resized.width, 160);
+    expect(resized.allowUpscaling, isFalse);
+    // 不传 cacheWidth 时保持原图（全屏查看需要原始分辨率）。
+    expect(store.imageProviderFor(id), isNot(isA<ResizeImage>()));
+  });
+
+  test('冷启动清理 backup_cache 中的临时文件', () async {
+    final root = await Directory.systemTemp.createTemp('verifin_cache_test');
+    addTearDown(() async {
+      if (await root.exists()) {
+        await root.delete(recursive: true);
+      }
+    });
+    final store = FileAttachmentStore(
+      root: Directory('${root.path}/attachments'),
+    );
+    final cache = await store.ensureCacheDirectory();
+    await File('${cache.path}/restore_123').writeAsString('plain');
+    await Directory('${cache.path}/unpacked').create();
+    await File('${cache.path}/unpacked/backup.json').writeAsString('{}');
+
+    await store.purgeCache();
+
+    expect(await cache.list().toList(), isEmpty);
+  });
+
   test('deleteEntry 级联删除其附件', () async {
     final controller = await makeController();
     controller.addEntry(_entry('e1', controller.activeBook.id));
     await controller.addAttachment('e1', _bytesOf(_img));
     expect(controller.attachmentCountForEntry('e1'), 1);
+    final id = controller.attachmentsForEntry('e1').single.id;
+    final store = controller.attachmentStore;
+    expect(store.existsSync(id), isTrue);
 
     await controller.deleteEntry('e1');
     expect(controller.attachmentCountForEntry('e1'), 0);
+    expect(store.existsSync(id), isFalse, reason: '删除交易后附件文件应立即可回收，不能等下次冷启动');
     controller.dispose();
   });
 

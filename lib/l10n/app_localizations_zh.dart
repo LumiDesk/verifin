@@ -156,6 +156,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonDelete => '删除';
 
   @override
+  String get commonExpand => '展开';
+
+  @override
+  String get commonCollapse => '收起';
+
+  @override
   String get commonBack => '返回';
 
   @override
@@ -3587,6 +3593,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get captureEntryFailedTitle => '识别失败';
 
   @override
+  String get captureEntryFailedMessage => '识别没有完成，请稍后重试。详情已写入软件日志。';
+
+  @override
   String get uploadingWebdav => '正在上传到 WebDAV...';
 
   @override
@@ -3705,6 +3714,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importPreviewTitle => '导入预览';
+
+  @override
+  String importDuplicatesTitle(int count) {
+    return '检测到 $count 笔疑似已导入';
+  }
+
+  @override
+  String get importDuplicatesHint =>
+      '这些交易与现有账目在日期、金额、账户、分类和备注上完全一致，已默认排除；如果确认是新消费，可点右侧「全部包含」。';
+
+  @override
+  String get importDuplicatesIncludeAll => '全部包含';
 
   @override
   String importPreviewTargetBook(String book) {
@@ -4071,6 +4092,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reminderTestFailed => '测试通知发送失败，请检查通知权限和系统后台限制后重试。';
+
+  @override
+  String get reminderScheduleFailed =>
+      '提醒设置已保存，但系统没有接受通知排程。请检查通知与精确闹钟权限，或先用「发送测试通知」确认。';
 
   @override
   String get cropAdjustHint => '调整图片位置';

@@ -1104,7 +1104,12 @@ class CreditCardBillTool extends AiQueryTool {
           : currentBillingCycle(card.statementDay!, ctx.now);
       final bill = cycle == null
           ? null
-          : billingCycleExpense(ctx.entries, card.id, cycle);
+          : billingCycleExpenseInAccountCurrency(
+              ctx.entries,
+              card.id,
+              cycle,
+              card.currencyCode,
+            );
       rows.add(<String>[
         card.name,
         if (ctx.currencyDisplay != MoneyCodeDisplay.none) card.currencyCode,

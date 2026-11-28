@@ -4,6 +4,7 @@ import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../app/account_icon_assets.dart';
+import '../app/id_generator.dart';
 import '../app/app_theme.dart';
 import '../app/auto_save.dart';
 import '../app/avatar_picker.dart';
@@ -122,7 +123,7 @@ class _AssetsPageState extends State<AssetsPage> {
     final visibleGroups = <AccountGroup>[
       ...groups,
       AccountGroup(
-        id: 'ungrouped',
+        id: ungroupedAccountGroupId,
         bookId: controller.activeBook.id,
         name: AppLocalizations.of(context).assetsUngrouped,
         sortOrder: 999,
@@ -705,7 +706,7 @@ class _AssetCoverPreset {
 }
 
 String _effectiveGroupId(Account account) {
-  return account.groupId ?? 'ungrouped';
+  return account.groupId ?? ungroupedAccountGroupId;
 }
 
 List<Account> _sortedAccounts(Iterable<Account> accounts) {

@@ -232,36 +232,15 @@ Future<AiEntryDraft?> _runCaptureParse(
   required Future<AiEntryDraft> Function() task,
 }) async {
   final l10n = AppLocalizations.of(context);
-  final rootNavigator = Navigator.of(context, rootNavigator: true);
-  // 识别中禁止返回/点穿，避免用户在等待中重复触发。进度弹窗随后由 rootNavigator.pop
-  // 关闭，故不 await（fire-and-forget）。
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(
-            children: <Widget>[
-              const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-              const SizedBox(width: 16),
-              Expanded(child: Text(l10n.captureEntryRecognizing)),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
+  final logger = VeriFinScope.of(context).logger;
   AiEntryDraft? draft;
   String? errorText;
   try {
-    draft = await task();
+    draft = await runWithLoadingDialog<AiEntryDraft>(
+      context: context,
+      message: l10n.captureEntryRecognizing,
+      task: task,
+    );
   } on AiEntryException catch (error) {
     errorText = switch (error.error) {
       AiEntryError.emptyResult => noResultText ?? l10n.aiEntryNoResult,
@@ -274,10 +253,10 @@ Future<AiEntryDraft?> _runCaptureParse(
     };
   } on AiException catch (error) {
     errorText = aiErrorMessage(l10n, error);
-  } catch (error) {
-    errorText = '$error';
-  } finally {
-    rootNavigator.pop();
+  } catch (error, stackTrace) {
+    // 未知异常不能把原始英文/平台错误直接弹给用户；原文只进本地日志。
+    logger?.error('分享识账失败', source: 'ai', error: error, stackTrace: stackTrace);
+    errorText = l10n.captureEntryFailedMessage;
   }
 
   if (errorText != null && context.mounted) {

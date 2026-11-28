@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../app/ai/ai_entry_parser.dart';
+import '../app/id_generator.dart';
 import '../app/app_theme.dart';
 import '../app/attachment_picker.dart';
 import '../app/category_suggest.dart';
@@ -126,8 +127,7 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   bool _saved = false;
   // 保存成功或确认丢弃后置真，让 PopScope 放行程序化返回。
   bool _allowPop = false;
-  late final String _entryId =
-      widget.draftEntry?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
+  late final String _entryId = widget.draftEntry?.id ?? newEntityId('entry');
   LedgerEntry? _initialEntryDraft;
   List<String>? _initialAttachmentIds;
   LedgerEntry? _savedResult;
@@ -2388,10 +2388,10 @@ class _EntryMetadataChip extends StatelessWidget {
       color: selected
           ? scheme.primary.withValues(alpha: 0.10)
           : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(veriRadiusChip),
       child: InkWell(
         key: chipKey,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(veriRadiusChip),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),

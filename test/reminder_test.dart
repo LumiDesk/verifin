@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/reminder/notification_scheduler.dart';
 import 'package:verifin/app/reminder/reminder_settings.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
 import 'package:verifin/local_storage/local_storage.dart';
@@ -44,6 +45,14 @@ void main() {
       final morning = DateTime(2026, 5, 1, 7, 0);
       expect(settings.nextFireTime(morning), DateTime(2026, 5, 1, 9, 0));
     });
+  });
+
+  test('不支持的平台调度返回 false 而不是静默成功', () async {
+    final scheduler = NotificationScheduler();
+    expect(
+      await scheduler.apply(const ReminderSettings(enabled: true)),
+      isFalse,
+    );
   });
 
   testWidgets('提醒设置页开关与时间持久化', (WidgetTester tester) async {

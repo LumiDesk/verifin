@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../app_version.dart';
 import '../app_theme.dart';
 import '../common_widgets.dart';
+import '../logging/app_logger.dart';
 import 'startup_coordinator.dart';
 import 'startup_error_sink.dart';
 
@@ -87,7 +89,7 @@ class _VeriFinBootstrapState extends State<VeriFinBootstrap> {
     setState(() {});
   }
 
-  void _retry() {
+  Future<void> _retry() async {
     if (_restarting) {
       return;
     }
@@ -96,6 +98,20 @@ class _VeriFinBootstrapState extends State<VeriFinBootstrap> {
     previous.removeListener(_handleCoordinatorChanged);
     previous.abandon();
     previous.dispose();
+    // 旧一轮可能还在打开数据库；等它真正释放后再开新一轮，避免 sqflite
+    // singleInstance 把同一个连接交给新会话、旧会话随后 close 掉它。
+    await previous.released.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
+    if (!mounted) {
+      return;
+    }
+    if (!previous.isReleased) {
+      // 旧任务仍未结束：不启动第二轮，保留失败页与重试按钮。
+      setState(() => _restarting = false);
+      return;
+    }
     widget.errors.info(
       'Startup: retrying after user request',
       source: 'startup',
@@ -229,7 +245,11 @@ class _StartupPageState extends State<_StartupPage> {
       l10n,
       coordinator.failedStage ?? coordinator.stage,
     );
-    final databaseFailure = coordinator.failedStage == StartupStage.database;
+    // 表损坏/索引损坏可能在 controller 阶段才由 sqflite 抛出；同样要展示
+    // 「数据可能还在，别清数据」的数据库文案，而不只是通用启动失败。
+    final databaseFailure =
+        coordinator.failedStage == StartupStage.database ||
+        coordinator.error is DatabaseException;
 
     final title = failed
         ? (databaseFailure ? l10n.dbErrorTitle : l10n.startupFailedTitle)
@@ -348,7 +368,7 @@ class _StartupPageState extends State<_StartupPage> {
     final error = coordinator.error;
     final buffer = StringBuffer('stage: ${coordinator.failedStage?.name}');
     if (error != null) {
-      buffer.write('\n$error');
+      buffer.write('\n${redactErrorForLog('$error')}');
     }
     final stack = coordinator.errorStack;
     if (stack != null) {

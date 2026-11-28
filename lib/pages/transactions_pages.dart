@@ -1052,6 +1052,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
         _ => controller.tagById(value)?.label ?? l10n.unknownTag,
       },
     );
+    if (!mounted) {
+      return;
+    }
     if (selected != null) {
       setState(() {
         _selectedTagId = selected == _allFilterValue ? null : selected;

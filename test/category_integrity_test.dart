@@ -332,7 +332,7 @@ void main() {
       expect(labels, hasLength(2));
     });
 
-    test('空分类只治收/支：转账缺「转账」分类时保持空串、不误入「未分类」', () async {
+    test('转账缺「转账」分类时补齐分类并修正空分类，不误入「未分类」', () async {
       final controller = await _controllerWith(
         // 只有支出分类、没有任何转账分类（非空列表避免触发默认分类播种）。
         categories: <Category>[
@@ -359,12 +359,13 @@ void main() {
         ],
       );
       final transfer = controller.entries.firstWhere((e) => e.id == 't2');
-      expect(transfer.categoryId, isEmpty);
-      expect(
-        controller.categories.any((c) => c.type == EntryType.transfer),
-        isFalse,
-        reason: '不该为转账凭空创建「未分类」或转账分类',
-      );
+      expect(transfer.categoryId, isNotEmpty);
+      final transferCategories = controller.categories
+          .where((c) => c.type == EntryType.transfer)
+          .toList();
+      expect(transferCategories, hasLength(1));
+      expect(transfer.categoryId, transferCategories.single.id);
+      expect(transferCategories.single.label, '转出');
     });
   });
 

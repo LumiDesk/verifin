@@ -64,6 +64,26 @@ void main() {
     expect(restored.records.single.stack, isNull);
   });
 
+  test('落库异常不把 SQL 参数与账目原文写进日志', () {
+    final store = LocalKeyValueStore();
+    final logger = AppLogger(store);
+    final error = StateError(
+      "DatabaseException(UNIQUE constraint failed) sql "
+      "'INSERT INTO entries (note, amount, card_number) VALUES (?, ?, ?)' "
+      "args [午饭, 25.5, 6222020202020202]",
+    );
+
+    logger.error('数据保存失败', source: 'persist', error: error);
+
+    final message = logger.records.single.message;
+    expect(message, contains('数据保存失败'));
+    expect(message, contains('UNIQUE constraint failed'));
+    expect(message, isNot(contains('午饭')));
+    expect(message, isNot(contains('25.5')));
+    expect(message, isNot(contains('6222020202020202')));
+    expect(message, contains('sql redacted'));
+  });
+
   test('超过上限时丢弃最旧记录', () {
     final store = LocalKeyValueStore();
     final logger = AppLogger(store);

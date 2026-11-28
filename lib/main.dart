@@ -66,7 +66,6 @@ Future<void> main() async {
         // runZonedGuarded 兜底：logger 尚未创建时（极早期崩溃）记录到启动缓冲，
         // 存储就绪后自动补进软件日志。
         errors.recordUncaught(error, stack);
-        debugPrint('Uncaught zone error: $error');
       },
     ),
   );
@@ -110,9 +109,12 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
     AppSecurityBridge.setSecureFlag(_controller.appLockEnabled);
     // 记账提醒：配置变化时重排本地通知，开屏按当前配置对齐一次。
     _controller.onReminderChanged = _handleReminderChanged;
-    _notifications.apply(
-      _controller.reminderSettings,
-      l10n: l10nForPreference(_controller.localePreference),
+    unawaited(
+      _notifications.apply(
+        _controller.reminderSettings,
+        l10n: l10nForPreference(_controller.localePreference),
+        logger: _controller.logger,
+      ),
     );
     BackupCoordinator.maybeBackupOnOpen(_controller);
     // 打开应用时刷新桌面小组件：这里强制推一次，保证用户之后新添加的实例
@@ -172,10 +174,28 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
   }
 
   void _handleReminderChanged(ReminderSettings settings) {
-    _notifications.apply(
+    unawaited(_applyReminderSettings(settings));
+  }
+
+  Future<void> _applyReminderSettings(ReminderSettings settings) async {
+    final l10n = l10nForPreference(_controller.localePreference);
+    final applied = await _notifications.apply(
       settings,
-      l10n: l10nForPreference(_controller.localePreference),
+      l10n: l10n,
+      logger: _controller.logger,
     );
+    if (!mounted) {
+      return;
+    }
+    if (!applied) {
+      await _feedbackController.showMessage(
+        message: l10n.reminderScheduleFailed,
+        tone: VeriFeedbackTone.error,
+        duration: VeriFeedbackDuration.long,
+        priority: VeriFeedbackPriority.high,
+        dedupeKey: 'reminder-schedule-failed',
+      );
+    }
   }
 
   Future<void> _postDueRecurringAndRefresh() async {
@@ -195,9 +215,12 @@ class _VeriFinAppState extends State<VeriFinApp> with WidgetsBindingObserver {
       // 一旦某次因 Doze / force-stop / 重启 / 时区变化断掉，就再也不会自愈。只在
       // 冷启动重排会漏掉「常驻后台、只热恢复」的用户；apply 幂等（先 cancel 再排），
       // 每次回前台对齐一次能把断掉的链重新排上。
-      _notifications.apply(
-        _controller.reminderSettings,
-        l10n: l10nForPreference(_controller.localePreference),
+      unawaited(
+        _notifications.apply(
+          _controller.reminderSettings,
+          l10n: l10nForPreference(_controller.localePreference),
+          logger: _controller.logger,
+        ),
       );
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {

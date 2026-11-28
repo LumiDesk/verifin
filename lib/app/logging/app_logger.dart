@@ -21,6 +21,23 @@ enum AppLogLevel {
   }
 }
 
+/// 清洗要写入日志的异常文本。
+///
+/// sqflite 的原生异常会把完整 SQL 与参数拼进 `toString()`：
+/// `DatabaseException(...) sql 'INSERT INTO ...' args [备注, 25.5, 6222...]`。
+/// 参数里是整行账目甚至卡号，不能进设备日志。这里只保留异常类型与首行信息，
+/// 把 `sql '...' args [...]` 整段替换成占位符；同时限制单条错误的最大长度。
+String redactErrorForLog(String text) {
+  var redacted = text.replaceFirst(
+    RegExp(r"\s+sql\s+'[\s\S]*'(?:\s+args\s+\[[\s\S]*\])?\s*$"),
+    ' [sql redacted]',
+  );
+  if (redacted.length > 2000) {
+    redacted = '${redacted.substring(0, 2000)}…';
+  }
+  return redacted;
+}
+
 /// 一条软件日志记录：时间、级别、来源、消息。
 @immutable
 class AppLogRecord {
@@ -106,6 +123,10 @@ class AppLogger extends ChangeNotifier {
       log(AppLogLevel.warning, message, source: source);
 
   /// 记录一条错误；可附带原始异常对象（会拼接到消息末尾）。
+  ///
+  /// sqflite 的异常字符串会带 `sql '...' args [...]`，其中包含整行账目
+  /// （备注、金额、卡号等）。日志必须经过 [redactErrorForLog] 清洗，不能把
+  /// 敏感原文写进设备日志。
   void error(
     String message, {
     String? source,
@@ -113,7 +134,12 @@ class AppLogger extends ChangeNotifier {
     StackTrace? stackTrace,
   }) {
     final text = error == null ? message : '$message: $error';
-    log(AppLogLevel.error, text, source: source, stackTrace: stackTrace);
+    log(
+      AppLogLevel.error,
+      error == null ? text : redactErrorForLog(text),
+      source: source,
+      stackTrace: stackTrace,
+    );
   }
 
   void log(

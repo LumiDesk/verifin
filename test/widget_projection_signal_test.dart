@@ -81,6 +81,38 @@ void main() {
     );
     final rateId = controller.exchangeRates.first.id;
     await signals('删除汇率', () => controller.deleteExchangeRate(rateId));
+    await signals(
+      '导入账单',
+      () => controller.applyImportEntries(
+        entries: <LedgerEntry>[expense(controller)],
+        candidateAccounts: const <Account>[],
+        candidateCategories: const <Category>[],
+      ),
+    );
+    await signals(
+      '新建周期规则',
+      () => controller.saveRecurringRuleDraft(
+        RecurringRule(
+          id: 'rule-signal',
+          bookId: controller.activeBook.id,
+          type: EntryType.expense,
+          amount: 10,
+          currencyCode: controller.activeBook.baseCurrencyCode,
+          accountAmount: 10,
+          baseAmount: 10,
+          categoryId: 'dining',
+          accountId: 'cash',
+          note: '',
+          frequency: RecurringFrequency.monthly,
+          startDate: DateTime(2026, 9, 1),
+          nextRunDate: DateTime(2026, 9, 1),
+        ),
+        isNew: true,
+      ),
+    );
+    await signals('恢复备份', () async {
+      await controller.importDataJson(controller.exportDataJson());
+    });
   });
 
   test('不参与投影的变化不通知', () async {

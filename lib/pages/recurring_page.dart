@@ -4,6 +4,7 @@ import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/id_generator.dart';
 import '../app/auto_save.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_catalog.dart';
@@ -353,7 +354,8 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
     } else {
       _type = EntryType.expense;
       _amount = 0;
-      _categoryId = controller.categoriesForType(EntryType.expense).first.id;
+      final expenseCategories = controller.categoriesForType(EntryType.expense);
+      _categoryId = expenseCategories.isEmpty ? '' : expenseCategories.first.id;
       _accountId = controller.accounts.isEmpty
           ? ''
           : controller.accounts.first.id;
@@ -510,7 +512,7 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
                     ),
                   if (!editing)
                     SaveHeaderAction(
-                      onPressed: _isDirty && _canSave(accounts)
+                      onPressed: _isDirty && _canSave(accounts) && !_saving
                           ? _saveAndExit
                           : null,
                     ),
@@ -531,7 +533,10 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
                 onChanged: (type) {
                   _change(() {
                     _type = type;
-                    _categoryId = controller.categoriesForType(_type).first.id;
+                    final typeCategories = controller.categoriesForType(_type);
+                    _categoryId = typeCategories.isEmpty
+                        ? ''
+                        : typeCategories.first.id;
                     if (_type == EntryType.transfer) {
                       _currencyTouched = false;
                     }
@@ -1039,11 +1044,22 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
   );
 
   bool get _isDirty => _initialized && _draftSnapshot != _initialDraft;
+  bool _saving = false;
 
   Future<void> _saveAndExit() async {
-    if (await _save() && mounted) {
+    if (_saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    final saved = await _save();
+    if (!mounted) {
+      return;
+    }
+    if (saved) {
       setState(() => _initialDraft = _draftSnapshot);
       Navigator.of(context).pop();
+    } else {
+      setState(() => _saving = false);
     }
   }
 
@@ -1052,7 +1068,7 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
     final existing = widget.rule;
     final draft = existing == null
         ? RecurringRule(
-            id: 'recur_${DateTime.now().microsecondsSinceEpoch}',
+            id: newEntityId('recur'),
             bookId: controller.activeBook.id,
             type: _type,
             amount: normalizeCurrencyAmount(_amount, _currencyCode),

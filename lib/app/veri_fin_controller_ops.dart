@@ -443,6 +443,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     _recurringRules
       ..clear()
       ..addAll(next);
+    _markWidgetProjectionChanged();
     notifyListeners();
     return true;
   }
@@ -465,7 +466,15 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     if (!CurrencyCatalog.isSupported(rule.currencyCode) ||
         !positive(rule.amount) ||
         rule.accountId.isEmpty && rule.accountAmount != null ||
-        rule.accountId.isNotEmpty && !positive(rule.accountAmount)) {
+        rule.accountId.isNotEmpty && !positive(rule.accountAmount) ||
+        rule.accountId.isNotEmpty && account == null ||
+        rule.toAccountId?.isNotEmpty == true && toAccount == null ||
+        rule.categoryId.isNotEmpty &&
+            !_categories.any(
+              (category) =>
+                  category.id == rule.categoryId &&
+                  category.bookId == rule.bookId,
+            )) {
       return false;
     }
     if (rule.type == EntryType.transfer) {
@@ -2190,9 +2199,12 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       if (current.type != EntryType.expense) {
         continue;
       }
-      final refundedBaseAmount = (settledByExpense[current.id] ?? 0)
-          .clamp(0.0, current.baseAmount)
-          .toDouble();
+      final refundedBaseAmount = normalizeCurrencyAmount(
+        (settledByExpense[current.id] ?? 0)
+            .clamp(0.0, current.baseAmount)
+            .toDouble(),
+        book.baseCurrencyCode,
+      );
       nextEntries[i] = current.copyWith(refundedBaseAmount: refundedBaseAmount);
     }
     final aggregateEntries = nextEntries
@@ -2442,6 +2454,39 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     );
   }
 
+  /// [parsePlatformImport] 的后台 isolate 版本：供导入页使用。
+  ///
+  /// 解析本身是纯函数，入参只有字节与模型列表；放在 UI isolate 上会在
+  /// GBK/UTF-16 解码、xlsx 解压和逐行正则时冻结页面。测试与小数据仍可直接用
+  /// 同步版本，避免在 widget fake-async 里等待真实 isolate。
+  Future<ImportPlan> parsePlatformImportAsync(
+    ImportPlatform platform,
+    Uint8List bytes, {
+    Map<String, double> rateOverrides = const <String, double>{},
+  }) {
+    final bookId = _activeBookId;
+    final existingAccounts = accounts;
+    final existingCategories = categories;
+    final now = DateTime.now();
+    final baseCurrencyCode = activeBook.baseCurrencyCode;
+    final rates = exchangeRates;
+    final seedEnglish = _seedEnglish;
+    return Isolate.run(
+      () => buildPlatformImportPlan(
+        platform: platform,
+        bytes: bytes,
+        bookId: bookId,
+        existingAccounts: existingAccounts,
+        existingCategories: existingCategories,
+        now: now,
+        baseCurrencyCode: baseCurrencyCode,
+        exchangeRates: rates,
+        rateOverrides: rateOverrides,
+        seedEnglish: seedEnglish,
+      ),
+    );
+  }
+
   /// 落库用户在导入预览页确认（可能已筛选/编辑）的交易子集。
   /// [candidateAccounts]/[candidateCategories] 为解析计划里待新建的账户/分类，
   /// 这里只创建被保留交易**实际引用到**、且当前尚不存在的那些，避免建出用不上的
@@ -2625,6 +2670,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       await _collectAttachmentOrphans();
       return false;
     }
+    _markWidgetProjectionChanged();
     notifyListeners();
     // 导入也新增了交易：触发自动备份与小组件刷新，与手动记账一致。
     onEntryAdded?.call();
@@ -3286,6 +3332,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final nextAttachments = _attachments
         .where((attachment) => !removeIds.contains(attachment.entryId))
         .toList();
+    final removedAttachmentIds = _attachments
+        .where((attachment) => removeIds.contains(attachment.entryId))
+        .map((attachment) => attachment.id)
+        .toList(growable: false);
     final saved = await _runTrackedWrite(
       () => _repository.saveEntryAggregate(
         entries: nextEntries,
@@ -3301,6 +3351,19 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     _attachments
       ..clear()
       ..addAll(nextAttachments);
+    if (removedAttachmentIds.isNotEmpty) {
+      try {
+        await _attachmentStore.deleteMany(removedAttachmentIds);
+      } catch (error, stackTrace) {
+        // 元数据已删；文件删除失败由下次冷启动的孤儿回收兜底。
+        _logger?.error(
+          '删除交易附件文件失败',
+          source: 'attachments',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
     _markWidgetProjectionChanged();
     notifyListeners();
     return true;
@@ -3617,6 +3680,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final nextAttachments = _attachments
         .where((attachment) => !removeIds.contains(attachment.entryId))
         .toList();
+    final removedAttachmentIds = _attachments
+        .where((attachment) => removeIds.contains(attachment.entryId))
+        .map((attachment) => attachment.id)
+        .toList(growable: false);
     final nextOrders = <String, List<String>>{
       for (final entry in _assetAccountOrders.entries)
         entry.key: entry.value.where((id) => id != accountId).toList(),
@@ -3656,6 +3723,18 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     _defaultAccountIds
       ..clear()
       ..addAll(nextDefaults);
+    if (removedAttachmentIds.isNotEmpty) {
+      try {
+        await _attachmentStore.deleteMany(removedAttachmentIds);
+      } catch (error, stackTrace) {
+        _logger?.error(
+          '删除账户附件文件失败',
+          source: 'attachments',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
     await _persistAccountDeletionPreferences();
     _markWidgetProjectionChanged();
     notifyListeners();
@@ -3689,7 +3768,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     String note = '余额调整',
   }) {
     final currentBalance = accountBalance(account);
-    final difference = targetBalance - currentBalance;
+    final difference = normalizeCurrencyAmount(
+      targetBalance - currentBalance,
+      account.currencyCode,
+    );
     if (isZeroCurrencyAmount(difference, account.currencyCode)) {
       return false;
     }
@@ -4360,7 +4442,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     final nextAccounts = <Account>[
       for (final account in _accounts)
         account.groupId == groupId
-            ? account.copyWith(groupId: 'ungrouped')
+            ? account.copyWith(groupId: ungroupedAccountGroupId)
             : account,
     ];
     final saved = await _runTrackedWrite(
@@ -5108,6 +5190,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       // 退款自愈：把导入数据里的旧标量退款迁成关联退款条目并重算净额缓存。
       _syncRefundData();
       _healTagData();
+      _healRecurringRules();
       final saved = await _runTrackedWrite(
         () => _repository.replaceAllLedgerData(_ledgerDataSnapshot()),
       );
@@ -5220,6 +5303,10 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     }
     themePreferenceListenable.value = _themePreference;
     themeColorPreferenceListenable.value = _themeColorPreference;
+    // 恢复后旧账本的附件文件已不被任何元数据引用，立即回收，
+    // 不把可恢复的图片留到下次冷启动。
+    await _collectAttachmentOrphans();
+    _markWidgetProjectionChanged();
     notifyListeners();
   }
 

@@ -1658,7 +1658,7 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
       // 先只解析、不落库，进入导入预览页让用户核对 / 排除 / 编辑后再确认。
-      var plan = controller.parsePlatformImport(platform, bytes);
+      var plan = await controller.parsePlatformImportAsync(platform, bytes);
       if (!context.mounted) {
         return;
       }
@@ -1671,11 +1671,14 @@ class _DataManagementPageState extends State<DataManagementPage> {
         return;
       }
       if (rateOverrides.isNotEmpty) {
-        plan = controller.parsePlatformImport(
+        plan = await controller.parsePlatformImportAsync(
           platform,
           bytes,
           rateOverrides: rateOverrides,
         );
+        if (!context.mounted) {
+          return;
+        }
       }
       // 既无交易、也无可创建账户（Tally 携带余额的账户）时才算空。
       if (plan.importedCount == 0 && plan.standaloneAccountIds.isEmpty) {

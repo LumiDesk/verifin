@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/backup/import/duplicate_detector.dart';
 import 'package:verifin/app/backup/payment_import.dart';
 import 'package:verifin/app/models.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
@@ -95,6 +96,31 @@ Future<_Holder> _openPreview(
 void main() {
   useTestDatabases();
 
+  test('重复导入检测按日期/金额/账户/分类/备注比对', () {
+    LedgerEntry entry(String id, {String note = '午饭'}) => LedgerEntry(
+      id: id,
+      bookId: 'default',
+      type: EntryType.expense,
+      amount: 12.5,
+      categoryId: 'dining',
+      accountId: 'cash',
+      note: note,
+      occurredAt: DateTime(2026, 2, 1, 12, 30),
+    );
+
+    final duplicates = findDuplicateImportEntryIds(
+      imported: <LedgerEntry>[
+        entry('new-1'),
+        entry('new-2', note: '打车'),
+      ],
+      existing: <LedgerEntry>[entry('old-1')],
+      accountNames: const <String, String>{'cash': '现金'},
+      categoryLabels: const <String, String>{'dining': '餐饮'},
+    );
+
+    expect(duplicates, <String>{'new-1'});
+  });
+
   group('parsePlatformImport（只解析不落库）', () {
     test('解析返回计划但不修改账本', () async {
       final controller = await makeController();
@@ -113,6 +139,24 @@ void main() {
       expect(controller.entries.length, beforeEntries);
       expect(controller.accounts.length, beforeAccounts);
     });
+  });
+
+  test('后台 isolate 解析与同步解析结果一致', () async {
+    final controller = await makeController();
+    final sync = controller.parsePlatformImport(
+      ImportPlatform.csvTemplate,
+      _csvBytes(_csv),
+    );
+    final asyncPlan = await controller.parsePlatformImportAsync(
+      ImportPlatform.csvTemplate,
+      _csvBytes(_csv),
+    );
+    expect(asyncPlan.entries.length, sync.entries.length);
+    expect(
+      asyncPlan.newAccounts.map((a) => a.name),
+      sync.newAccounts.map((a) => a.name),
+    );
+    expect(asyncPlan.importedCount, sync.importedCount);
   });
 
   group('applyImportEntries（落库被引用子集）', () {
@@ -413,6 +457,61 @@ void main() {
         holder.result!.entries.every((e) => e.accountId == 'cash1'),
         isTrue,
       );
+    });
+
+    testWidgets('同一账单再次导入时默认排除疑似重复交易', (tester) async {
+      final controller = await makeController();
+      final plan = controller.parsePlatformImport(
+        ImportPlatform.csvTemplate,
+        _csvBytes(_csv),
+      );
+      final applied = await controller.applyImportEntries(
+        entries: plan.entries,
+        candidateAccounts: plan.newAccounts,
+        candidateCategories: plan.newCategories,
+      );
+      expect(applied, isTrue);
+
+      await _openPreview(tester, controller, plan);
+
+      expect(find.textContaining('疑似已导入'), findsOneWidget);
+      // 两笔都默认排除，确认按钮应显示「未选择」而不是可导入 2 笔。
+      expect(find.text('确认导入（2）'), findsNothing);
+    });
+
+    testWidgets('异币种账户不出现在映射候选里', (tester) async {
+      final controller = await makeController();
+      final cash = Account(
+        id: 'cash1',
+        bookId: controller.activeBook.id,
+        name: '现金',
+        type: AccountType.cash,
+        groupId: null,
+        initialBalance: 0,
+        iconCode: 'wallet',
+        note: '',
+        includeInAssets: true,
+        hidden: false,
+        currencyCode: controller.activeBook.baseCurrencyCode,
+      );
+      controller.addAccount(cash);
+      final plan = controller.parsePlatformImport(
+        ImportPlatform.csvTemplate,
+        _csvBytes(
+          '日期,类型,金额,分类,账户,转入账户,备注,币种,账户金额,本位币金额,账户币种\n'
+          '2026-02-01,支出,10,测试餐饮,美元钱包,,a,USD,10,72,USD\n',
+        ),
+      );
+      expect(plan.newAccounts.single.currencyCode, 'USD');
+
+      await _openPreview(tester, controller, plan);
+      await tester.tap(find.text('导入账户'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.unfold_more));
+      await tester.pumpAndSettle();
+
+      expect(find.text('现金'), findsNothing, reason: 'CNY 账户不能承接 USD 计划里的原币金额');
+      expect(find.text('新建此账户'), findsOneWidget);
     });
 
     testWidgets('缺失分类兜底「未分类」：分类映射区默认展开、可整体映射到现有分类', (tester) async {
