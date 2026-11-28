@@ -101,8 +101,8 @@ mixin _ControllerState on ChangeNotifier {
   List<AccountGroup>? _accountGroupsView;
   List<Category>? _categoriesView;
   List<ExchangeRate>? _exchangeRatesView;
-  Map<String, double>? _accountBalanceCache;
-  Map<String, double>? _balanceAfterEntryCache;
+  Map<String, int>? _accountBalanceCache;
+  Map<String, int>? _balanceAfterEntryCache;
 
   void _invalidateDerivedViews() {
     _entriesView = null;
@@ -123,10 +123,10 @@ mixin _ControllerState on ChangeNotifier {
 
   final List<Attachment> _attachments = <Attachment>[];
   final List<RecurringRule> _recurringRules = <RecurringRule>[];
-  final Map<String, double> _monthlyBudgets = <String, double>{};
-  final Map<String, double> _categoryBudgets = <String, double>{};
-  // 按日预算：每个账本一条「每日花销上限」，键为 bookId、值为金额（适用于每一天）。
-  final Map<String, double> _dailyBudgets = <String, double>{};
+  final Map<String, int> _monthlyBudgets = <String, int>{};
+  final Map<String, int> _categoryBudgets = <String, int>{};
+  // 按日预算：每个账本一条「每日花销上限」，键为 bookId、值为金额（minor unit 整数）。
+  final Map<String, int> _dailyBudgets = <String, int>{};
   // 默认付款账户：每个账本各存一个账户 id（键为 bookId）。设备本地偏好。
   final Map<String, String> _defaultAccountIds = <String, String>{};
   // 预算周期起始日：每个账本一个（键为 bookId，值 1–28），缺省 = 1（自然月）。
@@ -387,9 +387,9 @@ mixin _ControllerState on ChangeNotifier {
             attachments: const <Attachment>[],
             entries: const <LedgerEntry>[],
             recurringRules: const <RecurringRule>[],
-            monthlyBudgets: const <String, double>{},
-            categoryBudgets: const <String, double>{},
-            dailyBudgets: const <String, double>{},
+            monthlyBudgets: const <String, int>{},
+            categoryBudgets: const <String, int>{},
+            dailyBudgets: const <String, int>{},
           ),
         );
       } else {
@@ -772,16 +772,19 @@ mixin _ControllerState on ChangeNotifier {
       if (e.type == EntryType.expense &&
           e.refundedBaseAmount > 0 &&
           !expensesWithRefundEntry.contains(e.id)) {
-        final refundedBaseAmount = e.refundedBaseAmount
-            .clamp(0.0, e.baseAmount)
-            .toDouble();
+        final refundedBaseAmount = clampMinorUnits(
+          e.refundedBaseAmount,
+          0,
+          e.baseAmount,
+        );
         if (refundedBaseAmount <= 0 || e.baseAmount <= 0 || e.amount <= 0) {
           continue;
         }
-        final ratio = (refundedBaseAmount / e.baseAmount).clamp(0.0, 1.0);
-        final amount = normalizeCurrencyAmount(
-          e.amount * ratio,
-          e.currencyCode,
+        // 旧标量只记了「已退本位币金额」，按原支出三层金额比例拆回原币/账户币种。
+        final amount = proratedMinorUnits(
+          e.amount,
+          refundedBaseAmount,
+          e.baseAmount,
         );
         final account = _accounts
             .where(
@@ -791,9 +794,10 @@ mixin _ControllerState on ChangeNotifier {
             .firstOrNull;
         final accountAmount = e.accountAmount == null || account == null
             ? null
-            : normalizeCurrencyAmount(
-                e.accountAmount! * ratio,
-                account.currencyCode,
+            : proratedMinorUnits(
+                e.accountAmount!,
+                refundedBaseAmount,
+                e.baseAmount,
               );
         synthesized.add(
           LedgerEntry(
@@ -829,7 +833,7 @@ mixin _ControllerState on ChangeNotifier {
     Iterable<LedgerEntry> source,
   ) {
     final next = List<LedgerEntry>.of(source);
-    final settledByExpense = <String, double>{};
+    final settledByExpense = <String, int>{};
     for (final e in next) {
       if (e.type == EntryType.refund &&
           e.settledAt != null &&
@@ -841,20 +845,12 @@ mixin _ControllerState on ChangeNotifier {
     for (var i = 0; i < next.length; i++) {
       final e = next[i];
       if (e.type != EntryType.expense) continue;
-      final baseCode = _ledgerBooks
-          .where((book) => book.id == e.bookId)
-          .firstOrNull
-          ?.baseCurrencyCode;
-      var target = (settledByExpense[e.id] ?? 0)
-          .clamp(0.0, e.baseAmount)
-          .toDouble();
-      if (CurrencyCatalog.isSupported(baseCode)) {
-        target = normalizeCurrencyAmount(target, baseCode!);
-      }
-      final tolerance = CurrencyCatalog.isSupported(baseCode)
-          ? currencyAmountTolerance(baseCode!)
-          : 0.005;
-      if ((e.refundedBaseAmount - target).abs() >= tolerance) {
+      final target = clampMinorUnits(
+        settledByExpense[e.id] ?? 0,
+        0,
+        e.baseAmount,
+      );
+      if (e.refundedBaseAmount != target) {
         next[i] = e.copyWith(refundedBaseAmount: target);
       }
     }
@@ -1241,20 +1237,20 @@ mixin _ControllerState on ChangeNotifier {
 
   void _persistBudgets() {
     _trackWrite(
-      _repository.saveMonthlyBudgets(Map<String, double>.of(_monthlyBudgets)),
+      _repository.saveMonthlyBudgets(Map<String, int>.of(_monthlyBudgets)),
     );
     _markWidgetProjectionChanged();
   }
 
   void _persistCategoryBudgets() {
     _trackWrite(
-      _repository.saveCategoryBudgets(Map<String, double>.of(_categoryBudgets)),
+      _repository.saveCategoryBudgets(Map<String, int>.of(_categoryBudgets)),
     );
   }
 
   void _persistDailyBudgets() {
     _trackWrite(
-      _repository.saveDailyBudgets(Map<String, double>.of(_dailyBudgets)),
+      _repository.saveDailyBudgets(Map<String, int>.of(_dailyBudgets)),
     );
   }
 
@@ -1268,9 +1264,9 @@ mixin _ControllerState on ChangeNotifier {
     List<LedgerEntry>? entries,
     List<RecurringRule>? recurringRules,
     List<ExchangeRate>? exchangeRates,
-    Map<String, double>? monthlyBudgets,
-    Map<String, double>? categoryBudgets,
-    Map<String, double>? dailyBudgets,
+    Map<String, int>? monthlyBudgets,
+    Map<String, int>? categoryBudgets,
+    Map<String, int>? dailyBudgets,
   }) {
     return LedgerDataSnapshot(
       books: books ?? List<LedgerBook>.of(_ledgerBooks),
@@ -1281,10 +1277,9 @@ mixin _ControllerState on ChangeNotifier {
       attachments: attachments ?? List<Attachment>.of(_attachments),
       entries: entries ?? List<LedgerEntry>.of(_entries),
       recurringRules: recurringRules ?? List<RecurringRule>.of(_recurringRules),
-      monthlyBudgets: monthlyBudgets ?? Map<String, double>.of(_monthlyBudgets),
-      categoryBudgets:
-          categoryBudgets ?? Map<String, double>.of(_categoryBudgets),
-      dailyBudgets: dailyBudgets ?? Map<String, double>.of(_dailyBudgets),
+      monthlyBudgets: monthlyBudgets ?? Map<String, int>.of(_monthlyBudgets),
+      categoryBudgets: categoryBudgets ?? Map<String, int>.of(_categoryBudgets),
+      dailyBudgets: dailyBudgets ?? Map<String, int>.of(_dailyBudgets),
       exchangeRates: exchangeRates ?? List<ExchangeRate>.of(_exchangeRates),
     );
   }

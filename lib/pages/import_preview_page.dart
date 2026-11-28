@@ -126,7 +126,7 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
   /// 某待新建账户导入后的余额 = 初始余额 + 该账户在**当前保留且编辑后**的待导入交易
   /// 中的增量合计。只算保留交易，与落库（`applyImportEntries` 同样只加入保留交易）
   /// 结果一致——排除或改金额后此处会随之更新，不再一直显示来源原始余额。
-  double _accountResultingBalance(Account account) {
+  int _accountResultingBalance(Account account) {
     var balance = account.initialBalance;
     for (final entry in _entries) {
       if (!_isIncluded(entry)) {

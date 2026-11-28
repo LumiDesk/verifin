@@ -5,21 +5,19 @@ void main() {
   test('原币金额变化按既有结算比例缩放并遵循目标币种精度', () {
     expect(
       scaleDependentCurrencyAmount(
-        dependentAmount: 72.35,
-        previousOriginalAmount: 10,
-        nextOriginalAmount: 20,
-        targetCurrencyCode: 'CNY',
+        dependentAmount: 7235,
+        previousOriginalAmount: 1000,
+        nextOriginalAmount: 2000,
       ),
-      144.7,
+      14470,
     );
     expect(
       scaleDependentCurrencyAmount(
-        dependentAmount: 1.234,
-        previousOriginalAmount: 2,
-        nextOriginalAmount: 1,
-        targetCurrencyCode: 'KWD',
+        dependentAmount: 1234,
+        previousOriginalAmount: 2000,
+        nextOriginalAmount: 1000,
       ),
-      0.617,
+      617,
     );
   });
 
@@ -27,9 +25,8 @@ void main() {
     expect(
       scaleDependentCurrencyAmount(
         dependentAmount: null,
-        previousOriginalAmount: 10,
-        nextOriginalAmount: 20,
-        targetCurrencyCode: 'USD',
+        previousOriginalAmount: 1000,
+        nextOriginalAmount: 2000,
       ),
       isNull,
     );

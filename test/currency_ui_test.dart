@@ -193,9 +193,9 @@ void main() {
       id: 'eur-rule',
       bookId: controller.activeBook.id,
       type: EntryType.income,
-      amount: 10,
+      amount: 1000,
       currencyCode: 'EUR',
-      baseAmount: 78,
+      baseAmount: 7800,
       ratePolicy: RecurringRatePolicy.latestAvailable,
       categoryId: incomeCategory.id,
       accountId: '',
@@ -332,7 +332,7 @@ void main() {
         name: '美元现金',
         type: AccountType.cash,
         groupId: null,
-        initialBalance: 100,
+        initialBalance: 10000,
         iconCode: 'cash',
         note: '',
         includeInAssets: true,
@@ -348,7 +348,7 @@ void main() {
     await pumpPage(
       tester,
       controller,
-      const EntryDetailPage(initialAmount: 10, initialAccountId: 'usd-cash'),
+      const EntryDetailPage(initialAmount: 1000, initialAccountId: 'usd-cash'),
     );
 
     await tester.scrollUntilVisible(
@@ -371,10 +371,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final saved = controller.entries.single;
-    expect(saved.amount, 10);
+    expect(saved.amount, 1000);
     expect(saved.currencyCode, 'USD');
-    expect(saved.accountAmount, 10);
-    expect(saved.baseAmount, 72);
+    expect(saved.accountAmount, 1000);
+    expect(saved.baseAmount, 7200);
     expect(saved.conversionSource, ConversionSource.rateTable);
   });
 
@@ -418,7 +418,7 @@ void main() {
     await pumpPage(
       tester,
       controller,
-      const EntryDetailPage(initialAmount: 10, initialAccountId: 'usd-cash'),
+      const EntryDetailPage(initialAmount: 1000, initialAccountId: 'usd-cash'),
     );
     await tester.tap(find.text('转账'));
     await tester.pumpAndSettle();
@@ -437,8 +437,8 @@ void main() {
     final saved = controller.entries.single;
     expect(saved.type, EntryType.transfer);
     expect(saved.currencyCode, 'USD');
-    expect(saved.accountAmount, 10);
-    expect(saved.toAccountAmount, 72);
+    expect(saved.accountAmount, 1000);
+    expect(saved.toAccountAmount, 7200);
     expect(saved.baseAmount, 0);
   });
 
@@ -466,10 +466,10 @@ void main() {
           id: 'usd-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           currencyCode: 'USD',
-          accountAmount: 10,
-          baseAmount: 72,
+          accountAmount: 1000,
+          baseAmount: 7200,
           conversionSource: ConversionSource.manual,
           categoryId: 'dining',
           accountId: 'usd-cash',
@@ -510,10 +510,10 @@ void main() {
           id: 'usd-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           currencyCode: 'USD',
-          accountAmount: 10,
-          baseAmount: 72,
+          accountAmount: 1000,
+          baseAmount: 7200,
           conversionSource: ConversionSource.manual,
           categoryId: 'dining',
           accountId: 'usd-cash',
@@ -544,8 +544,8 @@ void main() {
       (entry) => entry.id == 'usd-expense',
     );
     expect(saved.occurredAt.day, 2);
-    expect(saved.accountAmount, 10);
-    expect(saved.baseAmount, 72);
+    expect(saved.accountAmount, 1000);
+    expect(saved.baseAmount, 7200);
     expect(saved.conversionSource, ConversionSource.manual);
   });
 
@@ -573,10 +573,10 @@ void main() {
           id: 'usd-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           currencyCode: 'USD',
-          accountAmount: 10,
-          baseAmount: 72,
+          accountAmount: 1000,
+          baseAmount: 7200,
           conversionSource: ConversionSource.manual,
           categoryId: 'dining',
           accountId: 'usd-cash',
@@ -603,9 +603,9 @@ void main() {
     final saved = controller.entries.singleWhere(
       (entry) => entry.id == 'usd-expense',
     );
-    expect(saved.amount, 20);
-    expect(saved.accountAmount, 20);
-    expect(saved.baseAmount, 144);
+    expect(saved.amount, 2000);
+    expect(saved.accountAmount, 2000);
+    expect(saved.baseAmount, 14400);
     expect(saved.conversionSource, ConversionSource.manual);
   });
 
@@ -633,10 +633,10 @@ void main() {
           id: 'usd-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           currencyCode: 'USD',
-          accountAmount: 10,
-          baseAmount: 72,
+          accountAmount: 1000,
+          baseAmount: 7200,
           conversionSource: ConversionSource.manual,
           categoryId: 'dining',
           accountId: 'usd-cash',
@@ -646,12 +646,12 @@ void main() {
       )
       ..addRefund(
         expenseId: 'usd-expense',
-        amount: 5,
+        amount: 500,
         accountId: 'usd-cash',
         initiatedAt: DateTime.now(),
         settledAt: DateTime.now(),
-        accountAmount: 5,
-        baseAmount: 36,
+        accountAmount: 500,
+        baseAmount: 3600,
       );
     await tester.binding.setSurfaceSize(const Size(460, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -705,10 +705,10 @@ void main() {
           id: 'usd-expense',
           bookId: bookId,
           type: EntryType.expense,
-          amount: 100,
+          amount: 10000,
           currencyCode: 'USD',
-          accountAmount: 100,
-          baseAmount: 720,
+          accountAmount: 10000,
+          baseAmount: 72000,
           conversionSource: ConversionSource.manual,
           categoryId: 'dining',
           accountId: 'usd-cash',
@@ -739,10 +739,10 @@ void main() {
 
     final refund = controller.refundsForEntry('usd-expense').single;
     expect(refund.currencyCode, 'USD');
-    expect(refund.amount, 100);
+    expect(refund.amount, 10000);
     expect(refund.accountId, 'cny-cash');
-    expect(refund.accountAmount, 720);
-    expect(refund.baseAmount, 720);
+    expect(refund.accountAmount, 72000);
+    expect(refund.baseAmount, 72000);
   });
 
   testWidgets('周期规则编辑器展示汇率策略与完整多币种金额', (tester) async {
@@ -769,10 +769,10 @@ void main() {
       id: 'future-usd',
       bookId: bookId,
       type: EntryType.income,
-      amount: 10,
+      amount: 1000,
       currencyCode: 'USD',
-      accountAmount: 10,
-      baseAmount: 72,
+      accountAmount: 1000,
+      baseAmount: 7200,
       ratePolicy: RecurringRatePolicy.latestAvailable,
       categoryId: 'salary',
       accountId: 'usd-cash',

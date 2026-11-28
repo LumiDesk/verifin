@@ -66,7 +66,7 @@ void main() {
         _context(),
       );
       expect(draft.type, EntryType.expense);
-      expect(draft.amount, 32);
+      expect(draft.amount, 3200); // ¥32.00
       expect(draft.currencyCode, 'CNY');
       expect(draft.categoryId, 'transport');
       expect(draft.accountId, 'cash');
@@ -84,7 +84,7 @@ void main() {
         '"accountId":["cash"],"note":true}',
         _context(),
       );
-      expect(draft.amount, 20);
+      expect(draft.amount, 2000); // ¥20.00
       // 非法 categoryId 落到本类型的「未分类」兜底。
       expect(draft.categoryId, 'uncategorized_expense');
       // 非法 accountId 视为空（无账户）。
@@ -211,7 +211,7 @@ void main() {
         '{"type":"expense","amount":"-32.5","categoryId":"dining"}',
         _context(),
       );
-      expect(draft.amount, 32.5);
+      expect(draft.amount, 3250); // ¥32.50
     });
 
     test('missing date and time default to now', () {

@@ -12,7 +12,7 @@ class _BudgetTrendCard extends StatelessWidget {
     final hasData = months.any(
       (item) => item.budget > 0 || !isZeroAmount(item.expense),
     );
-    final maxValue = months.fold<double>(
+    final maxValue = months.fold<int>(
       0,
       (max, item) => math.max(max, math.max(item.expense, item.budget)),
     );
@@ -64,13 +64,13 @@ class _BudgetTrendCard extends StatelessWidget {
                 series: <VeriBarSeries>[
                   VeriBarSeries(
                     values: months
-                        .map((item) => item.budget)
+                        .map((item) => item.budget.toDouble())
                         .toList(growable: false),
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   VeriBarSeries(
                     values: months
-                        .map((item) => item.expense)
+                        .map((item) => item.expense.toDouble())
                         .toList(growable: false),
                     color: veriSemantic(context, veriExpense),
                   ),

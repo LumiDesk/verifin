@@ -92,14 +92,14 @@ void main() {
     expect(controller.accounts.any((a) => a.name == '现金'), isTrue);
     expect(
       controller.accounts.firstWhere((a) => a.name == '现金').initialBalance,
-      -500,
+      -50000,
     );
     expect(controller.activeBook.baseCurrencyCode, 'USD');
     expect(
       controller.accounts.firstWhere((a) => a.name == '现金').currencyCode,
       'USD',
     );
-    expect(controller.monthlyBudget(DateTime.now()), 3000);
+    expect(controller.monthlyBudget(DateTime.now()), 300000);
 
     controller.dispose();
   });

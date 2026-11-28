@@ -20,7 +20,7 @@ class PendingRefundsPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final controller = VeriFinScope.of(context);
     final pending = controller.pendingRefunds;
-    final total = pending.fold<double>(0, (sum, r) => sum + r.baseAmount);
+    final total = pending.fold<int>(0, (sum, r) => sum + r.baseAmount);
 
     return Scaffold(
       body: SafeArea(

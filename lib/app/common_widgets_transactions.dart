@@ -49,7 +49,7 @@ class TransactionTile extends StatelessWidget {
   final MoneyCodeDisplay? moneyDisplay;
 
   /// 该账户在这笔交易之后的余额（调用方按偏好决定是否传入）；为 null 时不显示。
-  final double? runningBalance;
+  final int? runningBalance;
 
   /// 把 [LedgerEntry.tagIds] 按顺序解析成标签名（跳过找不到的）。
   List<String> _resolvedTagLabels() {
@@ -493,7 +493,7 @@ class DateGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dayTotal = entries.fold<double>(
+    final dayTotal = entries.fold<int>(
       0,
       (sum, entry) => sum + signedAmount(entry),
     );
@@ -563,7 +563,7 @@ class TransactionListCard extends StatelessWidget {
   final String? baseCurrencyCode;
 
   /// 交易 id → 该账户在这笔之后的余额；为 null 时行内不显示逐笔结余。
-  final Map<String, double>? balanceAfterEntry;
+  final Map<String, int>? balanceAfterEntry;
   final MoneyCodeDisplay? moneyDisplay;
 
   @override
@@ -607,6 +607,101 @@ class TransactionListCard extends StatelessWidget {
               ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 交易列表的**逐行懒加载 Sliver 版本**：外观与 [TransactionListCard] 完全一致
+/// （同一张实色圆角卡 + 行间分割线），但行由 `SliverList.builder` 按需构建，
+/// 不再把整段列表塞进一个 `Column`。超长平铺列表（筛选/搜索后不分组）用它，
+/// 避免滑动到底部时把已翻过的上千行全部实例化。
+class TransactionListSliver extends StatelessWidget {
+  const TransactionListSliver({
+    super.key,
+    required this.entries,
+    required this.accounts,
+    required this.categories,
+    this.tags = const <Tag>[],
+    this.onEntryTap,
+    this.onEntryLongPress,
+    this.selectionMode = false,
+    this.selectedIds = const <String>{},
+    this.showDate = false,
+    this.baseCurrencyCode,
+    this.balanceAfterEntry,
+    this.moneyDisplay,
+  });
+
+  final List<LedgerEntry> entries;
+  final List<Account> accounts;
+  final List<Category> categories;
+  final List<Tag> tags;
+  final ValueChanged<LedgerEntry>? onEntryTap;
+  final ValueChanged<LedgerEntry>? onEntryLongPress;
+  final bool selectionMode;
+  final Set<String> selectedIds;
+  final bool showDate;
+  final String? baseCurrencyCode;
+  final Map<String, int>? balanceAfterEntry;
+  final MoneyCodeDisplay? moneyDisplay;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final categoryIndex = <String, Category>{
+      for (final category in categories) category.id: category,
+    };
+    final tagLabels = <String, String>{
+      for (final tag in tags) tag.id: tag.label,
+    };
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: veriContentSurfaceColor(Theme.of(context).brightness),
+        borderRadius: BorderRadius.circular(veriCardRadius),
+        border: Border.all(
+          color: (isDark ? Colors.white : veriInk).withValues(alpha: 0.045),
+        ),
+      ),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        sliver: SliverList.builder(
+          itemCount: entries.length,
+          itemBuilder: (context, index) {
+            final entry = entries[index];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TransactionTile(
+                  entry,
+                  accounts: accounts,
+                  categories: categories,
+                  tags: tags,
+                  selectionMode: selectionMode,
+                  selected: selectedIds.contains(entry.id),
+                  showDate: showDate,
+                  baseCurrencyCode: baseCurrencyCode,
+                  runningBalance: balanceAfterEntry?[entry.id],
+                  moneyDisplay: moneyDisplay,
+                  categoryIndex: categoryIndex,
+                  tagLabels: tagLabels,
+                  onTap: onEntryTap == null ? null : () => onEntryTap!(entry),
+                  onLongPress: onEntryLongPress == null
+                      ? null
+                      : () => onEntryLongPress!(entry),
+                ),
+                if (index != entries.length - 1)
+                  Divider(
+                    indent: 19,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.06),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

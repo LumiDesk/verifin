@@ -80,7 +80,7 @@ void main() {
       expect(plan.newCategories, isEmpty);
       final entry = plan.entries.single;
       expect(entry.type, EntryType.expense);
-      expect(entry.amount, 23.5);
+      expect(entry.amount, 2350);
       expect(entry.categoryId, 'cat_food');
       expect(entry.accountId, 'acc_cash');
       expect(entry.note, '午饭');
@@ -212,7 +212,7 @@ void main() {
       final withFee = build(
         '日期,类型,金额,分类,账户,转入账户,备注,手续费\n2026-01-05,转账,500,,现金,储蓄卡,取现,2.5',
       );
-      expect(withFee.entries.single.fee, 2.5);
+      expect(withFee.entries.single.fee, 250);
 
       final noFeeColumn = build(
         '日期,类型,金额,分类,账户,转入账户,备注\n2026-01-05,转账,500,,现金,储蓄卡,取现',

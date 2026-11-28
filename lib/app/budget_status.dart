@@ -20,15 +20,15 @@ class BudgetStatusCategoryRow {
   final String categoryId;
   final String label;
 
-  /// 该分类及其所有子分类的支出合计（本位币净额）。
-  final double spent;
+  /// 该分类及其所有子分类的支出合计（本位币净额，minor unit 整数）。
+  final int spent;
 
-  /// 该期的分类预算（单期覆盖优先，否则默认值）；未设置为 0。
-  final double budget;
+  /// 该期的分类预算（单期覆盖优先，否则默认值，minor unit 整数）；未设置为 0。
+  final int budget;
 
   bool get hasBudget => budget > 0;
 
-  double get remaining => budget - spent;
+  int get remaining => budget - spent;
 
   double get ratio => hasBudget ? spent / budget : 0;
 
@@ -49,15 +49,15 @@ class BudgetStatusSummary {
     required this.categories,
   });
 
-  final double budget;
-  final double expense;
-  final double previousExpense;
+  final int budget;
+  final int expense;
+  final int previousExpense;
 
   /// 本期剩余天数（含今天）。
   final int remainingDays;
   final List<BudgetStatusCategoryRow> categories;
 
-  double get remaining => budget - expense;
+  int get remaining => budget - expense;
 
   double get ratio => budget > 0 ? expense / budget : 0;
 
@@ -79,8 +79,8 @@ BudgetStatusSummary computeBudgetStatus({
   required List<LedgerEntry> windowEntries,
   required List<LedgerEntry> previousWindowEntries,
   required List<Category> categories,
-  required double budget,
-  required double Function(Category category) budgetOf,
+  required int budget,
+  required int Function(Category category) budgetOf,
   required int remainingDays,
 }) {
   final spentByCategory = _spentByCategory(windowEntries, categories);
@@ -107,12 +107,12 @@ BudgetStatusSummary computeBudgetStatus({
 }
 
 /// 按「自身 + 所有上级分类」累计支出，父分类的预算因此覆盖其子分类。
-Map<String, double> _spentByCategory(
+Map<String, int> _spentByCategory(
   List<LedgerEntry> entries,
   List<Category> categories,
 ) {
   final index = categoryIndex(categories);
-  final result = <String, double>{};
+  final result = <String, int>{};
   for (final entry in entries) {
     // 预算口径：跳过标记「不计入预算」的交易。
     if (!countsTowardBudget(entry)) {

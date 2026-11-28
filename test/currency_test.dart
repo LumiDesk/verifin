@@ -4,6 +4,7 @@ import 'package:verifin/app/currency_catalog.dart';
 import 'package:verifin/app/currency_math.dart';
 import 'package:verifin/app/ledger_math.dart';
 import 'package:verifin/app/models.dart';
+import 'package:verifin/app/money.dart';
 
 void main() {
   group('CurrencyCatalog', () {
@@ -66,35 +67,54 @@ void main() {
       amount_format.activeBaseCurrencyCode = defaultCurrencyCode;
     });
 
-    test('按各自 minor unit 规整', () {
-      expect(normalizeCurrencyAmount(12.345, 'CNY'), 12.35);
-      expect(normalizeCurrencyAmount(12.5, 'JPY'), 13);
-      expect(normalizeCurrencyAmount(12.3456, 'KWD'), 12.346);
-      expect(normalizeCurrencyAmount(-0.001, 'CNY'), 0);
-      expect(
-        () => normalizeCurrencyAmount(double.nan, 'CNY'),
-        throwsArgumentError,
-      );
+    test('主单位与 minor unit 互换按各自精度', () {
+      expect(minorUnitsFromMajor(12.345, 'CNY'), 1235);
+      expect(minorUnitsFromMajor(12.5, 'JPY'), 13);
+      expect(minorUnitsFromMajor(12.3456, 'KWD'), 12346);
+      expect(minorUnitsFromMajor(-0.001, 'CNY'), 0);
+      expect(majorUnitsFromMinor(1234, 'CNY'), 12.34);
+      expect(majorUnitsFromMinor(13, 'JPY'), 13);
+      expect(majorTextFromMinorUnits(1230, 'CNY'), '12.3');
+      expect(majorTextFromMinorUnits(12300, 'KWD'), '12.3');
+      expect(majorTextFromMinorUnits(-123, 'CNY'), '-1.23');
+    });
+
+    test('从用户文本解析 minor unit，四舍五入到最小单位', () {
+      expect(tryParseMinorUnits('12.34', 'CNY'), 1234);
+      expect(tryParseMinorUnits(' 1,234.5 ', 'CNY'), 123450);
+      expect(tryParseMinorUnits('１２．３４', 'CNY'), 1234);
+      expect(tryParseMinorUnits('¥12.34', 'CNY'), 1234);
+      expect(tryParseMinorUnits('12.345', 'CNY'), 1235);
+      expect(tryParseMinorUnits('12.5', 'JPY'), 13);
+      expect(tryParseMinorUnits('-.5', 'CNY'), -50);
+      expect(tryParseMinorUnits('-1.2', 'CNY', allowNegative: false), isNull);
+      expect(tryParseMinorUnits('abc', 'CNY'), isNull);
+      expect(tryParseMinorUnits('1.2.3', 'CNY'), isNull);
+      expect(tryParseMinorUnits('', 'CNY'), isNull);
     });
 
     test('紧凑与标准小数位遵循货币定义', () {
-      expect(formatCurrencyNumber(12, 'CNY'), '12');
-      expect(formatCurrencyNumber(12.5, 'CNY'), '12.5');
+      expect(formatCurrencyNumber(1200, 'CNY'), '12');
+      expect(formatCurrencyNumber(1250, 'CNY'), '12.5');
       expect(formatCurrencyNumber(12, 'JPY'), '12');
-      expect(formatCurrencyNumber(12.3, 'KWD'), '12.3');
+      expect(formatCurrencyNumber(12300, 'KWD'), '12.3');
       expect(
-        formatCurrencyNumber(12, 'CNY', style: CurrencyFractionStyle.standard),
+        formatCurrencyNumber(
+          1200,
+          'CNY',
+          style: CurrencyFractionStyle.standard,
+        ),
         '12.00',
       );
       expect(
         formatCurrencyNumber(
-          12.3,
+          12300,
           'KWD',
           style: CurrencyFractionStyle.standard,
         ),
         '12.300',
       );
-      expect(formatCurrencyNumber(-0.001, 'CNY'), '0');
+      expect(formatCurrencyNumber(-1, 'CNY'), '-0.01');
     });
 
     test('全局小数位风格按货币精度生效', () {
@@ -105,7 +125,7 @@ void main() {
       );
       // 标准精度按货币 minor unit，不承诺固定两位。
       expect(formatCurrencyNumber(12, 'JPY'), '12');
-      expect(formatCurrencyNumber(12, 'KWD'), '12.000');
+      expect(formatCurrencyNumber(12000, 'KWD'), '12.000');
 
       amount_format.currencyFractionStyle = CurrencyFractionStyle.compact;
       expect(
@@ -116,8 +136,8 @@ void main() {
 
     test('无 context 聚合格式化跟随活动账本本位币精度', () {
       amount_format.activeBaseCurrencyCode = 'KWD';
-      expect(formatAmount(0.001), '0.001');
-      expect(isZeroAmount(0.001), isFalse);
+      expect(formatAmount(1), '0.001');
+      expect(isZeroAmount(1), isFalse);
 
       amount_format.currencyFractionStyle = CurrencyFractionStyle.standard;
       amount_format.activeBaseCurrencyCode = 'JPY';
@@ -125,30 +145,30 @@ void main() {
     });
 
     test('货币代码与符号显示无歧义', () {
-      expect(formatMoney(12.3, 'CNY'), 'CNY 12.3');
+      expect(formatMoney(1230, 'CNY'), 'CNY 12.3');
       expect(
-        formatMoney(12.3, 'CNY', display: MoneyCodeDisplay.symbol),
+        formatMoney(1230, 'CNY', display: MoneyCodeDisplay.symbol),
         '12.3 ¥',
       );
-      expect(formatMoney(12.3, 'CNY', display: MoneyCodeDisplay.none), '12.3');
+      expect(formatMoney(1230, 'CNY', display: MoneyCodeDisplay.none), '12.3');
     });
 
     test('用户金额按设置切换样式并在单币种账本隐藏重复单位', () {
-      expect(formatUserMoney(100, 'CNY'), '100');
-      expect(formatUserMoney(100, 'CNY', forceUnit: true), '100 ¥');
+      expect(formatUserMoney(10000, 'CNY'), '100');
+      expect(formatUserMoney(10000, 'CNY', forceUnit: true), '100 ¥');
       expect(displayCurrencyUnit('CNY'), '¥');
 
       amount_format.activeBookUsesMultipleCurrencies = true;
-      expect(formatUserMoney(100, 'CNY'), '100 ¥');
-      expect(formatSignedUserMoney(-10, 'USD'), r'-10 $');
+      expect(formatUserMoney(10000, 'CNY'), '100 ¥');
+      expect(formatSignedUserMoney(-1000, 'USD'), r'-10 $');
 
       amount_format.moneyUnitStyle = MoneyUnitStyle.code;
-      expect(formatUserMoney(100, 'CNY'), 'CNY 100');
+      expect(formatUserMoney(10000, 'CNY'), 'CNY 100');
       expect(displayCurrencyUnit('CNY'), 'CNY');
 
       amount_format.activeBookUsesMultipleCurrencies = false;
       amount_format.hideUnitInSingleCurrency = false;
-      expect(formatUserMoney(100, 'CNY'), 'CNY 100');
+      expect(formatUserMoney(10000, 'CNY'), 'CNY 100');
     });
 
     test('界面汇率限制冗长小数，导出格式保留高精度', () {
@@ -178,10 +198,10 @@ void main() {
         id: 'transfer',
         bookId: 'book',
         type: EntryType.transfer,
-        amount: 100,
+        amount: 10000,
         currencyCode: 'USD',
-        accountAmount: 100,
-        toAccountAmount: 720,
+        accountAmount: 10000,
+        toAccountAmount: 72000,
         baseAmount: 0,
         categoryId: 'transfer_out',
         accountId: usdAccount.id,
@@ -208,7 +228,7 @@ void main() {
           baseCurrencyCode: 'CNY',
           rates: <ExchangeRate>[rate],
         ),
-        720,
+        72000,
       );
       expect(
         comparableEntryAmountInBase(
@@ -314,7 +334,7 @@ void main() {
         rate('jpy', 'JPY', DateTime(2026, 8, 1), 0.048),
       ];
       final result = convertCurrencyAmount(
-        amount: 10,
+        amount: 1000,
         sourceCurrencyCode: 'USD',
         targetCurrencyCode: 'JPY',
         baseCurrencyCode: 'CNY',
@@ -332,7 +352,7 @@ void main() {
 
     test('缺少任一交叉汇率时返回明确币种集合', () {
       final result = convertCurrencyAmount(
-        amount: 10,
+        amount: 1000,
         sourceCurrencyCode: 'USD',
         targetCurrencyCode: 'JPY',
         baseCurrencyCode: 'CNY',

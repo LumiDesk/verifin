@@ -34,9 +34,11 @@ class LedgerDataSnapshot {
   final List<Attachment> attachments;
   final List<LedgerEntry> entries;
   final List<RecurringRule> recurringRules;
-  final Map<String, double> monthlyBudgets;
-  final Map<String, double> categoryBudgets;
-  final Map<String, double> dailyBudgets;
+
+  /// 预算金额均为本位币 minor unit 整数。
+  final Map<String, int> monthlyBudgets;
+  final Map<String, int> categoryBudgets;
+  final Map<String, int> dailyBudgets;
   final List<ExchangeRate> exchangeRates;
 }
 
@@ -109,20 +111,20 @@ abstract interface class LedgerRepository {
   Future<List<ExchangeRate>> loadExchangeRates();
   Future<void> saveExchangeRates(List<ExchangeRate> rates);
 
-  Future<Map<String, double>> loadMonthlyBudgets();
-  Future<void> saveMonthlyBudgets(Map<String, double> budgets);
+  Future<Map<String, int>> loadMonthlyBudgets();
+  Future<void> saveMonthlyBudgets(Map<String, int> budgets);
 
-  Future<Map<String, double>> loadCategoryBudgets();
-  Future<void> saveCategoryBudgets(Map<String, double> budgets);
+  Future<Map<String, int>> loadCategoryBudgets();
+  Future<void> saveCategoryBudgets(Map<String, int> budgets);
 
-  Future<Map<String, double>> loadDailyBudgets();
-  Future<void> saveDailyBudgets(Map<String, double> budgets);
+  Future<Map<String, int>> loadDailyBudgets();
+  Future<void> saveDailyBudgets(Map<String, int> budgets);
 
   /// 在单个事务中保存三张预算表，供预算设置页一次性提交草稿。
   Future<void> saveBudgetSettings({
-    required Map<String, double> monthlyBudgets,
-    required Map<String, double> categoryBudgets,
-    required Map<String, double> dailyBudgets,
+    required Map<String, int> monthlyBudgets,
+    required Map<String, int> categoryBudgets,
+    required Map<String, int> dailyBudgets,
   });
 
   /// 在单个数据库事务中整体替换全部账目类表。用于导入/恢复/重置/删账本：
@@ -173,7 +175,9 @@ class SqliteLedgerRepository implements LedgerRepository {
       orderBy: 'occurred_date DESC, occurred_time DESC, id DESC',
     );
     final entries = rows.map(_entryFromRow).toList();
-    _seedSnapshot('entries', entries.map(_entryToRow));
+    // 直接以从库里读出的行建立差分基线：避免把整表模型再逐行映射一遍（冷启动
+    // 时那是一次与行数成正比的重复编码），也避免在内存里留存第二份全字段行。
+    _seedSnapshot('entries', rows);
     return entries;
   }
 
@@ -191,7 +195,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<LedgerBook>> loadBooks() async {
     final rows = await _db.query('ledger_books', orderBy: 'sort_order ASC');
     final books = rows.map(_bookFromRow).toList();
-    _seedSnapshot('ledger_books', _indexed(books, _bookToRow));
+    _seedSnapshot('ledger_books', rows);
     return books;
   }
 
@@ -209,7 +213,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<Account>> loadAccounts() async {
     final rows = await _db.query('accounts', orderBy: 'sort_order ASC');
     final accounts = rows.map(_accountFromRow).toList();
-    _seedSnapshot('accounts', _indexed(accounts, _accountToRow));
+    _seedSnapshot('accounts', rows);
     return accounts;
   }
 
@@ -227,7 +231,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<AccountGroup>> loadAccountGroups() async {
     final rows = await _db.query('account_groups', orderBy: 'sort_order ASC');
     final groups = rows.map(_groupFromRow).toList();
-    _seedSnapshot('account_groups', groups.map(_groupToRow));
+    _seedSnapshot('account_groups', rows);
     return groups;
   }
 
@@ -245,7 +249,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<Category>> loadCategories() async {
     final rows = await _db.query('categories', orderBy: 'sort_order ASC');
     final categories = rows.map(_categoryFromRow).toList();
-    _seedSnapshot('categories', _indexed(categories, _categoryToRow));
+    _seedSnapshot('categories', rows);
     return categories;
   }
 
@@ -264,7 +268,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<Tag>> loadTags() async {
     final rows = await _db.query('tags', orderBy: 'sort_order ASC');
     final tags = rows.map(_tagFromRow).toList();
-    _seedSnapshot('tags', _indexed(tags, _tagToRow));
+    _seedSnapshot('tags', rows);
     return tags;
   }
 
@@ -428,7 +432,7 @@ class SqliteLedgerRepository implements LedgerRepository {
       final rateRows = rateSnapshot
           ?.map(_exchangeRateToRow)
           .toList(growable: false);
-      final entryDiff = _diffRows(_rowSnapshots['entries'], _byId(entryRows));
+      final entryDiff = _diffRows(_rowSnapshots['entries'], entryRows);
       await _db.transaction((txn) async {
         await _applyRowDiffInTxn(txn, 'entries', entryDiff);
         await _replaceAttachmentsInTxn(
@@ -452,7 +456,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<RecurringRule>> loadRecurringRules() async {
     final rows = await _db.query('recurring_rules', orderBy: 'sort_order ASC');
     final rules = rows.map(_recurringFromRow).toList();
-    _seedSnapshot('recurring_rules', _indexed(rules, _recurringToRow));
+    _seedSnapshot('recurring_rules', rows);
     return rules;
   }
 
@@ -497,7 +501,7 @@ class SqliteLedgerRepository implements LedgerRepository {
       orderBy: 'currency_code ASC, effective_date DESC, id DESC',
     );
     final rates = rows.map(_exchangeRateFromRow).toList();
-    _seedSnapshot('exchange_rates', rates.map(_exchangeRateToRow));
+    _seedSnapshot('exchange_rates', rows);
     return rates;
   }
 
@@ -515,44 +519,44 @@ class SqliteLedgerRepository implements LedgerRepository {
   // ---- 预算（键值对：月度 / 分类）----
 
   @override
-  Future<Map<String, double>> loadMonthlyBudgets() =>
+  Future<Map<String, int>> loadMonthlyBudgets() =>
       _loadBudgetMap('monthly_budgets');
 
   @override
-  Future<void> saveMonthlyBudgets(Map<String, double> budgets) {
-    final snapshot = Map<String, double>.of(budgets);
+  Future<void> saveMonthlyBudgets(Map<String, int> budgets) {
+    final snapshot = Map<String, int>.of(budgets);
     return _enqueueWrite(() => _saveBudgetMap('monthly_budgets', snapshot));
   }
 
   @override
-  Future<Map<String, double>> loadCategoryBudgets() =>
+  Future<Map<String, int>> loadCategoryBudgets() =>
       _loadBudgetMap('category_budgets');
 
   @override
-  Future<void> saveCategoryBudgets(Map<String, double> budgets) {
-    final snapshot = Map<String, double>.of(budgets);
+  Future<void> saveCategoryBudgets(Map<String, int> budgets) {
+    final snapshot = Map<String, int>.of(budgets);
     return _enqueueWrite(() => _saveBudgetMap('category_budgets', snapshot));
   }
 
   @override
-  Future<Map<String, double>> loadDailyBudgets() =>
+  Future<Map<String, int>> loadDailyBudgets() =>
       _loadBudgetMap('daily_budgets');
 
   @override
-  Future<void> saveDailyBudgets(Map<String, double> budgets) {
-    final snapshot = Map<String, double>.of(budgets);
+  Future<void> saveDailyBudgets(Map<String, int> budgets) {
+    final snapshot = Map<String, int>.of(budgets);
     return _enqueueWrite(() => _saveBudgetMap('daily_budgets', snapshot));
   }
 
   @override
   Future<void> saveBudgetSettings({
-    required Map<String, double> monthlyBudgets,
-    required Map<String, double> categoryBudgets,
-    required Map<String, double> dailyBudgets,
+    required Map<String, int> monthlyBudgets,
+    required Map<String, int> categoryBudgets,
+    required Map<String, int> dailyBudgets,
   }) {
-    final monthlySnapshot = Map<String, double>.of(monthlyBudgets);
-    final categorySnapshot = Map<String, double>.of(categoryBudgets);
-    final dailySnapshot = Map<String, double>.of(dailyBudgets);
+    final monthlySnapshot = Map<String, int>.of(monthlyBudgets);
+    final categorySnapshot = Map<String, int>.of(categoryBudgets);
+    final dailySnapshot = Map<String, int>.of(dailyBudgets);
     return _enqueueWrite(() async {
       await _db.transaction((txn) async {
         await _replaceInTxn(
@@ -674,36 +678,35 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   // ---- 增量写：按主键 id 的行级差分 ----
 
-  /// 每张「增量表」在内存里保留上次落库的行快照（id → 规范化行）。saveX 时据此
-  /// 算出真正变化的行（新增/改动/删除），只写这些行，避免每次单条改动就 DELETE
-  /// 整表再全量 INSERT（entries 表随交易量无限增长，是写放大的主因）。
+  /// 每张「增量表」在内存里保留上次落库的**行内容签名**（id → 96 位摘要）。
   ///
-  /// 语义与整表覆盖完全一致——落库后 DB 内容 == 传入列表；只是实现为「差分应用」。
-  /// 附件表（含大 JPEG blob，缓存整行会成倍占内存）与预算表（极小、少写）不走此路，
-  /// 仍用整表覆盖。导入/恢复/重置走 [replaceAllLedgerData]（多表原子整替）。
-  final Map<String, Map<Object, Map<String, Object?>>> _rowSnapshots =
-      <String, Map<Object, Map<String, Object?>>>{};
+  /// 旧实现保留 id → 全字段行 Map：交易量上来后，差分基线会在内存里存出第二份
+  /// 完整账目（冷启动内存线性翻倍）。签名只保留 3×32 位摘要，语义不变——saveX
+  /// 仍按「与基线不同即写入」做行级差分，只把「整行相等」换成「摘要相等」。
+  /// 摘要用三路独立混合（和/异或/旋转），不是 `hashCode`，同一进程内稳定、
+  /// 与列的遍历顺序无关（sqflite 返回列序与生成行不必一致）。
+  ///
+  /// 语义与整表覆盖完全一致：落库后 DB 内容 == 传入列表；只是实现为「差分应用」。
+  /// 附件表（含大 JPEG blob）与预算表（极小、少写）仍整表覆盖。
+  /// 导入/恢复/重置走 [replaceAllLedgerData] 多表原子整替。
+  final Map<String, Map<Object, _RowSignature>> _rowSnapshots =
+      <String, Map<Object, _RowSignature>>{};
 
-  /// 记录某表当前 DB 内容为基线快照（键为行的 id 列）。loadX 载入后、
-  /// replaceAllLedgerData 整替后调用，使后续差分有正确基线。
+  /// 记录某表当前 DB 内容为基线（只算摘要，不保留整行）。loadX 载入后、
+  /// replaceAllLedgerData / 单表 save 成功后调用，使后续差分有正确基线。
   void _seedSnapshot(String table, Iterable<Map<String, Object?>> rows) {
-    _rowSnapshots[table] = _byId(rows);
+    _rowSnapshots[table] = <Object, _RowSignature>{
+      for (final row in rows) row['id'] as Object: _rowSignature(row),
+    };
   }
 
-  /// 以行的 id 列为键建立索引；差分与基线快照共用同一份键规则。
-  static Map<Object, Map<String, Object?>> _byId(
-    Iterable<Map<String, Object?>> rows,
-  ) => <Object, Map<String, Object?>>{
-    for (final row in rows) row['id'] as Object: row,
-  };
-
-  /// 以 [rows] 差分更新 [table]：只写与基线快照不同的行。无基线（未 load 过）时
+  /// 以 [rows] 差分更新 [table]：只写与基线不同的行。无基线（未 load 过）时
   /// 退化为一次整表覆盖并建立基线；无任何变化则不发生写入。
   Future<void> _incrementalReplace(
     String table,
     Iterable<Map<String, Object?>> rows,
   ) async {
-    final diff = _diffRows(_rowSnapshots[table], _byId(rows));
+    final diff = _diffRows(_rowSnapshots[table], rows);
     if (diff.isEmpty) {
       return;
     }
@@ -714,33 +717,80 @@ class SqliteLedgerRepository implements LedgerRepository {
   /// 相对基线 [prev] 计算 [next] 的行级差分。基线缺失时只能整表覆盖：仅靠 upsert
   /// 无法删掉库里存在、传入列表里没有的行。
   static _RowDiff _diffRows(
-    Map<Object, Map<String, Object?>>? prev,
-    Map<Object, Map<String, Object?>> next,
+    Map<Object, _RowSignature>? prev,
+    Iterable<Map<String, Object?>> next,
   ) {
-    if (prev == null) {
-      return _RowDiff(
-        upsert: next.values.toList(growable: false),
-        deleteIds: const <Object>[],
-        baseline: next,
-        fullReplace: true,
-      );
-    }
+    final baseline = <Object, _RowSignature>{};
     final upsert = <Map<String, Object?>>[];
-    next.forEach((id, row) {
-      final old = prev[id];
-      if (old == null || !_sameRow(old, row)) {
+    for (final row in next) {
+      final id = row['id'] as Object;
+      final signature = _rowSignature(row);
+      baseline[id] = signature;
+      final old = prev?[id];
+      if (prev == null || old == null || old != signature) {
         upsert.add(row);
       }
-    });
+    }
+    final fullReplace = prev == null;
     return _RowDiff(
       upsert: upsert,
       deleteIds: <Object>[
-        for (final id in prev.keys)
-          if (!next.containsKey(id)) id,
+        if (!fullReplace)
+          for (final id in prev.keys)
+            if (!baseline.containsKey(id)) id,
       ],
-      baseline: next,
-      fullReplace: false,
+      baseline: baseline,
+      fullReplace: fullReplace,
     );
+  }
+
+  /// 行内容摘要：与列遍历顺序无关，覆盖每列的值；仅用于同进程内基线比较。
+  static _RowSignature _rowSignature(Map<String, Object?> row) {
+    var a = 0x811C9DC5;
+    var b = 0x9E3779B9;
+    var c = 0x85EBCA6B;
+    for (final entry in row.entries) {
+      final keyHash = _hashText(entry.key);
+      final valueHash = _hashValue(entry.value);
+      // 三种可交换的混合：和、异或、旋转后相加。逐列顺序不影响结果。
+      a = (a + keyHash + _rotl32(valueHash, 13)) & 0xFFFFFFFF;
+      b ^= (valueHash + _rotl32(keyHash, 7)) & 0xFFFFFFFF;
+      c = (c + (keyHash ^ _rotl32(valueHash, 21)) + 1) & 0xFFFFFFFF;
+    }
+    return _RowSignature(a, b, c);
+  }
+
+  static int _rotl32(int value, int shift) {
+    final v = value & 0xFFFFFFFF;
+    return ((v << shift) | (v >> (32 - shift))) & 0xFFFFFFFF;
+  }
+
+  /// FNV-1a（32 位）。只用于差分歧线，不需要密码学强度。
+  static int _hashText(String text) {
+    var hash = 0x811C9DC5;
+    for (final unit in text.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash;
+  }
+
+  static int _hashValue(Object? value) {
+    if (value == null) {
+      return 0x9E3779B9;
+    }
+    if (value is String) {
+      return _hashText(value);
+    }
+    if (value is int) {
+      final v = value & 0xFFFFFFFFFFFFFFFF;
+      return (v ^ (v >> 32)) & 0xFFFFFFFF;
+    }
+    if (value is double) {
+      // 同一进程内 hashCode 稳定；差分基线只在同进程使用。
+      return value.hashCode & 0xFFFFFFFF;
+    }
+    return value.hashCode & 0xFFFFFFFF;
   }
 
   /// 在调用方给定的事务内应用差分。供 [_incrementalReplace]（单表自建事务）与
@@ -771,24 +821,13 @@ class SqliteLedgerRepository implements LedgerRepository {
         );
       }
     }
-    final batch = txn.batch();
-    for (final id in diff.deleteIds) {
-      batch.delete(table, where: 'id = ?', whereArgs: <Object>[id]);
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 行相等：列数与每列值都相等（列值均为 String/int/double/null，`!=` 即可）。
-  static bool _sameRow(Map<String, Object?> a, Map<String, Object?> b) {
-    if (a.length != b.length) {
-      return false;
-    }
-    for (final entry in a.entries) {
-      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
-        return false;
+    if (diff.deleteIds.isNotEmpty) {
+      final batch = txn.batch();
+      for (final id in diff.deleteIds) {
+        batch.delete(table, where: 'id = ?', whereArgs: <Object>[id]);
       }
+      await batch.commit(noResult: true);
     }
-    return true;
   }
 
   // ---- 内部工具 ----
@@ -818,11 +857,13 @@ class SqliteLedgerRepository implements LedgerRepository {
     await batch.commit(noResult: true);
   }
 
-  static Iterable<Map<String, Object?>> _budgetRows(
-    Map<String, double> budgets,
-  ) => budgets.entries.map(
-    (entry) => <String, Object?>{'scope_key': entry.key, 'amount': entry.value},
-  );
+  static Iterable<Map<String, Object?>> _budgetRows(Map<String, int> budgets) =>
+      budgets.entries.map(
+        (entry) => <String, Object?>{
+          'scope_key': entry.key,
+          'amount': entry.value,
+        },
+      );
 
   /// 附件表专用整替：对外语义不变（落库后元数据内容 == 传入列表），但对仍保留的同一
   /// id 只更新元数据列，**不触碰 `data_url`**。原因：迁移期附件字节可能还只在
@@ -874,15 +915,15 @@ class SqliteLedgerRepository implements LedgerRepository {
     }
   }
 
-  Future<Map<String, double>> _loadBudgetMap(String table) async {
+  Future<Map<String, int>> _loadBudgetMap(String table) async {
     final rows = await _db.query(table);
-    return <String, double>{
+    return <String, int>{
       for (final row in rows)
-        row['scope_key'] as String: (row['amount'] as num).toDouble(),
+        row['scope_key'] as String: (row['amount'] as num).toInt(),
     };
   }
 
-  Future<void> _saveBudgetMap(String table, Map<String, double> budgets) async {
+  Future<void> _saveBudgetMap(String table, Map<String, int> budgets) async {
     await _replaceAll(table, _budgetRows(budgets));
   }
 
@@ -926,11 +967,11 @@ class SqliteLedgerRepository implements LedgerRepository {
     id: row['id'] as String,
     bookId: row['book_id'] as String,
     type: EntryType.fromStorage(row['type'] as String),
-    amount: (row['amount'] as num).toDouble(),
+    amount: (row['amount'] as num).toInt(),
     currencyCode: row['currency_code'] as String? ?? defaultCurrencyCode,
-    accountAmount: (row['account_amount'] as num?)?.toDouble(),
-    toAccountAmount: (row['to_account_amount'] as num?)?.toDouble(),
-    baseAmount: (row['base_amount'] as num?)?.toDouble() ?? 0,
+    accountAmount: (row['account_amount'] as num?)?.toInt(),
+    toAccountAmount: (row['to_account_amount'] as num?)?.toInt(),
+    baseAmount: (row['base_amount'] as num?)?.toInt() ?? 0,
     conversionSource: ConversionSource.fromStorage(
       row['conversion_source'] as String?,
     ),
@@ -940,10 +981,10 @@ class SqliteLedgerRepository implements LedgerRepository {
     note: row['note'] as String? ?? '',
     occurredAt: _entryWallClock(row),
     tagIds: _decodeTagIds(row['tag_ids']),
-    fee: (row['fee'] as num?)?.toDouble() ?? 0,
+    fee: (row['fee'] as num?)?.toInt() ?? 0,
     reimbursable: ((row['reimbursable'] as int?) ?? 0) != 0,
     excludedFromBudget: ((row['excluded_from_budget'] as int?) ?? 0) != 0,
-    refundedBaseAmount: (row['refunded_amount'] as num?)?.toDouble() ?? 0,
+    refundedBaseAmount: (row['refunded_amount'] as num?)?.toInt() ?? 0,
     refundOf: row['refund_of'] as String?,
     settledAt: _settledDate(row),
   );
@@ -1041,11 +1082,11 @@ class SqliteLedgerRepository implements LedgerRepository {
     id: row['id'] as String,
     bookId: row['book_id'] as String,
     type: EntryType.fromStorage(row['type'] as String),
-    amount: (row['amount'] as num).toDouble(),
+    amount: (row['amount'] as num).toInt(),
     currencyCode: row['currency_code'] as String? ?? defaultCurrencyCode,
-    accountAmount: (row['account_amount'] as num?)?.toDouble(),
-    toAccountAmount: (row['to_account_amount'] as num?)?.toDouble(),
-    baseAmount: (row['base_amount'] as num?)?.toDouble() ?? 0,
+    accountAmount: (row['account_amount'] as num?)?.toInt(),
+    toAccountAmount: (row['to_account_amount'] as num?)?.toInt(),
+    baseAmount: (row['base_amount'] as num?)?.toInt() ?? 0,
     ratePolicy: RecurringRatePolicy.fromStorage(row['rate_policy'] as String?),
     categoryId: row['category_id'] as String,
     accountId: row['account_id'] as String,
@@ -1141,7 +1182,7 @@ class SqliteLedgerRepository implements LedgerRepository {
     name: row['name'] as String,
     type: AccountType.fromStorage(row['type'] as String?),
     groupId: row['group_id'] as String?,
-    initialBalance: (row['initial_balance'] as num).toDouble(),
+    initialBalance: (row['initial_balance'] as num).toInt(),
     currencyCode: row['currency_code'] as String? ?? defaultCurrencyCode,
     iconCode: normalizeAccountIconCode(row['icon_code'] as String?),
     note: row['note'] as String? ?? '',
@@ -1150,7 +1191,7 @@ class SqliteLedgerRepository implements LedgerRepository {
     cardLast4: row['card_last4'] as String? ?? '',
     cardNumber: row['card_number'] as String? ?? '',
     cardLast4Follows: (row['card_last4_follows'] as int? ?? 0) != 0,
-    creditLimit: (row['credit_limit'] as num?)?.toDouble(),
+    creditLimit: (row['credit_limit'] as num?)?.toInt(),
     statementDay: (row['statement_day'] as num?)?.toInt(),
     dueDay: (row['due_day'] as num?)?.toInt(),
   );
@@ -1194,9 +1235,9 @@ class SqliteLedgerRepository implements LedgerRepository {
   }
 }
 
-/// 一张增量表的行级差分计划：相对基线快照需要写入/删除的行，以及应用后应记录的
-/// 新基线。[fullReplace] 为 true 表示没有基线可用，必须先清空整表再写入 [upsert]，
-/// 否则库里可能残留传入列表之外的行。
+/// 一张增量表的行级差分计划：相对基线需要写入/删除的行，以及应用后应记录的
+/// 新基线摘要。[fullReplace] 为 true 表示没有基线可用，必须先清空整表再写入
+/// [upsert]，否则库里可能残留传入列表之外的行。
 class _RowDiff {
   const _RowDiff({
     required this.upsert,
@@ -1207,9 +1248,25 @@ class _RowDiff {
 
   final List<Map<String, Object?>> upsert;
   final List<Object> deleteIds;
-  final Map<Object, Map<String, Object?>> baseline;
+  final Map<Object, _RowSignature> baseline;
   final bool fullReplace;
 
   /// 无增删改且无需清空整表——调用方可据此跳过事务。
   bool get isEmpty => !fullReplace && upsert.isEmpty && deleteIds.isEmpty;
+}
+
+/// 行内容摘要（3 × 32 位）。相等表示两行在同一进程内视为未变化。
+class _RowSignature {
+  const _RowSignature(this.a, this.b, this.c);
+
+  final int a;
+  final int b;
+  final int c;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RowSignature && other.a == a && other.b == b && other.c == c;
+
+  @override
+  int get hashCode => Object.hash(a, b, c);
 }

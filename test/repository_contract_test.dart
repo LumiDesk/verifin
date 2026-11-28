@@ -286,20 +286,20 @@ void _runContract(String name, Future<LedgerRepository> Function() openRepo) {
 
     test('预算键值对保存读回与整体覆盖', () async {
       final repo = await openRepo();
-      await repo.saveMonthlyBudgets(<String, double>{'default:2026-01': 3000});
-      await repo.saveCategoryBudgets(<String, double>{'default:cat-1': 500});
-      await repo.saveDailyBudgets(<String, double>{'default': 100});
-      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 3000.0});
-      expect(await repo.loadCategoryBudgets(), {'default:cat-1': 500.0});
-      expect(await repo.loadDailyBudgets(), {'default': 100.0});
+      await repo.saveMonthlyBudgets(<String, int>{'default:2026-01': 300000});
+      await repo.saveCategoryBudgets(<String, int>{'default:cat-1': 50000});
+      await repo.saveDailyBudgets(<String, int>{'default': 10000});
+      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 300000});
+      expect(await repo.loadCategoryBudgets(), {'default:cat-1': 50000});
+      expect(await repo.loadDailyBudgets(), {'default': 10000});
 
-      await repo.saveMonthlyBudgets(<String, double>{'default:2026-02': 3500});
-      expect(await repo.loadMonthlyBudgets(), {'default:2026-02': 3500.0});
+      await repo.saveMonthlyBudgets(<String, int>{'default:2026-02': 350000});
+      expect(await repo.loadMonthlyBudgets(), {'default:2026-02': 350000});
     });
 
     test('仅有预算数据时 hasAnyData 仍为 false', () async {
       final repo = await openRepo();
-      await repo.saveMonthlyBudgets(<String, double>{'default:2026-01': 1});
+      await repo.saveMonthlyBudgets(<String, int>{'default:2026-01': 100});
       expect(await repo.hasAnyData(), isFalse);
     });
 
@@ -344,9 +344,9 @@ void _runContract(String name, Future<LedgerRepository> Function() openRepo) {
           _entry('n1', DateTime(2026, 1, 1)),
         ],
         recurringRules: const <RecurringRule>[],
-        monthlyBudgets: const <String, double>{'default:2026-01': 800},
-        categoryBudgets: const <String, double>{},
-        dailyBudgets: const <String, double>{},
+        monthlyBudgets: const <String, int>{'default:2026-01': 80000},
+        categoryBudgets: const <String, int>{},
+        dailyBudgets: const <String, int>{},
         exchangeRates: <ExchangeRate>[
           ExchangeRate(
             id: 'new-rate',
@@ -369,7 +369,7 @@ void _runContract(String name, Future<LedgerRepository> Function() openRepo) {
       ]);
       expect((await repo.loadTags()).single.id, 'new-tag');
       expect((await repo.loadBooks()).single.name, '恢复账本');
-      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 800.0});
+      expect(await repo.loadMonthlyBudgets(), {'default:2026-01': 80000});
       expect((await repo.loadExchangeRates()).single.id, 'new-rate');
 
       // 整替后再做单表保存：内容必须精确等于传入列表——锁住「整替后差分基线

@@ -1,4 +1,4 @@
-import '../../currency_math.dart';
+import '../../calendar_days.dart';
 import '../../models.dart';
 
 /// 生成一条交易的可比较指纹，用于识别「同一份账单被重复导入」。
@@ -18,11 +18,11 @@ String importEntryFingerprint(
     return accountNames[id] ?? id;
   }
 
-  final amount = normalizeCurrencyAmount(entry.amount, entry.currencyCode);
   return <String>[
     entry.type.storageValue,
-    entry.occurredAt.toIso8601String(),
-    amount.toString(),
+    calendarDateKey(entry.occurredAt),
+    calendarSecondOfDay(entry.occurredAt).toString(),
+    entry.amount.toString(),
     entry.currencyCode,
     accountName(entry.accountId),
     accountName(entry.toAccountId),

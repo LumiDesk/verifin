@@ -20,11 +20,11 @@ void main() {
     );
 
     controller
-      ..setDefaultMonthlyBudget(1.2346)
-      ..setDailyBudget(0.0014);
+      ..setDefaultMonthlyBudget(1235)
+      ..setDailyBudget(1);
 
-    expect(controller.defaultMonthlyBudget, 1.235);
-    expect(controller.dailyBudget(), 0.001);
+    expect(controller.defaultMonthlyBudget, 1235);
+    expect(controller.dailyBudget(), 1);
   });
 
   testWidgets('home trend chart tap shows data instead of navigating', (
@@ -93,8 +93,8 @@ void main() {
     await tester.pumpAndSettle();
     // 分类行不再在右上角重复展示预算数字；金额已自动保存。
     expect(find.text('600'), findsNothing);
-    expect(controller.defaultMonthlyBudget, 2400);
-    expect(controller.defaultCategoryBudget('dining'), 600);
+    expect(controller.defaultMonthlyBudget, 240000);
+    expect(controller.defaultCategoryBudget('dining'), 60000);
 
     // 自动保存不会关闭设置页；滚回顶部返回预算总览。
     await tester.fling(firstVerticalScrollable(), const Offset(0, 1600), 1000);
@@ -163,8 +163,8 @@ void main() {
     final july = DateTime(2026, 7);
     // 等价于 Issue #28 旧备份中的 bookId:2026-07:categoryId 单期键。
     controller
-      ..setCategoryBudget(july, 'dining', 800)
-      ..setCategoryBudget(july, 'entertainment', 250);
+      ..setCategoryBudget(july, 'dining', 80000)
+      ..setCategoryBudget(july, 'entertainment', 25000);
 
     await tester.pumpWidget(
       VeriFinScope(
@@ -194,7 +194,7 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('number_pad_ok')));
     await tester.pumpAndSettle();
-    expect(controller.categoryBudget(july, 'dining'), 900);
+    expect(controller.categoryBudget(july, 'dining'), 90000);
     expect(controller.defaultCategoryBudget('dining'), 0);
 
     await tester.ensureVisible(find.text('餐饮'));
@@ -206,7 +206,7 @@ void main() {
     expect(controller.categoryBudgetIsOverride(july, 'dining'), isFalse);
     expect(controller.categoryBudget(july, 'dining'), 0);
     // 清除餐饮不能误伤同月其它分类。
-    expect(controller.categoryBudget(july, 'entertainment'), 250);
+    expect(controller.categoryBudget(july, 'entertainment'), 25000);
     controller.dispose();
   });
 
@@ -217,8 +217,8 @@ void main() {
     final july = DateTime(2026, 7);
     controller
       ..setBudgetCycleStartDay(22)
-      ..setDefaultCategoryBudget('dining', 600)
-      ..setCategoryBudget(july, 'dining', 800);
+      ..setDefaultCategoryBudget('dining', 60000)
+      ..setCategoryBudget(july, 'dining', 80000);
 
     await tester.pumpWidget(
       VeriFinScope(
@@ -243,7 +243,7 @@ void main() {
     await tester.tap(find.text('清空预算'));
     await tester.pumpAndSettle();
     expect(controller.categoryBudgetIsOverride(july, 'dining'), isFalse);
-    expect(controller.categoryBudget(july, 'dining'), 600);
+    expect(controller.categoryBudget(july, 'dining'), 60000);
     controller.dispose();
   });
 
@@ -260,7 +260,7 @@ void main() {
           id: 'dining-risk',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 75,
+          amount: 7500,
           categoryId: 'dining',
           accountId: 'cash-test',
           note: '晚餐',
@@ -272,15 +272,15 @@ void main() {
           id: 'dining-previous',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 40,
+          amount: 4000,
           categoryId: 'dining',
           accountId: 'cash-test',
           note: '上月晚餐',
           occurredAt: previousMonth,
         ),
       )
-      ..setMonthlyBudget(now, 100)
-      ..setCategoryBudget(now, 'dining', 50)
+      ..setMonthlyBudget(now, 10000)
+      ..setCategoryBudget(now, 'dining', 5000)
       ..dispose();
 
     await pumpApp(tester, store);
@@ -349,14 +349,14 @@ void main() {
           id: 'over-budget',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 150,
+          amount: 15000,
           categoryId: 'dining',
           accountId: 'cash-test',
           note: '大额支出',
           occurredAt: now,
         ),
       )
-      ..setMonthlyBudget(now, 100)
+      ..setMonthlyBudget(now, 10000)
       ..dispose();
 
     await pumpApp(tester, store);
@@ -394,7 +394,7 @@ void main() {
         id: 'e-dining',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 30,
+        amount: 3000,
         categoryId: diningId,
         accountId: 'cash',
         note: '',
@@ -404,7 +404,7 @@ void main() {
         id: 'e-coffee',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 20,
+        amount: 2000,
         categoryId: coffeeId,
         accountId: 'cash',
         note: '',
@@ -420,17 +420,17 @@ void main() {
     final dining = snapshots.firstWhere((s) => s.category.id == diningId);
     final coffee = snapshots.firstWhere((s) => s.category.id == coffeeId);
     // 父分类「餐饮」应包含自身 30 + 子分类「咖啡」20 = 50。
-    expect(dining.spent, 50);
+    expect(dining.spent, 5000);
     // 子分类只计自身。
-    expect(coffee.spent, 20);
+    expect(coffee.spent, 2000);
     controller.dispose();
   });
 
   test('isolates budgets between ledger books', () async {
     final controller = await makeController();
     final month = DateTime(2026, 7);
-    controller.setMonthlyBudget(month, 5000);
-    controller.setCategoryBudget(month, 'dining', 600);
+    controller.setMonthlyBudget(month, 500000);
+    controller.setCategoryBudget(month, 'dining', 60000);
 
     controller.addLedgerBook('旅行账本');
 
@@ -438,11 +438,11 @@ void main() {
     expect(controller.monthlyBudget(month), 0);
     expect(controller.categoryBudget(month, 'dining'), 0);
 
-    controller.setMonthlyBudget(month, 1200);
+    controller.setMonthlyBudget(month, 120000);
     controller.switchLedgerBook('default');
 
-    expect(controller.monthlyBudget(month), 5000);
-    expect(controller.categoryBudget(month, 'dining'), 600);
+    expect(controller.monthlyBudget(month), 500000);
+    expect(controller.categoryBudget(month, 'dining'), 60000);
     controller.dispose();
   });
 
@@ -455,10 +455,10 @@ void main() {
       expect(controller.defaultMonthlyBudget, 0);
       expect(controller.monthlyBudget(july), 0);
 
-      controller.setDefaultMonthlyBudget(2000);
+      controller.setDefaultMonthlyBudget(200000);
       // 默认每月自动沿用，任意月都是 2000，且不算「单月覆盖」。
-      expect(controller.monthlyBudget(july), 2000);
-      expect(controller.monthlyBudget(august), 2000);
+      expect(controller.monthlyBudget(july), 200000);
+      expect(controller.monthlyBudget(august), 200000);
       expect(controller.monthlyBudgetIsOverride(july), isFalse);
       controller.dispose();
     });
@@ -466,30 +466,30 @@ void main() {
     test('单月覆盖优先于默认；清除覆盖回到沿用默认', () async {
       final controller = await makeController();
       final july = DateTime(2026, 7);
-      controller.setDefaultMonthlyBudget(2000);
+      controller.setDefaultMonthlyBudget(200000);
 
-      controller.setMonthlyBudget(july, 5000);
-      expect(controller.monthlyBudget(july), 5000);
+      controller.setMonthlyBudget(july, 500000);
+      expect(controller.monthlyBudget(july), 500000);
       expect(controller.monthlyBudgetIsOverride(july), isTrue);
       // 其它月仍沿用默认。
-      expect(controller.monthlyBudget(DateTime(2026, 8)), 2000);
+      expect(controller.monthlyBudget(DateTime(2026, 8)), 200000);
 
       controller.clearMonthlyBudgetOverride(july);
       expect(controller.monthlyBudgetIsOverride(july), isFalse);
-      expect(controller.monthlyBudget(july), 2000);
+      expect(controller.monthlyBudget(july), 200000);
       controller.dispose();
     });
 
     test('默认月预算按账本隔离', () async {
       final controller = await makeController();
-      controller.setDefaultMonthlyBudget(2000);
+      controller.setDefaultMonthlyBudget(200000);
 
       controller.addLedgerBook('旅行账本');
       expect(controller.defaultMonthlyBudget, 0);
-      controller.setDefaultMonthlyBudget(500);
+      controller.setDefaultMonthlyBudget(50000);
 
       controller.switchLedgerBook('default');
-      expect(controller.defaultMonthlyBudget, 2000);
+      expect(controller.defaultMonthlyBudget, 200000);
       controller.dispose();
     });
 
@@ -497,52 +497,52 @@ void main() {
       final store = LocalKeyValueStore();
       final controller = await makeController(store);
       final july = DateTime(2026, 7);
-      controller.setDefaultCategoryBudget('dining', 800);
-      controller.setDefaultMonthlyBudget(3000);
+      controller.setDefaultCategoryBudget('dining', 80000);
+      controller.setDefaultMonthlyBudget(300000);
       // 分类默认每月沿用；单月覆盖优先。
-      expect(controller.categoryBudget(july, 'dining'), 800);
+      expect(controller.categoryBudget(july, 'dining'), 80000);
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isFalse);
-      controller.setCategoryBudget(july, 'dining', 1200);
-      expect(controller.categoryBudget(july, 'dining'), 1200);
+      controller.setCategoryBudget(july, 'dining', 120000);
+      expect(controller.categoryBudget(july, 'dining'), 120000);
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(controller.categoryBudget(DateTime(2026, 8), 'dining'), 800);
+      expect(controller.categoryBudget(DateTime(2026, 8), 'dining'), 80000);
       final json = controller.exportDataJson();
       await controller.waitForPendingWrites();
       controller.dispose();
 
       // 重启：默认预算与单期覆盖都随预算表持久化。
       final restarted = await makeController(store);
-      expect(restarted.defaultMonthlyBudget, 3000);
-      expect(restarted.defaultCategoryBudget('dining'), 800);
+      expect(restarted.defaultMonthlyBudget, 300000);
+      expect(restarted.defaultCategoryBudget('dining'), 80000);
       expect(restarted.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(restarted.categoryBudget(july, 'dining'), 1200);
+      expect(restarted.categoryBudget(july, 'dining'), 120000);
       restarted.dispose();
 
       // 备份导入：默认预算与单期覆盖都进 JSON 备份。
       final target = await makeController();
       expect(target.defaultMonthlyBudget, 0);
       await target.importDataJson(json);
-      expect(target.defaultMonthlyBudget, 3000);
-      expect(target.defaultCategoryBudget('dining'), 800);
+      expect(target.defaultMonthlyBudget, 300000);
+      expect(target.defaultCategoryBudget('dining'), 80000);
       expect(target.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(target.categoryBudget(july, 'dining'), 1200);
+      expect(target.categoryBudget(july, 'dining'), 120000);
       target.dispose();
     });
 
     test('分类单期覆盖可清除并回落默认，且修改默认不覆盖单期值', () async {
       final controller = await makeController();
       final july = DateTime(2026, 7);
-      controller.setDefaultCategoryBudget('dining', 800);
-      controller.setCategoryBudget(july, 'dining', 1200);
+      controller.setDefaultCategoryBudget('dining', 80000);
+      controller.setCategoryBudget(july, 'dining', 120000);
 
-      controller.setDefaultCategoryBudget('dining', 600);
+      controller.setDefaultCategoryBudget('dining', 60000);
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(controller.categoryBudget(july, 'dining'), 1200);
-      expect(controller.categoryBudget(DateTime(2026, 8), 'dining'), 600);
+      expect(controller.categoryBudget(july, 'dining'), 120000);
+      expect(controller.categoryBudget(DateTime(2026, 8), 'dining'), 60000);
 
       controller.clearCategoryBudgetOverride(july, 'dining');
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isFalse);
-      expect(controller.categoryBudget(july, 'dining'), 600);
+      expect(controller.categoryBudget(july, 'dining'), 60000);
 
       controller.setDefaultCategoryBudget('dining', 0);
       expect(controller.categoryBudget(july, 'dining'), 0);
@@ -555,16 +555,16 @@ void main() {
     test('分类单期覆盖按账本隔离', () async {
       final controller = await makeController();
       final july = DateTime(2026, 7);
-      controller.setCategoryBudget(july, 'dining', 800);
+      controller.setCategoryBudget(july, 'dining', 80000);
 
       controller.addLedgerBook('旅行账本');
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isFalse);
       expect(controller.categoryBudget(july, 'dining'), 0);
-      controller.setCategoryBudget(july, 'dining', 250);
+      controller.setCategoryBudget(july, 'dining', 25000);
 
       controller.switchLedgerBook('default');
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(controller.categoryBudget(july, 'dining'), 800);
+      expect(controller.categoryBudget(july, 'dining'), 80000);
       controller.clearCategoryBudgetOverride(july, 'dining');
       expect(controller.categoryBudget(july, 'dining'), 0);
 
@@ -572,14 +572,14 @@ void main() {
         controller.ledgerBooks.firstWhere((book) => book.name == '旅行账本').id,
       );
       expect(controller.categoryBudgetIsOverride(july, 'dining'), isTrue);
-      expect(controller.categoryBudget(july, 'dining'), 250);
+      expect(controller.categoryBudget(july, 'dining'), 25000);
       controller.dispose();
     });
 
     test('初始化数据清除默认预算', () async {
       final controller = await makeController();
-      controller.setDefaultMonthlyBudget(2000);
-      controller.setDefaultCategoryBudget('dining', 500);
+      controller.setDefaultMonthlyBudget(200000);
+      controller.setDefaultCategoryBudget('dining', 50000);
       await controller.resetAllData();
       expect(controller.defaultMonthlyBudget, 0);
       expect(controller.defaultCategoryBudget('dining'), 0);
@@ -591,16 +591,16 @@ void main() {
     final controller = await makeController();
     expect(controller.dailyBudget(), 0);
 
-    controller.setDailyBudget(80);
-    expect(controller.dailyBudget(), 80);
+    controller.setDailyBudget(8000);
+    expect(controller.dailyBudget(), 8000);
 
     controller.addLedgerBook('旅行账本');
     // 新账本没有独立的每日预算。
     expect(controller.dailyBudget(), 0);
-    controller.setDailyBudget(200);
+    controller.setDailyBudget(20000);
 
     controller.switchLedgerBook('default');
-    expect(controller.dailyBudget(), 80);
+    expect(controller.dailyBudget(), 8000);
 
     // 设为 0 视为清除。
     controller.setDailyBudget(0);
@@ -611,24 +611,24 @@ void main() {
   test('daily budget persists across restart', () async {
     final store = LocalKeyValueStore();
     final controller = await makeController(store);
-    controller.setDailyBudget(66);
+    controller.setDailyBudget(6600);
     controller.dispose();
 
     // 复用同一存储的仓储即模拟重启后重新载入。
     final restarted = await makeController(store);
-    expect(restarted.dailyBudget(), 66);
+    expect(restarted.dailyBudget(), 6600);
     restarted.dispose();
   });
 
   test('daily budget survives backup export/import roundtrip', () async {
     final controller = await makeController();
-    controller.setDailyBudget(123);
+    controller.setDailyBudget(12300);
     final json = controller.exportDataJson();
 
     final target = await makeController();
     expect(target.dailyBudget(), 0);
     await target.importDataJson(json);
-    expect(target.dailyBudget(), 123);
+    expect(target.dailyBudget(), 12300);
     controller.dispose();
     target.dispose();
   });
@@ -705,7 +705,7 @@ void main() {
     testWidgets('预算页按周期取数并用「本期」文案', (WidgetTester tester) async {
       final controller = await makeController();
       controller.setBudgetCycleStartDay(22);
-      controller.setDefaultMonthlyBudget(800);
+      controller.setDefaultMonthlyBudget(80000);
       final bookId = controller.activeBook.id;
       controller
         ..addEntry(
@@ -713,7 +713,7 @@ void main() {
             id: 'in-cycle',
             bookId: bookId,
             type: EntryType.expense,
-            amount: 100,
+            amount: 10000,
             categoryId: 'dining',
             accountId: '',
             note: '周期内',
@@ -725,7 +725,7 @@ void main() {
             id: 'prev-cycle',
             bookId: bookId,
             type: EntryType.expense,
-            amount: 40,
+            amount: 4000,
             categoryId: 'dining',
             accountId: '',
             note: '上一期',

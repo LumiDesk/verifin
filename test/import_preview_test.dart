@@ -101,7 +101,7 @@ void main() {
       id: id,
       bookId: 'default',
       type: EntryType.expense,
-      amount: 12.5,
+      amount: 1250,
       categoryId: 'dining',
       accountId: 'cash',
       note: note,
@@ -169,9 +169,9 @@ void main() {
             id: 'invalid-import',
             bookId: controller.activeBook.id,
             type: EntryType.expense,
-            amount: 10,
-            accountAmount: 10,
-            baseAmount: 10,
+            amount: 1000,
+            accountAmount: 1000,
+            baseAmount: 1000,
             categoryId: 'dining',
             accountId: 'missing-account',
             note: '',
@@ -253,7 +253,7 @@ void main() {
       );
       expect(parent.label, '购物消费');
       // 交易引用子分类叶子，并带上两个标签。
-      final entry = controller.entries.firstWhere((e) => e.amount == 99);
+      final entry = controller.entries.firstWhere((e) => e.amount == 9900);
       expect(entry.categoryId, child.id);
       expect(entry.tagIds, hasLength(2));
     });
@@ -385,9 +385,9 @@ void main() {
         (entry) => entry.type == EntryType.refund,
       );
       expect(refund.refundOf, expense.id);
-      expect(refund.amount, 40);
-      expect(refund.accountAmount, 40);
-      expect(refund.baseAmount, 40);
+      expect(refund.amount, 4000);
+      expect(refund.accountAmount, 4000);
+      expect(refund.baseAmount, 4000);
       expect(refund.settledAt, DateTime(2026, 2, 6));
     });
 
@@ -640,9 +640,9 @@ void main() {
         alwaysCreateAccountIds: plan.standaloneAccountIds,
       );
       final cash = controller.accounts.firstWhere((a) => a.name == '现金');
-      expect(controller.accountBalance(cash), 500);
+      expect(controller.accountBalance(cash), 50000);
       final huabei = controller.accounts.firstWhere((a) => a.name == '花呗');
-      expect(controller.accountBalance(huabei), -300);
+      expect(controller.accountBalance(huabei), -30000);
     });
 
     test('落库后账户余额对齐 Tally，无流水账户也被创建', () async {
@@ -665,12 +665,12 @@ void main() {
       );
 
       final wechat = controller.accounts.firstWhere((a) => a.name == '微信余额');
-      expect(controller.accountBalance(wechat), closeTo(1035.18, 0.001));
+      expect(controller.accountBalance(wechat), 103518);
       // 无流水的账户也被创建。
       final qq = controller.accounts.firstWhere((a) => a.name == 'qq钱包');
       expect(controller.accountBalance(qq), 0);
       final mama = controller.accounts.firstWhere((a) => a.name == '妈妈');
-      expect(controller.accountBalance(mama), 2000);
+      expect(controller.accountBalance(mama), 200000);
     });
   });
 
@@ -702,7 +702,7 @@ void main() {
         id: 'draft_1',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 42,
+        amount: 4200,
         categoryId: category.id,
         accountId: account.id,
         note: '原备注',
@@ -750,7 +750,7 @@ void main() {
       expect(popped, isNotNull);
       expect(popped!.id, 'draft_1');
       expect(popped!.note, '改后备注');
-      expect(popped!.amount, 42);
+      expect(popped!.amount, 4200);
       // 未落库：账本交易数不变。
       expect(controller.entries.length, before);
     });
@@ -767,7 +767,7 @@ void main() {
         id: 'draft_tag',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 20,
+        amount: 2000,
         categoryId: '',
         accountId: '',
         note: '',

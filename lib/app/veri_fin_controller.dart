@@ -26,6 +26,7 @@ import 'haptics.dart';
 import 'seed_data.dart';
 import 'id_generator.dart';
 import 'model_lookup.dart';
+import 'money.dart';
 import 'amount_format.dart' as amount_format;
 import 'home_metrics.dart';
 import 'widgets/widget_projection.dart';
@@ -383,7 +384,7 @@ String _defaultCategoryBudgetKey(String bookId, String categoryId) =>
 
 /// 预算键按账本隔离,格式为 `bookId:yyyy-MM[:categoryId]`。
 /// 早期数据没有 bookId 前缀时，加载/导入归入默认账本。
-Map<String, double> _bookScopedBudgets(Map<String, double> raw) {
+Map<String, int> _bookScopedBudgets(Map<String, int> raw) {
   final legacyKey = RegExp(r'^\d{4}-\d{2}(:|$)');
   return raw.map(
     (key, value) => MapEntry(
@@ -392,6 +393,19 @@ Map<String, double> _bookScopedBudgets(Map<String, double> raw) {
     ),
   );
 }
+
+/// 预算键前缀所属账本；无账本前缀的旧键归默认账本（与 [_bookScopedBudgets] 一致）。
+String _budgetIdForScopeKey(String scopeKey, Iterable<String> bookIds) {
+  for (final bookId in bookIds) {
+    if (scopeKey == bookId || scopeKey.startsWith('$bookId:')) {
+      return bookId;
+    }
+  }
+  return defaultLedgerBookId;
+}
+
+/// 旧版备份金额 JSOn 读取开关：备份版本 ≤5 时金额是主单位 `double`，需要按币种
+/// 换算成 minor unit；版本 ≥6 直接是整数分。
 
 List<T> _decodeModelList<T>(
   Object? value,
@@ -455,14 +469,45 @@ List<PagePanelSetting> _normalizePanelSettings(
   return result;
 }
 
-Map<String, double> _decodeBudgets(Object? value) {
+/// 预算 JSON 读取。新备份是 minor unit 整数；旧备份（金额为 `double`）按预算键
+/// 所属账本的本位币换算（无账本前缀的旧键归默认账本）。
+Map<String, int> _decodeBudgets(
+  Object? value, {
+  required Map<String, String> bookBaseCurrencyCodes,
+  required bool legacyAmounts,
+}) {
   if (value == null) {
-    return <String, double>{};
+    return <String, int>{};
   }
   if (value is! Map) {
     throw const FormatException('预算数据格式不正确');
   }
-  return Map<String, Object?>.from(
-    value,
-  ).map((key, rawAmount) => MapEntry(key, (rawAmount as num? ?? 0).toDouble()));
+  final result = <String, int>{};
+  for (final entry in Map<String, Object?>.from(value).entries) {
+    final rawAmount = entry.value;
+    if (rawAmount == null) {
+      result[entry.key] = 0;
+      continue;
+    }
+    if (rawAmount is num) {
+      if (!legacyAmounts) {
+        if (rawAmount is int) {
+          result[entry.key] = rawAmount;
+          continue;
+        }
+        throw const FormatException('预算数据格式不正确');
+      }
+      // 旧备份金额是主单位（通常是 double；手工生成的整数旧备份同样按主单位处理），
+      // 按预算键所属账本的本位币换算。
+      final bookId = _budgetIdForScopeKey(
+        entry.key,
+        bookBaseCurrencyCodes.keys,
+      );
+      final code = bookBaseCurrencyCodes[bookId] ?? defaultCurrencyCode;
+      result[entry.key] = minorUnitsFromMajor(rawAmount, code);
+      continue;
+    }
+    throw const FormatException('预算数据格式不正确');
+  }
+  return result;
 }

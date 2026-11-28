@@ -566,7 +566,7 @@ class _VeriFinShellState extends State<VeriFinShell> {
               .firstOrNull;
     final inputCurrencyCode =
         defaultAccount?.currencyCode ?? controller.activeBook.baseCurrencyCode;
-    final amount = await showNumberPadSheet(
+    final amount = await showAmountPadSheet(
       context,
       title: AppLocalizations.of(context).quickEntry,
       showTitle: false,

@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'amount_format.dart' as amount_format;
 import 'calendar_days.dart';
 import 'currency_catalog.dart';
 import 'models.dart';
+import 'money.dart';
 
 /// 账本是否实际涉及多个币种：账户、交易、周期规则或已维护汇率中出现非本位币即为多币种。
 ///
@@ -32,55 +31,78 @@ bool bookUsesMultipleCurrencies({
       (rate) => rate.bookId == bookId && rate.currencyCode != baseCurrencyCode,
     );
 
-/// 将金额规整到 [currencyCode] 的 ISO 4217 minor unit，并消除 `-0`。
-double normalizeCurrencyAmount(num value, String currencyCode) {
-  if (!value.isFinite) {
-    throw ArgumentError.value(value, 'value', '金额必须是有限数值');
-  }
-  final minorUnit = CurrencyCatalog.require(currencyCode).minorUnit;
-  final factor = math.pow(10, minorUnit).toDouble();
-  final normalized = (value.toDouble() * factor).round() / factor;
-  return normalized == 0 ? 0 : normalized;
+/// [currencyCode] 下金额是否为零（minor unit 整数没有容差概念）。
+bool isZeroCurrencyAmount(int minorUnits, String currencyCode) {
+  CurrencyCatalog.require(currencyCode);
+  return minorUnits == 0;
 }
 
-/// [currencyCode] 下可视为零的容差，等于最小货币单位的一半。
-double currencyAmountTolerance(String currencyCode) {
-  final minorUnit = CurrencyCatalog.require(currencyCode).minorUnit;
-  return 0.5 / math.pow(10, minorUnit);
-}
-
-bool isZeroCurrencyAmount(num value, String currencyCode) {
-  return value.abs() < currencyAmountTolerance(currencyCode);
-}
-
-/// 仅格式化数值，不附加货币代码或符号。
+/// 仅格式化数值，不附加货币代码或符号。入参是 **minor unit 整数**。
 String formatCurrencyNumber(
-  num value,
+  int minorUnits,
   String currencyCode, {
   CurrencyFractionStyle? style,
 }) {
   final currency = CurrencyCatalog.require(currencyCode);
-  final normalized = normalizeCurrencyAmount(value, currency.code);
-  final fixed = normalized.toStringAsFixed(currency.minorUnit);
-  if ((style ?? amount_format.currencyFractionStyle) ==
-      CurrencyFractionStyle.standard) {
-    return fixed;
+  final minorUnit = currency.minorUnit;
+  final factor = pow10(minorUnit);
+  final negative = minorUnits < 0;
+  final absolute = minorUnits.abs();
+  final whole = absolute ~/ factor;
+  final fraction = absolute % factor;
+  final compact =
+      (style ?? amount_format.currencyFractionStyle) ==
+      CurrencyFractionStyle.compact;
+  if (minorUnit == 0 || (compact && fraction == 0)) {
+    return '${negative ? '-' : ''}$whole';
   }
-  if (!fixed.contains('.')) return fixed;
-  return fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+  final digits = fraction.toString().padLeft(minorUnit, '0');
+  if (!compact) {
+    return '${negative ? '-' : ''}$whole.$digits';
+  }
+  final trimmed = digits.replaceFirst(RegExp(r'0+$'), '');
+  return '${negative ? '-' : ''}$whole.$trimmed';
 }
 
-/// 格式化带货币标识的金额。
+/// 金额文本（minor unit → 主单位十进制字符串，不带货币标识）。
+///
+/// 用于输入框回填、CSV 导出等**需要十进制文本**的边界；展示请用
+/// [formatCurrencyNumber] / [formatUserMoney]，不要手拼。
+String majorTextFromMinorUnits(
+  int minorUnits,
+  String currencyCode, {
+  bool trimTrailingZeros = true,
+}) {
+  final minorUnit = currencyMinorUnit(currencyCode);
+  final negative = minorUnits < 0;
+  final absolute = minorUnits.abs();
+  final factor = pow10(minorUnit);
+  final whole = absolute ~/ factor;
+  if (minorUnit == 0) {
+    return '${negative ? '-' : ''}$whole';
+  }
+  final digits = (absolute % factor).toString().padLeft(minorUnit, '0');
+  if (!trimTrailingZeros) {
+    return '${negative ? '-' : ''}$whole.$digits';
+  }
+  final trimmed = digits.replaceFirst(RegExp(r'0+$'), '');
+  if (trimmed.isEmpty) {
+    return '${negative ? '-' : ''}$whole';
+  }
+  return '${negative ? '-' : ''}$whole.$trimmed';
+}
+
+/// 格式化带货币标识的金额。入参是 **minor unit 整数**。
 ///
 /// 代码使用不可歧义的 `CNY 12.34` 形式；符号使用紧凑的 `12.34 ¥` 形式。
 String formatMoney(
-  num value,
+  int minorUnits,
   String currencyCode, {
   MoneyCodeDisplay display = MoneyCodeDisplay.code,
   CurrencyFractionStyle? style,
 }) {
   final currency = CurrencyCatalog.require(currencyCode);
-  final number = formatCurrencyNumber(value, currency.code, style: style);
+  final number = formatCurrencyNumber(minorUnits, currency.code, style: style);
   return switch (display) {
     MoneyCodeDisplay.none => number,
     MoneyCodeDisplay.code => '${currency.code} $number',
@@ -93,13 +115,13 @@ String formatMoney(
 /// [forceUnit] 用于同一控件同时展示两个币种的换算字段；单币种账本草稿中的两端金额
 /// 也必须保留单位，不能产生歧义。
 String formatUserMoney(
-  num value,
+  int minorUnits,
   String currencyCode, {
   bool forceUnit = false,
   CurrencyFractionStyle? style,
 }) {
   return formatMoney(
-    value,
+    minorUnits,
     currencyCode,
     display: forceUnit
         ? amount_format.preferredMoneyCodeDisplay
@@ -109,13 +131,13 @@ String formatUserMoney(
 }
 
 String formatSignedUserMoney(
-  num value,
+  int minorUnits,
   String currencyCode, {
   bool forceUnit = false,
   CurrencyFractionStyle? style,
 }) {
   return formatSignedMoney(
-    value,
+    minorUnits,
     currencyCode,
     display: forceUnit
         ? amount_format.preferredMoneyCodeDisplay
@@ -155,21 +177,22 @@ String _compactCurrencySymbol(CurrencyDefinition currency) {
 }
 
 String formatSignedMoney(
-  num value,
+  int minorUnits,
   String currencyCode, {
   MoneyCodeDisplay display = MoneyCodeDisplay.code,
   CurrencyFractionStyle? style,
 }) {
-  if (!value.isFinite) return '—';
-  if (isZeroCurrencyAmount(value, currencyCode)) {
+  if (minorUnits == 0) {
     return formatMoney(0, currencyCode, display: display, style: style);
   }
-  final prefix = value > 0 ? '+' : '-';
-  return '$prefix${formatMoney(value.abs(), currencyCode, display: display, style: style)}';
+  final prefix = minorUnits > 0 ? '+' : '-';
+  return '$prefix${formatMoney(minorUnits.abs(), currencyCode, display: display, style: style)}';
 }
 
 /// 面向界面的可读汇率：常见数值最多 4 位小数，极小汇率逐步放宽到 8 位，
 /// 避免 `0.138888889` 一类长串，同时不会把合法的小汇率轻易显示成 0。
+///
+/// 汇率是比率而非金额，仍用 `double`。
 String formatRateValue(num value) {
   if (!value.isFinite) return '—';
   final absolute = value.abs();
@@ -184,6 +207,8 @@ String formatRateValue(num value) {
 }
 
 /// 数据导出使用的高精度汇率文本；与界面可读格式分开，避免 CSV 往返损失精度。
+///
+/// 汇率是比率而非金额，仍用 `double`。
 String formatRateValueExact(num value) {
   if (!value.isFinite) return '—';
   final fixed = value.toDouble().toStringAsFixed(10);
@@ -249,7 +274,8 @@ final class ConvertedCurrencyAmount extends CurrencyConversionResult {
     this.targetRateDate,
   });
 
-  final double amount;
+  /// 换算后的目标币种金额（minor unit 整数）。
+  final int amount;
   final double sourceRateToBase;
   final double targetRateToBase;
   final DateTime? sourceRateDate;
@@ -263,8 +289,11 @@ final class MissingCurrencyRate extends CurrencyConversionResult {
 }
 
 /// 经账本本位币进行交叉换算：`原币金额 × 原币汇率 ÷ 目标币汇率`。
+///
+/// 入参与结果都是 minor unit 整数；只有汇率乘法使用 `double`，最后按目标币种
+/// minor unit 四舍五入一次。
 CurrencyConversionResult convertCurrencyAmount({
-  required num amount,
+  required int amount,
   required String sourceCurrencyCode,
   required String targetCurrencyCode,
   required String baseCurrencyCode,
@@ -278,8 +307,12 @@ CurrencyConversionResult convertCurrencyAmount({
   CurrencyCatalog.require(source);
   CurrencyCatalog.require(target);
   CurrencyCatalog.require(base);
-  if (!amount.isFinite) {
-    throw ArgumentError.value(amount, 'amount', '金额必须是有限数值');
+  if (source == target) {
+    return ConvertedCurrencyAmount(
+      amount: amount,
+      sourceRateToBase: 1,
+      targetRateToBase: 1,
+    );
   }
 
   final sourceRate = source == base
@@ -308,11 +341,11 @@ CurrencyConversionResult convertCurrencyAmount({
 
   final sourceRateValue = sourceRate?.rateToBase ?? 1;
   final targetRateValue = targetRate?.rateToBase ?? 1;
+  final sourceFactor = currencyMinorFactor(source);
+  final targetFactor = currencyMinorFactor(target);
+  final converted = amount * sourceRateValue / targetRateValue;
   return ConvertedCurrencyAmount(
-    amount: normalizeCurrencyAmount(
-      amount.toDouble() * sourceRateValue / targetRateValue,
-      target,
-    ),
+    amount: (converted * targetFactor / sourceFactor).round(),
     sourceRateToBase: sourceRateValue,
     targetRateToBase: targetRateValue,
     sourceRateDate: sourceRate?.effectiveDate,
@@ -320,9 +353,30 @@ CurrencyConversionResult convertCurrencyAmount({
   );
 }
 
+/// 把「源币种 minor unit 金额」按 [rate]（1 源币 = rate 目标币）换算成目标币种
+/// minor unit 整数；用于保存时冻结本位币金额。
+int convertMinorUnitsByRate({
+  required int amount,
+  required String sourceCurrencyCode,
+  required String targetCurrencyCode,
+  required double rate,
+}) {
+  if (!isValidExchangeRate(rate)) {
+    throw ArgumentError.value(rate, 'rate', '汇率必须是有限正数');
+  }
+  final source = sourceCurrencyCode.toUpperCase();
+  final target = targetCurrencyCode.toUpperCase();
+  if (source == target) {
+    return amount;
+  }
+  final targetFactor = currencyMinorFactor(target);
+  final sourceFactor = currencyMinorFactor(source);
+  return (amount * rate * targetFactor / sourceFactor).round();
+}
+
 /// 交易列表/只读查询用于跨币种比较的本位币金额；不写回模型、不进入收支统计。
 /// 收支使用保存时冻结的本位币金额，转账才按交易日汇率临时折算转出端实际金额。
-double? comparableEntryAmountInBase({
+int? comparableEntryAmountInBase({
   required LedgerEntry entry,
   required Iterable<Account> accounts,
   required String baseCurrencyCode,
@@ -374,7 +428,8 @@ class ConvertedAccountBalances {
     required this.staleAccountIds,
   });
 
-  final Map<String, double> amountsByAccountId;
+  /// 各账户余额折算到账本本位币后的 minor unit 整数。
+  final Map<String, int> amountsByAccountId;
   final Set<String> missingCurrencyCodes;
   final Set<String> affectedAccountIds;
   final Map<String, DateTime> rateDatesByAccountId;
@@ -382,8 +437,8 @@ class ConvertedAccountBalances {
 
   bool get isComplete => missingCurrencyCodes.isEmpty;
 
-  double? get completeTotal => isComplete
-      ? amountsByAccountId.values.fold<double>(0, (sum, value) => sum + value)
+  int? get completeTotal => isComplete
+      ? amountsByAccountId.values.fold<int>(0, (sum, value) => sum + value)
       : null;
 }
 
@@ -391,13 +446,13 @@ class ConvertedAccountBalances {
 /// is missing, [completeTotal] is null; callers must not display a partial sum.
 ConvertedAccountBalances convertAccountBalancesToBase({
   required Iterable<Account> accounts,
-  required double Function(Account account) balanceOf,
+  required int Function(Account account) balanceOf,
   required String bookId,
   required String baseCurrencyCode,
   required DateTime date,
   required Iterable<ExchangeRate> rates,
 }) {
-  final amounts = <String, double>{};
+  final amounts = <String, int>{};
   final missingCodes = <String>{};
   final affectedIds = <String>{};
   final rateDates = <String, DateTime>{};
@@ -432,7 +487,7 @@ ConvertedAccountBalances convertAccountBalancesToBase({
     }
   }
   return ConvertedAccountBalances(
-    amountsByAccountId: Map<String, double>.unmodifiable(amounts),
+    amountsByAccountId: Map<String, int>.unmodifiable(amounts),
     missingCurrencyCodes: Set<String>.unmodifiable(missingCodes),
     affectedAccountIds: Set<String>.unmodifiable(affectedIds),
     rateDatesByAccountId: Map<String, DateTime>.unmodifiable(rateDates),

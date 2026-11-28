@@ -103,8 +103,18 @@ flutter run -d <device-id> --flavor diagnostic
 ```powershell
 dart run scripts/widget_previews.dart        # 桌面组件：构建+安装+跑 WidgetGlanceInstrumentationTest，
                                              # 并把选择器预览 PNG 拉回 res/（改组件视觉后必须重跑）
+cd android && ./gradlew :app:connectedDiagnosticDebugAndroidTest
+                                             # 分享/采集入口契约（ShareReceiverInstrumentationTest）
+                                             # + 桌面组件仪器测试，跑在 diagnostic 包上隔离数据
 flutter test integration_test/ -d <device-id> --flavor diagnostic
+flutter test integration_test/attachment_sqlite_test.dart -d <device-id> --flavor diagnostic
+                                             # 附件表在设备系统 SQLite 上的保存/回读/整账本重建；
+                                             # 兼容性修复必须至少在一台 API 24–28（SQLite ≤3.22）设备验证
 ```
+
+`ShareReceiverInstrumentationTest` 守住 `ACTION_SEND`（image/text）与显式 `CAPTURE_TEXT`
+能解析到无界面跳板、空 intent 不转发、跳板立即 finish；转发后的字节与草稿流程由
+Flutter 侧 `capture_entry_test.dart` 与真机手工验收覆盖。
 
 `integration_test/` 的用例在真机上**只断言最终态**并打印帧耗时：live binding 的相邻帧间隔
 就是设备真实帧间隔，慢设备/模拟器上一帧可能长于进场动画，逐帧动画断言会假失败——
@@ -116,6 +126,9 @@ flutter test integration_test/ -d <device-id> --flavor diagnostic
 debug 支持 hot reload；最终图形/图片识账/插件行为必须另外用 release/R8 检查。CI 发版构建会把 `build/app/outputs/mapping/<variant>/mapping.txt` 作为独立 artifact `verifin-android-symbols` 归档（不放进 GitHub Release 附件）；收到混淆后的原生崩溃堆栈时先取对应版本的 mapping 做 retrace。
 同一工作区的 `flutter test`、`flutter pub get` 与 Android 构建必须顺序执行：它们会更新
 插件注册文件和依赖元数据，并行运行可能让 release 编译误引用 integration_test 插件。
+若 release 构建报 `程序包 dev.flutter.plugins.integration_test 不存在`，说明
+`flutter test` 生成的 `android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java`
+残留了测试插件：删除该生成文件（不要提交它）后重新构建即可；CI 每次全新检出，不受影响。
 用户明确要求在正式应用目录调试时使用 `--flavor github`，先核对签名/版本号；不得为
 解决签名不一致卸载正式应用。GitHub/Play 的发布差异仍以 AGENTS 为准。
 

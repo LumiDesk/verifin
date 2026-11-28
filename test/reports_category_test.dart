@@ -51,7 +51,7 @@ void main() {
           id: 'category-stats-coffee',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 40,
+          amount: 4000,
           categoryId: coffeeId,
           accountId: '',
           note: '拿铁',
@@ -63,7 +63,7 @@ void main() {
           id: 'category-stats-transport',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 60,
+          amount: 6000,
           categoryId: transportId,
           accountId: '',
           note: '',
@@ -129,7 +129,7 @@ void main() {
     final controller = await makeController(store);
     final now = DateTime.now();
     const labels = <String>['餐饮', '交通', '购物', '居住', '娱乐', '医疗'];
-    const amounts = <double>[60, 50, 40, 30, 20, 10];
+    const amounts = <int>[6000, 5000, 4000, 3000, 2000, 1000];
     for (var i = 0; i < labels.length; i++) {
       final categoryId = controller.categories
           .firstWhere((category) => category.label == labels[i])
@@ -202,7 +202,7 @@ void main() {
           id: 'category-stats-counted',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 30,
+          amount: 3000,
           categoryId: diningId,
           accountId: '',
           note: '',
@@ -214,7 +214,7 @@ void main() {
           id: 'category-stats-excluded',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 20,
+          amount: 2000,
           categoryId: diningId,
           accountId: '',
           note: '',
@@ -250,7 +250,7 @@ void main() {
           id: 'category-stats-this-month',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 10,
+          amount: 1000,
           categoryId: diningId,
           accountId: '',
           note: '',
@@ -262,7 +262,7 @@ void main() {
           id: 'category-stats-last-month',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 20,
+          amount: 2000,
           categoryId: transportId,
           accountId: '',
           note: '',
@@ -317,7 +317,7 @@ void main() {
           id: 'category-stats-narrow-$i',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 100.0 - i * 10,
+          amount: 10000 - i * 1000,
           categoryId: categoryId,
           accountId: '',
           note: '',
@@ -360,7 +360,7 @@ void main() {
           id: 'tag-report',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 60,
+          amount: 6000,
           categoryId: 'dining',
           accountId: 'cash-report',
           note: '',

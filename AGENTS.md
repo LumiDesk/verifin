@@ -121,6 +121,7 @@ third_party/                  # 本地 vendor 源码（jdenticon_dart、liquid_g
 - 日期和月份使用 l10n 的 `dateMonthDay` / `yearMonth` 等格式，不能手拼用户可见日期字符串。
 - **日历日算术禁止裸用绝对时长**：相隔天数用 `calendarDaysBetween`，推前/推后 N 天用 `addCalendarDays`。不要用 `difference().inDays` 或 `add(Duration(days: n))` 表达日历日；夏令时地区一天可能是 23/25 小时，这类 bug 在 UTC/中国时区 CI 中不会显现。秒、小时等真实时间间隔仍使用 `Duration`。
 - **用户选定的日历日必须存日历日键**：交易发生日、退款到账日、周期规则的起算/下次执行日在 SQLite 与备份里只存 `yyyy-MM-dd` 文本（交易另存当日秒偏移 `occurred_time`），模型中的 `occurredAt`/`settledAt` 是**本地墙钟** `DateTime`，不是绝对瞬间。不要再给这些字段存 epoch 毫秒、按 UTC 解释或从别处现算日期；需要持久化新的「哪一天」字段时一律走 `calendarDateKey`/`parseCalendarDateKey` 与迁移段。
+- **金额一律用整数 minor unit**：模型字段、SQLite、备份 JSON、余额与统计计算中的金额都是 `int`（CNY/USD 分、JPY 元、KWD 厘），`double` 只允许用于汇率、百分比、比例等**非金额数量**，以及用户输入/图表坐标等展示边界。主单位↔minor unit 换算一律走 `lib/app/money.dart`（`minorUnitsFromMajor` / `majorUnitsFromMinor` / `tryParseMinorUnits` / `proratedMinorUnits`），不要再写 `normalizeCurrencyAmount` 式的浮点归一化或手写四舍五入。
 
 ### 自动保存与显式提交
 
@@ -288,6 +289,7 @@ dart run scripts/widget_previews.dart
 - Never 复制内联弹窗/确认框脚手架，或裸写 `showModalBottomSheet`；用 `sheets.dart` / `entry_sheets.dart` 的 helper。
 - Never 硬编码 `Color(0x...)`、魔法圆角或语义色常量；用 `veri*` 令牌和 `veriSemantic` / `veriSemanticFor`。
 - Never 手拼金额或用户可见日期；用现有格式化 helper。Never 用 `difference().inDays` / `add(Duration(days: n))` 表达日历日。
+- Never 用 `double`/SQLite `REAL` 存金额或做金额加减；Never 绕过 `lib/app/money.dart` 手写金额四舍五入与主单位换算。
 - Never 在渲染路径执行 I/O、解析、全量排序/过滤或创建大对象；Never 给可重排/可删除列表用 index 当 key。
 - Never 用 `print` / `debugPrint` 作为生产日志，Never 空 `catch (_) {}`；`await` 后使用 `BuildContext` 前必须有 mounted 守卫。
 - Never 手改生成的 `app_localizations*.dart`；文案改动只写 ARB。

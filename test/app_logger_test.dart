@@ -13,7 +13,7 @@ import 'support/test_harness.dart';
 /// 用于验证落库失败的错误处理。
 class _ThrowingOnBudgetSaveRepository extends InMemoryLedgerRepository {
   @override
-  Future<void> saveMonthlyBudgets(Map<String, double> budgets) async {
+  Future<void> saveMonthlyBudgets(Map<String, int> budgets) async {
     throw StateError('disk full');
   }
 }
@@ -188,10 +188,12 @@ void main() {
         id: 'invalid-normalization',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 10.001,
-        baseAmount: 10.001,
+        // 金额本身合法、但引用了不存在的账户：由账本级校验报 missingAccount，
+        // 映射成 invalidAmounts，同时验证日志不写金额与备注。
+        amount: 123456,
+        baseAmount: 123456,
         categoryId: categoryId,
-        accountId: '',
+        accountId: 'missing-account',
         note: 'private note',
         occurredAt: DateTime(2026, 7, 4),
       ),
@@ -207,9 +209,9 @@ void main() {
     expect(record.level, AppLogLevel.warning);
     expect(record.source, 'entry_save');
     expect(record.message, contains('invalidAmounts'));
-    expect(record.message, contains('ledger: invalidAmount'));
+    expect(record.message, contains('ledger: missingAccount'));
     expect(record.message, isNot(contains('private note')));
-    expect(record.message, isNot(contains('10.001')));
+    expect(record.message, isNot(contains('123456')));
     controller.dispose();
   });
 }

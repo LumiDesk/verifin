@@ -107,7 +107,7 @@ void main() {
     final controller = await makeController();
     addTearDown(controller.dispose);
     final bookId = controller.activeBook.id;
-    void add(String id, double amount, String note, DateTime when) {
+    void add(String id, int amount, String note, DateTime when) {
       controller.addEntry(
         LedgerEntry(
           id: id,
@@ -507,7 +507,7 @@ void main() {
           name: '现金账户',
           type: AccountType.cash,
           groupId: null,
-          initialBalance: 1000,
+          initialBalance: 100000,
           iconCode: 'cash',
           note: '',
           includeInAssets: true,
@@ -519,7 +519,7 @@ void main() {
           id: 'running-entry',
           bookId: controller.activeBook.id,
           type: EntryType.expense,
-          amount: 100,
+          amount: 10000,
           categoryId: 'dining',
           accountId: 'cash-running',
           note: '',
@@ -534,7 +534,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('余额'), findsNothing);
 
-    // 打开偏好后显示该笔之后的余额：1000 − 100 = 900。
+    // 打开偏好后显示该笔之后的余额：100000 − 10000 = 90000 分 = 900 元。
     await controller2.saveAppPreferencesDraft(
       themePreference: controller2.themePreference,
       themeColorPreference: controller2.themeColorPreference,
@@ -1052,7 +1052,7 @@ void main() {
           id: 'page-$i',
           bookId: bookId,
           type: EntryType.expense,
-          amount: (10 + i).toDouble(),
+          amount: 10 + i,
           categoryId: 'dining',
           accountId: 'cash',
           note: 'note-$i',
@@ -1093,7 +1093,7 @@ void main() {
           id: 'keep-$i',
           bookId: bookId,
           type: EntryType.expense,
-          amount: (10 + i).toDouble(),
+          amount: 10 + i,
           categoryId: 'dining',
           accountId: 'cash',
           note: 'keep-$i',

@@ -16,10 +16,10 @@ class _BudgetSettingsPageState extends State<BudgetSettingsPage> {
   final Set<String> _collapsedCategories = <String>{};
   bool _collapseInitialized = false;
   bool _draftInitialized = false;
-  late double _draftDefaultBudget;
-  late double _draftDailyBudget;
+  late int _draftDefaultBudget;
+  late int _draftDailyBudget;
   late int _draftStartDay;
-  final Map<String, double> _draftCategoryBudgets = <String, double>{};
+  final Map<String, int> _draftCategoryBudgets = <String, int>{};
 
   @override
   void dispose() {
@@ -264,11 +264,11 @@ class _BudgetSettingsPageState extends State<BudgetSettingsPage> {
   }
 
   /// 预算金额输入统一走数字键盘（与记账一致，支持算式）；允许 0（清除该预算）。
-  Future<double?> _promptBudgetAmount(String title, double current) {
+  Future<int?> _promptBudgetAmount(String title, int current) {
     final baseCurrencyCode = VeriFinScope.of(
       context,
     ).activeBook.baseCurrencyCode;
-    return showNumberPadSheet(
+    return showAmountPadSheet(
       context,
       title: title,
       initialAmount: current > 0 ? current : null,

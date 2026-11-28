@@ -10,7 +10,7 @@ import 'package:verifin/l10n/app_localizations.dart';
 LedgerEntry _e({
   required String id,
   EntryType type = EntryType.expense,
-  double amount = 100,
+  int amount = 10000,
   String categoryId = 'food',
   String note = '',
   List<String> tagIds = const <String>[],
@@ -37,7 +37,7 @@ AiToolContext _ctx(
   List<ExchangeRate> exchangeRates = const <ExchangeRate>[],
   DateTime? now,
   String baseCurrencyCode = 'CNY',
-  double Function(Account account)? balanceOf,
+  int Function(Account account)? balanceOf,
   MoneyCodeDisplay currencyDisplay = MoneyCodeDisplay.code,
   AiBudgetSnapshot? budget,
 }) {
@@ -157,12 +157,12 @@ void main() {
 
   test('summary 汇总当月收支净额', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'x', type: EntryType.expense, amount: 300),
-      _e(id: 'i', type: EntryType.income, amount: 1000),
+      _e(id: 'x', type: EntryType.expense, amount: 30000),
+      _e(id: 'i', type: EntryType.income, amount: 100000),
       _e(
         id: 'old',
         type: EntryType.expense,
-        amount: 999,
+        amount: 99900,
         at: DateTime(2026, 5, 1),
       ),
     ]);
@@ -170,17 +170,17 @@ void main() {
       'summary',
     ).run(ctx, <String, Object?>{'range': 'thisMonth'});
     final d = r.display as AiStatDisplay;
-    expect(d.items.firstWhere((i) => i.label == '支出').value, 300);
-    expect(d.items.firstWhere((i) => i.label == '收入').value, 1000);
-    expect(d.items.firstWhere((i) => i.label == '净额').value, 700);
+    expect(d.items.firstWhere((i) => i.label == '支出').value, 30000);
+    expect(d.items.firstWhere((i) => i.label == '收入').value, 100000);
+    expect(d.items.firstWhere((i) => i.label == '净额').value, 70000);
   });
 
   test('categoryRanking 按顶级分类降序、支持 limit', () {
     final ctx = _ctx(
       <LedgerEntry>[
-        _e(id: 'a', amount: 100, categoryId: 'food'),
-        _e(id: 'b', amount: 400, categoryId: 'travel'),
-        _e(id: 'c', amount: 50, categoryId: 'fun'),
+        _e(id: 'a', amount: 10000, categoryId: 'food'),
+        _e(id: 'b', amount: 40000, categoryId: 'travel'),
+        _e(id: 'c', amount: 5000, categoryId: 'fun'),
       ],
       categories: <Category>[
         _cat('food', '餐饮'),
@@ -194,14 +194,14 @@ void main() {
     final d = r.display as AiRankingDisplay;
     expect(d.rows.length, 2);
     expect(d.rows.first.label, '出行');
-    expect(d.rows.first.amount, 400);
+    expect(d.rows.first.amount, 40000);
   });
 
   test('largestTransactions 取最大若干笔并返回 entryIds', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'small', amount: 30),
-      _e(id: 'big', amount: 900),
-      _e(id: 'mid', amount: 300),
+      _e(id: 'small', amount: 3000),
+      _e(id: 'big', amount: 90000),
+      _e(id: 'mid', amount: 30000),
     ]);
     final r = _tool(
       'largestTransactions',
@@ -212,9 +212,9 @@ void main() {
 
   test('queryTransactions 按关键词与金额筛选', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'a', amount: 200, note: '星巴克咖啡'),
-      _e(id: 'b', amount: 20, note: '星巴克咖啡'),
-      _e(id: 'c', amount: 200, note: '午饭'),
+      _e(id: 'a', amount: 20000, note: '星巴克咖啡'),
+      _e(id: 'b', amount: 2000, note: '星巴克咖啡'),
+      _e(id: 'c', amount: 20000, note: '午饭'),
     ]);
     final r = _tool('queryTransactions').run(ctx, <String, Object?>{
       'range': 'all',
@@ -227,9 +227,9 @@ void main() {
 
   test('queryTransactions 不指定类型时排除退款', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'expense', amount: 100),
-      _e(id: 'income', type: EntryType.income, amount: 200),
-      _e(id: 'refund', type: EntryType.refund, amount: 50),
+      _e(id: 'expense', amount: 10000),
+      _e(id: 'income', type: EntryType.income, amount: 20000),
+      _e(id: 'refund', type: EntryType.refund, amount: 5000),
     ]);
 
     final result = _tool(
@@ -271,10 +271,10 @@ void main() {
       id: 'transfer',
       bookId: 'b',
       type: EntryType.transfer,
-      amount: 720,
+      amount: 72000,
       currencyCode: 'CNY',
-      accountAmount: 720,
-      toAccountAmount: 100,
+      accountAmount: 72000,
+      toAccountAmount: 10000,
       baseAmount: 0,
       categoryId: 'transfer_out',
       accountId: cny.id,
@@ -294,27 +294,27 @@ void main() {
 
   test('trend 按时间窗返回趋势序列', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'a', amount: 100, at: DateTime(2026, 6, 3)),
-      _e(id: 'b', amount: 50, at: DateTime(2026, 6, 10)),
+      _e(id: 'a', amount: 10000, at: DateTime(2026, 6, 3)),
+      _e(id: 'b', amount: 5000, at: DateTime(2026, 6, 10)),
     ]);
     final result = _tool(
       'trend',
     ).run(ctx, <String, Object?>{'range': 'thisMonth', 'type': 'expense'});
     final display = result.display! as AiTrendDisplay;
-    expect(display.values.fold<double>(0, (sum, value) => sum + value), 150);
+    expect(display.values.fold<int>(0, (sum, value) => sum + value), 15000);
     expect(result.summary, contains('150'));
   });
 
   test('compare 给出环比与同比', () {
     final ctx = _ctx(<LedgerEntry>[
-      _e(id: 'a', amount: 200, at: DateTime(2026, 6, 3)),
-      _e(id: 'b', amount: 100, at: DateTime(2026, 5, 3)),
+      _e(id: 'a', amount: 20000, at: DateTime(2026, 6, 3)),
+      _e(id: 'b', amount: 10000, at: DateTime(2026, 5, 3)),
     ]);
     final result = _tool(
       'compare',
     ).run(ctx, <String, Object?>{'month': '2026-06'});
     final display = result.display! as AiStatDisplay;
-    expect(display.items.first.value, 200);
+    expect(display.items.first.value, 20000);
     expect(result.summary, contains('+100.0%'));
   });
 
@@ -322,7 +322,7 @@ void main() {
     final ctx = _ctx(
       const <LedgerEntry>[],
       accounts: <Account>[_account(id: 'a1', name: '现金')],
-      balanceOf: (_) => 123.5,
+      balanceOf: (_) => 12350,
     );
     final result = _tool(
       'accountsOverview',
@@ -337,7 +337,7 @@ void main() {
     final ctx = _ctx(
       const <LedgerEntry>[],
       accounts: <Account>[_account(id: 'a1', name: '现金')],
-      balanceOf: (_) => 123.5,
+      balanceOf: (_) => 12350,
       currencyDisplay: MoneyCodeDisplay.none,
     );
     final result = _tool(
@@ -380,10 +380,10 @@ void main() {
       id: 'transfer',
       bookId: 'b',
       type: EntryType.transfer,
-      amount: 100,
+      amount: 10000,
       currencyCode: 'CNY',
-      accountAmount: 100,
-      toAccountAmount: 100,
+      accountAmount: 10000,
+      toAccountAmount: 10000,
       baseAmount: 0,
       categoryId: 'transfer_out',
       accountId: from.id,
@@ -407,7 +407,7 @@ void main() {
       accounts: <Account>[
         _account(id: 'a1', name: '美元账户', currencyCode: 'USD'),
       ],
-      balanceOf: (_) => 100,
+      balanceOf: (_) => 10000,
     );
     final result = _tool('netWorth').run(ctx, const <String, Object?>{});
     expect(result.display, isNull);
@@ -426,14 +426,14 @@ void main() {
       note: '',
       includeInAssets: true,
       hidden: false,
-      creditLimit: 10000,
+      creditLimit: 1000000,
       statementDay: 5,
       dueDay: 20,
     );
     final ctx = _ctx(
-      <LedgerEntry>[_e(id: 'c', amount: 300, at: DateTime(2026, 6, 6))],
+      <LedgerEntry>[_e(id: 'c', amount: 30000, at: DateTime(2026, 6, 6))],
       accounts: <Account>[card],
-      balanceOf: (_) => -300,
+      balanceOf: (_) => -30000,
     );
     final result = _tool('creditCardBill').run(ctx, const <String, Object?>{});
     final display = result.display! as AiTableDisplay;
@@ -458,9 +458,9 @@ void main() {
       dueDay: 20,
     );
     final ctx = _ctx(
-      <LedgerEntry>[_e(id: 'c', amount: 300, at: DateTime(2026, 6, 6))],
+      <LedgerEntry>[_e(id: 'c', amount: 30000, at: DateTime(2026, 6, 6))],
       accounts: <Account>[card],
-      balanceOf: (_) => -300,
+      balanceOf: (_) => -30000,
       currencyDisplay: MoneyCodeDisplay.none,
     );
     final result = _tool('creditCardBill').run(ctx, const <String, Object?>{});
@@ -481,12 +481,12 @@ void main() {
       note: '',
       includeInAssets: true,
       hidden: false,
-      creditLimit: 10000,
+      creditLimit: 1000000,
     );
     final ctx = _ctx(
-      <LedgerEntry>[_e(id: 'c', amount: 300, at: DateTime(2026, 6, 6))],
+      <LedgerEntry>[_e(id: 'c', amount: 30000, at: DateTime(2026, 6, 6))],
       accounts: const <Account>[card],
-      balanceOf: (_) => -300,
+      balanceOf: (_) => -30000,
       currencyDisplay: MoneyCodeDisplay.symbol,
     );
     final result = _tool('creditCardBill').run(ctx, const <String, Object?>{});
@@ -507,14 +507,14 @@ void main() {
       includeInAssets: true,
       hidden: false,
       currencyCode: 'CNY',
-      creditLimit: 10000,
+      creditLimit: 1000000,
     );
     final usd = cny.copyWith(id: 'usd-card', name: '美元卡', currencyCode: 'USD');
     final result = _tool('creditCardBill').run(
       _ctx(
         const <LedgerEntry>[],
         accounts: <Account>[cny, usd],
-        balanceOf: (account) => account.id == usd.id ? -200 : -100,
+        balanceOf: (account) => account.id == usd.id ? -20000 : -10000,
       ),
       const <String, Object?>{},
     );
@@ -528,25 +528,25 @@ void main() {
 
   test('budgetStatus 汇总预算执行并列出需要关注的分类', () {
     final ctx = _ctx(
-      <LedgerEntry>[_e(id: 'a', amount: 900, at: DateTime(2026, 6, 3))],
+      <LedgerEntry>[_e(id: 'a', amount: 90000, at: DateTime(2026, 6, 3))],
       categories: <Category>[_cat('food', '餐饮')],
       budget: AiBudgetSnapshot(
         cycleStartDay: 1,
-        monthlyBudgetByMonth: const <String, double>{},
-        defaultMonthlyBudget: 1000,
-        categoryBudgetByMonthAndCategory: const <String, double>{},
-        defaultCategoryBudgetByCategory: const <String, double>{'food': 500},
+        monthlyBudgetByMonth: const <String, int>{},
+        defaultMonthlyBudget: 100000,
+        categoryBudgetByMonthAndCategory: const <String, int>{},
+        defaultCategoryBudgetByCategory: const <String, int>{'food': 50000},
       ),
     );
     final result = _tool('budgetStatus').run(ctx, const <String, Object?>{});
     final display = result.display! as AiStatDisplay;
-    expect(display.items.firstWhere((i) => i.label == '预算').value, 1000);
-    expect(display.items.firstWhere((i) => i.label == '已花').value, 900);
+    expect(display.items.firstWhere((i) => i.label == '预算').value, 100000);
+    expect(display.items.firstWhere((i) => i.label == '已花').value, 90000);
     expect(result.summary, contains('需要关注'));
   });
 
   test('缺省 / 非法参数优雅降级不抛异常', () {
-    final ctx = _ctx(<LedgerEntry>[_e(id: 'a', amount: 100)]);
+    final ctx = _ctx(<LedgerEntry>[_e(id: 'a', amount: 10000)]);
     for (final tool in buildAiQueryTools()) {
       expect(
         () =>

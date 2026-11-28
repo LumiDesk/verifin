@@ -8,25 +8,27 @@ import '../models.dart';
 class AiBudgetSnapshot {
   AiBudgetSnapshot({
     required this.cycleStartDay,
-    required Map<String, double> monthlyBudgetByMonth,
+    required Map<String, int> monthlyBudgetByMonth,
     required this.defaultMonthlyBudget,
-    required Map<String, double> categoryBudgetByMonthAndCategory,
-    required Map<String, double> defaultCategoryBudgetByCategory,
-  }) : monthlyBudgetByMonth = Map<String, double>.unmodifiable(
+    required Map<String, int> categoryBudgetByMonthAndCategory,
+    required Map<String, int> defaultCategoryBudgetByCategory,
+  }) : monthlyBudgetByMonth = Map<String, int>.unmodifiable(
          monthlyBudgetByMonth,
        ),
-       categoryBudgetByMonthAndCategory = Map<String, double>.unmodifiable(
+       categoryBudgetByMonthAndCategory = Map<String, int>.unmodifiable(
          categoryBudgetByMonthAndCategory,
        ),
-       defaultCategoryBudgetByCategory = Map<String, double>.unmodifiable(
+       defaultCategoryBudgetByCategory = Map<String, int>.unmodifiable(
          defaultCategoryBudgetByCategory,
        );
 
   final int cycleStartDay;
-  final Map<String, double> monthlyBudgetByMonth;
-  final double defaultMonthlyBudget;
-  final Map<String, double> categoryBudgetByMonthAndCategory;
-  final Map<String, double> defaultCategoryBudgetByCategory;
+
+  /// 预算金额均为账本本位币 minor unit 整数。
+  final Map<String, int> monthlyBudgetByMonth;
+  final int defaultMonthlyBudget;
+  final Map<String, int> categoryBudgetByMonthAndCategory;
+  final Map<String, int> defaultCategoryBudgetByCategory;
 
   DateTime keyMonthOf(DateTime date) =>
       budgetCycleKeyMonthFor(date, cycleStartDay);
@@ -34,10 +36,10 @@ class AiBudgetSnapshot {
   DateWindow windowOf(DateTime keyMonth) =>
       budgetCycleOfKeyMonth(keyMonth, cycleStartDay);
 
-  double monthlyBudgetOf(DateTime keyMonth) =>
+  int monthlyBudgetOf(DateTime keyMonth) =>
       monthlyBudgetByMonth[_monthKey(keyMonth)] ?? defaultMonthlyBudget;
 
-  double categoryBudgetOf(DateTime keyMonth, String categoryId) =>
+  int categoryBudgetOf(DateTime keyMonth, String categoryId) =>
       categoryBudgetByMonthAndCategory['${_monthKey(keyMonth)}:$categoryId'] ??
       defaultCategoryBudgetByCategory[categoryId] ??
       0;
@@ -58,7 +60,7 @@ class AiLedgerSnapshot {
     required Iterable<Category> categories,
     required Iterable<Tag> tags,
     required Iterable<ExchangeRate> exchangeRates,
-    required Map<String, double> balanceByAccountId,
+    required Map<String, int> balanceByAccountId,
     this.budget,
   }) : entries = List<LedgerEntry>.unmodifiable(
          entries.toList(growable: false)..sort((a, b) {
@@ -70,9 +72,7 @@ class AiLedgerSnapshot {
        categories = List<Category>.unmodifiable(categories),
        tags = List<Tag>.unmodifiable(tags),
        exchangeRates = List<ExchangeRate>.unmodifiable(exchangeRates),
-       balanceByAccountId = Map<String, double>.unmodifiable(
-         balanceByAccountId,
-       ),
+       balanceByAccountId = Map<String, int>.unmodifiable(balanceByAccountId),
        _accountsById = Map<String, Account>.unmodifiable({
          for (final account in accounts) account.id: account,
        }),
@@ -94,7 +94,9 @@ class AiLedgerSnapshot {
   final List<Category> categories;
   final List<Tag> tags;
   final List<ExchangeRate> exchangeRates;
-  final Map<String, double> balanceByAccountId;
+
+  /// 账户余额（账户币种 minor unit 整数）。
+  final Map<String, int> balanceByAccountId;
   final AiBudgetSnapshot? budget;
   final Map<String, Account> _accountsById;
   final Map<String, Category> _categoriesById;
@@ -106,7 +108,7 @@ class AiLedgerSnapshot {
 
   Tag? tagById(String id) => _tagsById[id];
 
-  double balanceOf(Account account) {
+  int balanceOf(Account account) {
     final balance = balanceByAccountId[account.id];
     if (balance == null) {
       throw StateError(
@@ -128,7 +130,7 @@ class AiLedgerSnapshot {
     Iterable<Category> categories = const <Category>[],
     Iterable<Tag> tags = const <Tag>[],
     Iterable<ExchangeRate> exchangeRates = const <ExchangeRate>[],
-    required double Function(Account account) balanceOf,
+    required int Function(Account account) balanceOf,
     AiBudgetSnapshot? budget,
   }) {
     final accountList = List<Account>.of(accounts);
@@ -142,7 +144,7 @@ class AiLedgerSnapshot {
       categories: categories,
       tags: tags,
       exchangeRates: exchangeRates,
-      balanceByAccountId: <String, double>{
+      balanceByAccountId: <String, int>{
         for (final account in accountList) account.id: balanceOf(account),
       },
       budget: budget,

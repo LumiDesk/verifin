@@ -27,7 +27,7 @@ void main() {
     id: 'entry_1',
     bookId: defaultLedgerBookId,
     type: EntryType.expense,
-    amount: 12.5,
+    amount: 1250,
     categoryId: 'dining',
     accountId: '',
     note: '午饭',
@@ -105,7 +105,7 @@ void main() {
           body: AccountSectionCard(
             title: '现金',
             accounts: const <Account>[],
-            balances: const <Account, double>{},
+            balances: const <Account, int>{},
             onToggleCollapsed: onToggle,
             onReorderAccounts: onReorder,
           ),

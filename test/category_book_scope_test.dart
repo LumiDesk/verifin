@@ -17,7 +17,7 @@ LedgerEntry _expense(
   String accountId = 'cash',
   List<String> tagIds = const <String>[],
   EntryType type = EntryType.expense,
-  double amount = 10,
+  int amount = 1000,
 }) => LedgerEntry(
   id: id,
   bookId: bookId,

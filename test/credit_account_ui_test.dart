@@ -40,13 +40,13 @@ void main() {
       name: '招商信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -3200,
+      initialBalance: -320000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
       hidden: false,
       cardLast4: '8321',
-      creditLimit: 5000,
+      creditLimit: 500000,
       statementDay: 5,
       dueDay: 25,
     );
@@ -79,7 +79,7 @@ void main() {
       name: '钱包',
       type: AccountType.cash,
       groupId: null,
-      initialBalance: 100,
+      initialBalance: 10000,
       iconCode: 'cash',
       note: '',
       includeInAssets: true,
@@ -106,12 +106,12 @@ void main() {
       name: '花呗',
       type: AccountType.creditAccount,
       groupId: null,
-      initialBalance: -560,
+      initialBalance: -56000,
       iconCode: 'wallet',
       note: '',
       includeInAssets: true,
       hidden: false,
-      creditLimit: 5000,
+      creditLimit: 500000,
     );
     controller.addAccount(huabei);
     await pumpDetail(tester, controller, huabei);
@@ -129,7 +129,7 @@ void main() {
       id: 'r1',
       bookId: controller.activeBook.id,
       type: EntryType.transfer,
-      amount: 500,
+      amount: 50000,
       categoryId: 'transfer_out',
       accountId: '',
       toAccountId: '',
@@ -174,7 +174,7 @@ void main() {
       name: '信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -100,
+      initialBalance: -10000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -182,7 +182,7 @@ void main() {
       cardLast4: '8321',
       cardNumber: '6222000000008321',
       cardLast4Follows: true,
-      creditLimit: 5000,
+      creditLimit: 500000,
       statementDay: 5,
       dueDay: 25,
     );
@@ -214,7 +214,7 @@ void main() {
       name: '信用卡',
       type: AccountType.creditCard,
       groupId: null,
-      initialBalance: -1000,
+      initialBalance: -100000,
       iconCode: 'credit',
       note: '',
       includeInAssets: true,
@@ -237,7 +237,7 @@ void main() {
     // 数字键盘确认后立即落库，页面预览同步更新。
     expect(
       controller.accounts.firstWhere((a) => a.id == 'cc3').creditLimit,
-      3000,
+      300000,
     );
     expect(find.text('可用额度'), findsOneWidget);
     expect(find.textContaining('2000'), findsWidgets);
@@ -349,7 +349,7 @@ void main() {
 
     final created = controller.accounts.single;
     expect(created.name, '招行信用卡');
-    expect(created.creditLimit, 10000);
+    expect(created.creditLimit, 1000000);
     expect(created.statementDay, 5);
   });
 }

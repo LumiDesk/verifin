@@ -220,7 +220,8 @@ void main() {
         id: 'entry-2',
         bookId: controller.activeBook.id,
         type: EntryType.expense,
-        amount: 30,
+        // 金额是 minor unit：¥30 = 3000 分。
+        amount: 3000,
         categoryId: 'dining',
         accountId: '',
         note: '',
@@ -250,7 +251,8 @@ void registerEntry(VeriFinController controller) {
       id: 'entry-1',
       bookId: controller.activeBook.id,
       type: EntryType.expense,
-      amount: 20,
+      // 金额是 minor unit：¥20 = 2000 分。
+      amount: 2000,
       categoryId: 'dining',
       // 全新账本没有播种账户，用「无账户」记一笔只影响统计口径，不影响余额。
       accountId: '',
