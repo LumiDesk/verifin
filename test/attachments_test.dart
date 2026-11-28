@@ -53,6 +53,22 @@ void main() {
     controller.dispose();
   });
 
+  test('附件缩略图按 cacheWidth 降采样', () async {
+    final controller = await makeController();
+    controller.addEntry(_entry('e1', controller.activeBook.id));
+    await controller.addAttachment('e1', _bytesOf(_png));
+
+    final store = controller.attachmentStore;
+    final id = controller.attachmentsForEntry('e1').single.id;
+    final thumbnail = store.imageProviderFor(id, cacheWidth: 160);
+    expect(thumbnail, isA<ResizeImage>());
+    final resized = thumbnail as ResizeImage;
+    expect(resized.width, 160);
+    expect(resized.allowUpscaling, isFalse);
+    // 不传 cacheWidth 时保持原图（全屏查看需要原始分辨率）。
+    expect(store.imageProviderFor(id), isNot(isA<ResizeImage>()));
+  });
+
   test('deleteEntry 级联删除其附件', () async {
     final controller = await makeController();
     controller.addEntry(_entry('e1', controller.activeBook.id));

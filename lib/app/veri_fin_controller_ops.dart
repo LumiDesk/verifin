@@ -2442,6 +2442,39 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     );
   }
 
+  /// [parsePlatformImport] 的后台 isolate 版本：供导入页使用。
+  ///
+  /// 解析本身是纯函数，入参只有字节与模型列表；放在 UI isolate 上会在
+  /// GBK/UTF-16 解码、xlsx 解压和逐行正则时冻结页面。测试与小数据仍可直接用
+  /// 同步版本，避免在 widget fake-async 里等待真实 isolate。
+  Future<ImportPlan> parsePlatformImportAsync(
+    ImportPlatform platform,
+    Uint8List bytes, {
+    Map<String, double> rateOverrides = const <String, double>{},
+  }) {
+    final bookId = _activeBookId;
+    final existingAccounts = accounts;
+    final existingCategories = categories;
+    final now = DateTime.now();
+    final baseCurrencyCode = activeBook.baseCurrencyCode;
+    final rates = exchangeRates;
+    final seedEnglish = _seedEnglish;
+    return Isolate.run(
+      () => buildPlatformImportPlan(
+        platform: platform,
+        bytes: bytes,
+        bookId: bookId,
+        existingAccounts: existingAccounts,
+        existingCategories: existingCategories,
+        now: now,
+        baseCurrencyCode: baseCurrencyCode,
+        exchangeRates: rates,
+        rateOverrides: rateOverrides,
+        seedEnglish: seedEnglish,
+      ),
+    );
+  }
+
   /// 落库用户在导入预览页确认（可能已筛选/编辑）的交易子集。
   /// [candidateAccounts]/[candidateCategories] 为解析计划里待新建的账户/分类，
   /// 这里只创建被保留交易**实际引用到**、且当前尚不存在的那些，避免建出用不上的

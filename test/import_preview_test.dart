@@ -115,6 +115,24 @@ void main() {
     });
   });
 
+  test('后台 isolate 解析与同步解析结果一致', () async {
+    final controller = await makeController();
+    final sync = controller.parsePlatformImport(
+      ImportPlatform.csvTemplate,
+      _csvBytes(_csv),
+    );
+    final asyncPlan = await controller.parsePlatformImportAsync(
+      ImportPlatform.csvTemplate,
+      _csvBytes(_csv),
+    );
+    expect(asyncPlan.entries.length, sync.entries.length);
+    expect(
+      asyncPlan.newAccounts.map((a) => a.name),
+      sync.newAccounts.map((a) => a.name),
+    );
+    expect(asyncPlan.importedCount, sync.importedCount);
+  });
+
   group('applyImportEntries（落库被引用子集）', () {
     test('金额或账户引用不合法时拒绝整批且不写入', () async {
       final controller = await makeController();

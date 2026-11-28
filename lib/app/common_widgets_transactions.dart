@@ -17,11 +17,20 @@ class TransactionTile extends StatelessWidget {
     this.baseCurrencyCode,
     this.runningBalance,
     this.moneyDisplay,
+    this.categoryIndex,
+    this.tagLabels,
   });
 
   final LedgerEntry entry;
   final List<Account> accounts;
   final List<Category> categories;
+
+  /// 列表批量渲染时由父级构建一次的分类索引；单行使用时为 null，回退到
+  /// [categories] 的线性查找。避免每行都重建整张 `id → Category` 表。
+  final Map<String, Category>? categoryIndex;
+
+  /// 同上，`tagId → label` 的批量索引。
+  final Map<String, String>? tagLabels;
 
   /// 用于把 [LedgerEntry.tagIds] 解析成标签名在副行展示；为空则不显示标签。
   final List<Tag> tags;
@@ -43,11 +52,15 @@ class TransactionTile extends StatelessWidget {
   final double? runningBalance;
 
   /// 把 [LedgerEntry.tagIds] 按顺序解析成标签名（跳过找不到的）。
-  List<String> _tagLabels() {
-    if (tags.isEmpty || entry.tagIds.isEmpty) {
+  List<String> _resolvedTagLabels() {
+    if (entry.tagIds.isEmpty) {
       return const <String>[];
     }
-    final byId = <String, String>{for (final tag in tags) tag.id: tag.label};
+    final byId =
+        tagLabels ??
+        (tags.isEmpty
+            ? const <String, String>{}
+            : <String, String>{for (final tag in tags) tag.id: tag.label});
     return entry.tagIds
         .map((id) => byId[id])
         .whereType<String>()
@@ -65,7 +78,9 @@ class TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final category = categoryById(entry.categoryId, categories);
+    final category =
+        categoryIndex?[entry.categoryId] ??
+        categoryById(entry.categoryId, categories);
     final noneLabel = AppLocalizations.of(context).noAccountLabel;
     final amountColor = colorForType(context, entry.type);
     final display = moneyDisplay ?? activeMoneyCodeDisplay;
@@ -130,15 +145,21 @@ class TransactionTile extends StatelessWidget {
     ].join(' · ');
     // 分类层级：父级链（由近及远反转成「祖 · 父」）作淡色前缀，末级加粗单独渲染。
     // 无父（顶级 / 转账 / 悬空占位）时 ancestors 为空、不加前缀。
-    final parentPrefix = ancestorIds(
-      categories,
-      entry.categoryId,
-    ).reversed.map((id) => categoryById(id, categories).label).join(' · ');
+    final index = categoryIndex;
+    final parentPrefix =
+        (index == null
+                ? ancestorIds(categories, entry.categoryId)
+                : ancestorIdsFrom(index, entry.categoryId))
+            .reversed
+            .map(
+              (id) => index?[id]?.label ?? categoryById(id, categories).label,
+            )
+            .join(' · ');
     // 副行时间：平铺列表（showDate）按今天/今年/往年智能展示，否则只给时分。
     final stamp = showDate
         ? formatEntryStamp(entry.occurredAt)
         : formatTime(entry.occurredAt);
-    final tagLabels = _tagLabels();
+    final resolvedTagLabels = _resolvedTagLabels();
     final runningBalanceText = runningBalance == null || fromAccount == null
         ? null
         : AppLocalizations.of(context).runningBalancePrefix(
@@ -296,12 +317,12 @@ class TransactionTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                        if (tagLabels.isNotEmpty)
+                        if (resolvedTagLabels.isNotEmpty)
                           Flexible(
                             child: Padding(
                               padding: const EdgeInsets.only(left: 6),
                               child: Text(
-                                _tagSuffix(tagLabels),
+                                _tagSuffix(resolvedTagLabels),
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.ellipsis,
@@ -547,6 +568,14 @@ class TransactionListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 分类/标签只在卡片层建一次：账单可能有几千行，逐行建 Map 会把
+    // 列表重建成本放大到 O(行数 × 分类数)。
+    final categoryIndex = <String, Category>{
+      for (final category in categories) category.id: category,
+    };
+    final tagLabels = <String, String>{
+      for (final tag in tags) tag.id: tag.label,
+    };
     return VeriCard(
       child: Column(
         children: <Widget>[
@@ -562,6 +591,8 @@ class TransactionListCard extends StatelessWidget {
               baseCurrencyCode: baseCurrencyCode,
               runningBalance: balanceAfterEntry?[item.$2.id],
               moneyDisplay: moneyDisplay,
+              categoryIndex: categoryIndex,
+              tagLabels: tagLabels,
               onTap: onEntryTap == null ? null : () => onEntryTap!(item.$2),
               onLongPress: onEntryLongPress == null
                   ? null

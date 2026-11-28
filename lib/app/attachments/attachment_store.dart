@@ -250,7 +250,12 @@ class FileAttachmentStore implements AttachmentStore {
 
   @override
   ImageProvider imageProviderFor(String id, {int? cacheWidth}) {
-    return FileImage(File(_pathFor(id)));
+    final provider = FileImage(File(_pathFor(id)));
+    // 缩略图必须按 cacheWidth 降采样；忽略它会让 76×76 的格子解码整张
+    // 1600px JPEG 并进入 Flutter 图片缓存。
+    return cacheWidth == null || cacheWidth <= 0
+        ? provider
+        : ResizeImage(provider, width: cacheWidth, allowUpscaling: false);
   }
 
   @override
@@ -400,7 +405,10 @@ class InMemoryAttachmentStore implements AttachmentStore {
 
   @override
   ImageProvider imageProviderFor(String id, {int? cacheWidth}) {
-    return MemoryImage(_files[id] ?? Uint8List(0));
+    final provider = MemoryImage(_files[id] ?? Uint8List(0));
+    return cacheWidth == null || cacheWidth <= 0
+        ? provider
+        : ResizeImage(provider, width: cacheWidth, allowUpscaling: false);
   }
 
   Directory? _cacheDirectory;
