@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:sqflite_common/sqlite_api.dart';
 
 import '../app/account_icon_assets.dart';
+import '../app/calendar_days.dart';
 import '../app/models.dart';
 import 'app_database.dart';
 
@@ -169,7 +170,7 @@ class SqliteLedgerRepository implements LedgerRepository {
   Future<List<LedgerEntry>> loadEntries() async {
     final rows = await _db.query(
       'entries',
-      orderBy: 'occurred_at DESC, id DESC',
+      orderBy: 'occurred_date DESC, occurred_time DESC, id DESC',
     );
     final entries = rows.map(_entryFromRow).toList();
     _seedSnapshot('entries', entries.map(_entryToRow));
@@ -909,7 +910,8 @@ class SqliteLedgerRepository implements LedgerRepository {
     'account_id': e.accountId,
     'to_account_id': e.toAccountId,
     'note': e.note,
-    'occurred_at': e.occurredAt.millisecondsSinceEpoch,
+    'occurred_date': calendarDateKey(e.occurredAt),
+    'occurred_time': calendarSecondOfDay(e.occurredAt),
     // 标签 id 列表以 JSON 数组存单列（整表覆盖式读写，无需关联表）。
     'tag_ids': e.tagIds.isEmpty ? null : jsonEncode(e.tagIds),
     'fee': e.fee,
@@ -917,7 +919,7 @@ class SqliteLedgerRepository implements LedgerRepository {
     'excluded_from_budget': e.excludedFromBudget ? 1 : 0,
     'refunded_amount': e.refundedBaseAmount,
     'refund_of': e.refundOf,
-    'settled_at': e.settledAt?.millisecondsSinceEpoch,
+    'settled_date': e.settledAt == null ? null : calendarDateKey(e.settledAt!),
   };
 
   static LedgerEntry _entryFromRow(Map<String, Object?> row) => LedgerEntry(
@@ -936,17 +938,31 @@ class SqliteLedgerRepository implements LedgerRepository {
     accountId: row['account_id'] as String,
     toAccountId: row['to_account_id'] as String?,
     note: row['note'] as String? ?? '',
-    occurredAt: DateTime.fromMillisecondsSinceEpoch(row['occurred_at'] as int),
+    occurredAt: _entryWallClock(row),
     tagIds: _decodeTagIds(row['tag_ids']),
     fee: (row['fee'] as num?)?.toDouble() ?? 0,
     reimbursable: ((row['reimbursable'] as int?) ?? 0) != 0,
     excludedFromBudget: ((row['excluded_from_budget'] as int?) ?? 0) != 0,
     refundedBaseAmount: (row['refunded_amount'] as num?)?.toDouble() ?? 0,
     refundOf: row['refund_of'] as String?,
-    settledAt: row['settled_at'] == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(row['settled_at'] as int),
+    settledAt: _settledDate(row),
   );
+
+  /// 行 → 本地墙钟时间（日历日键 + 当日秒偏移）；坏行退回当天零点。
+  static DateTime _entryWallClock(Map<String, Object?> row) {
+    final date = parseCalendarDateKey(row['occurred_date']);
+    if (date == null) {
+      return DateTime.now();
+    }
+    final seconds = (row['occurred_time'] as num?)?.toInt() ?? 0;
+    return calendarWallClock(date, seconds);
+  }
+
+  /// 行 → 退款到账日（只有日历日语义）。
+  static DateTime? _settledDate(Map<String, Object?> row) {
+    final date = parseCalendarDateKey(row['settled_date']);
+    return date;
+  }
 
   static List<String> _decodeTagIds(Object? raw) {
     if (raw is String && raw.isNotEmpty) {
@@ -1013,8 +1029,8 @@ class SqliteLedgerRepository implements LedgerRepository {
         'to_account_id': r.toAccountId,
         'note': r.note,
         'frequency': r.frequency.storageValue,
-        'start_date': r.startDate.millisecondsSinceEpoch,
-        'next_run_date': r.nextRunDate.millisecondsSinceEpoch,
+        'start_date': calendarDateKey(r.startDate),
+        'next_run_date': calendarDateKey(r.nextRunDate),
         'active': r.active ? 1 : 0,
         'sort_order': index,
       };
@@ -1036,10 +1052,8 @@ class SqliteLedgerRepository implements LedgerRepository {
     toAccountId: row['to_account_id'] as String?,
     note: row['note'] as String? ?? '',
     frequency: RecurringFrequency.fromStorage(row['frequency'] as String?),
-    startDate: DateTime.fromMillisecondsSinceEpoch(row['start_date'] as int),
-    nextRunDate: DateTime.fromMillisecondsSinceEpoch(
-      row['next_run_date'] as int,
-    ),
+    startDate: parseCalendarDateKey(row['start_date']) ?? DateTime.now(),
+    nextRunDate: parseCalendarDateKey(row['next_run_date']) ?? DateTime.now(),
     active: ((row['active'] as int?) ?? 1) != 0,
   );
 

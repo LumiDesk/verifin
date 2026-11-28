@@ -4655,8 +4655,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
   String exportDataJson() {
     final payload = <String, Object?>{
       'app': 'verifin',
+      // v5：交易/退款到账日/周期规则日期改存「日历日键 + 当日秒偏移」，换时区不漂移。
       // v4：分类/标签带 bookId（账本内数据）。旧版备份仍可导入，见 importDataJson。
-      'version': 4,
+      'version': 5,
       'exportedAt': DateTime.now().toIso8601String(),
       'data': <String, Object?>{
         'ledgerBooks': _ledgerBooks.map((book) => book.toJson()).toList(),
@@ -4805,7 +4806,7 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
       throw const FormatException('备份版本格式不正确');
     }
     final version = (rawVersion as num?)?.toInt() ?? 1;
-    if (version < 1 || version > 4) {
+    if (version < 1 || version > 5) {
       throw FormatException('不支持的备份版本：$version');
     }
 

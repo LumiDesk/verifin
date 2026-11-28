@@ -1,6 +1,8 @@
 /// 多币种领域模型：静态货币定义、账本设置状态、转换来源与本地汇率。
 library;
 
+import '../calendar_days.dart';
+
 const String defaultCurrencyCode = 'CNY';
 
 class CurrencyDefinition {
@@ -184,22 +186,11 @@ class ExchangeRate {
   }
 }
 
-String currencyDateKey(DateTime date) {
-  final month = date.month.toString().padLeft(2, '0');
-  final day = date.day.toString().padLeft(2, '0');
-  return '${date.year}-$month-$day';
-}
+/// 汇率生效日等「日历日」的持久化键（`YYYY-MM-DD`）。
+///
+/// 与 [calendarDateKey] 是同一实现：汇率、交易、周期规则统一用不含时区的日历日，
+/// 避免换时区后同一生效日/记账日落到相邻日期。保留本函数只为汇率/汇率导入等既有
+/// 调用点的语义名称。
+String currencyDateKey(DateTime date) => calendarDateKey(date);
 
-DateTime? parseCurrencyDateKey(Object? raw) {
-  if (raw is! String) return null;
-  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw);
-  if (match == null) return null;
-  final year = int.parse(match.group(1)!);
-  final month = int.parse(match.group(2)!);
-  final day = int.parse(match.group(3)!);
-  final value = DateTime(year, month, day);
-  if (value.year != year || value.month != month || value.day != day) {
-    return null;
-  }
-  return value;
-}
+DateTime? parseCurrencyDateKey(Object? raw) => parseCalendarDateKey(raw);

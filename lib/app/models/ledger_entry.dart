@@ -2,6 +2,7 @@
 library;
 
 import '../../l10n/app_localizations.dart';
+import '../calendar_days.dart';
 
 import 'currency.dart';
 import 'ledger_book.dart';
@@ -113,6 +114,12 @@ class LedgerEntry {
   final String accountId;
   final String? toAccountId;
   final String note;
+
+  /// 用户选定的**本地墙钟日期时间**（年月日时分秒），**不是**绝对瞬间。
+  ///
+  /// 落库/进备份时拆成「日历日键 + 当日秒偏移」（见 [calendarDateKey] /
+  /// [calendarSecondOfDay]），因此换时区、跨夏令时后年月日都不会漂移；同一天内
+  /// 的先后展示沿用这里的时分。
   final DateTime occurredAt;
 
   /// 该交易关联的标签 id 列表（多对多，可为空）。
@@ -146,7 +153,7 @@ class LedgerEntry {
   /// 退款条目专用：指向被退的原支出 `id`（仅 [EntryType.refund] 非空）。
   final String? refundOf;
 
-  /// 退款条目专用：**到账日期**；`null` = 待到账（pending）。
+  /// 退款条目专用：**到账日期**（本地日历日，零点）；`null` = 待到账（pending）。
   /// 待到账退款不进余额 / 净额 / 收支统计，只进「待退款」清单；`occurredAt` 复用为
   /// **发起日期**。仅 [EntryType.refund] 有意义。
   final DateTime? settledAt;
@@ -243,14 +250,15 @@ class LedgerEntry {
       'accountId': accountId,
       'toAccountId': toAccountId,
       'note': note,
-      'occurredAt': occurredAt.toIso8601String(),
+      'occurredDate': calendarDateKey(occurredAt),
+      'occurredTime': calendarSecondOfDay(occurredAt),
       if (tagIds.isNotEmpty) 'tagIds': tagIds,
       if (fee != 0) 'fee': fee,
       if (reimbursable) 'reimbursable': true,
       if (excludedFromBudget) 'excludedFromBudget': true,
       if (refundedBaseAmount != 0) 'refundedBaseAmount': refundedBaseAmount,
       if (refundOf != null) 'refundOf': refundOf,
-      if (settledAt != null) 'settledAt': settledAt!.toIso8601String(),
+      if (settledAt != null) 'settledDate': calendarDateKey(settledAt!),
     };
   }
 
@@ -278,9 +286,7 @@ class LedgerEntry {
       accountId: json['accountId'] as String? ?? 'alipay',
       toAccountId: json['toAccountId'] as String?,
       note: json['note'] as String? ?? '',
-      occurredAt:
-          DateTime.tryParse(json['occurredAt'] as String? ?? '') ??
-          DateTime.now(),
+      occurredAt: _entryDateTimeFromJson(json),
       tagIds: _stringList(json['tagIds']),
       fee: (json['fee'] as num?)?.toDouble() ?? 0,
       reimbursable: json['reimbursable'] as bool? ?? false,
@@ -290,9 +296,44 @@ class LedgerEntry {
           (json['refundedAmount'] as num?)?.toDouble() ??
           0,
       refundOf: json['refundOf'] as String?,
-      settledAt: DateTime.tryParse(json['settledAt'] as String? ?? ''),
+      settledAt: _calendarDateFromJson(json, 'settledDate', 'settledAt'),
     );
   }
+}
+
+/// 读取一笔交易的本地墙钟日期时间。
+///
+/// 新备份写入 `occurredDate`（`YYYY-MM-DD`）+ `occurredTime`（当日秒偏移）；旧备份
+/// 只有无偏移 ISO 字符串 `occurredAt`，按**墙钟原样**解析（旧版 `toIso8601String`
+/// 写的就是本地墙钟，不能再做一次时区换算）。两者都没有时退回当前时刻。
+DateTime _entryDateTimeFromJson(Map<String, Object?> json) {
+  final date = parseCalendarDateKey(json['occurredDate']);
+  if (date != null) {
+    final seconds = (json['occurredTime'] as num?)?.toInt() ?? 0;
+    return calendarWallClock(date, seconds);
+  }
+  final legacy = DateTime.tryParse(json['occurredAt'] as String? ?? '');
+  return legacy ?? DateTime.now();
+}
+
+/// 读取「只有日历日语义」的旧字段（到账日、周期规则起算/下次执行日）。
+///
+/// 新备份写日期键；旧备份写无偏移 ISO，仍取其年月日、丢掉时分——这些字段在旧版里
+/// 也只是日期（零点），时分的出现不改变账务口径。
+DateTime? _calendarDateFromJson(
+  Map<String, Object?> json,
+  String dateKey,
+  String legacyKey,
+) {
+  final date = parseCalendarDateKey(json[dateKey]);
+  if (date != null) {
+    return date;
+  }
+  final legacy = DateTime.tryParse(json[legacyKey] as String? ?? '');
+  if (legacy == null) {
+    return null;
+  }
+  return DateTime(legacy.year, legacy.month, legacy.day);
 }
 
 List<String> _stringList(Object? value) {
@@ -440,8 +481,8 @@ class RecurringRule {
       'toAccountId': toAccountId,
       'note': note,
       'frequency': frequency.storageValue,
-      'startDate': startDate.toIso8601String(),
-      'nextRunDate': nextRunDate.toIso8601String(),
+      'startDate': calendarDateKey(startDate),
+      'nextRunDate': calendarDateKey(nextRunDate),
       'active': active,
     };
   }
@@ -471,9 +512,9 @@ class RecurringRule {
       toAccountId: json['toAccountId'] as String?,
       note: json['note'] as String? ?? '',
       frequency: RecurringFrequency.fromStorage(json['frequency'] as String?),
-      startDate: DateTime.tryParse(json['startDate'] as String? ?? '') ?? now,
+      startDate: _calendarDateFromJson(json, 'startDate', 'startDate') ?? now,
       nextRunDate:
-          DateTime.tryParse(json['nextRunDate'] as String? ?? '') ?? now,
+          _calendarDateFromJson(json, 'nextRunDate', 'nextRunDate') ?? now,
       active: json['active'] as bool? ?? true,
     );
   }
