@@ -95,12 +95,24 @@ jobs:
           version_name="${GITHUB_REF_NAME}"
           cp build/app/outputs/flutter-apk/app-arm64-v8a-github-release.apk "release-artifacts/verifin-${version_name}-arm64-${short_sha}.apk"
           cp build/app/outputs/bundle/playRelease/app-play-release.aab "release-artifacts/verifin-${version_name}-${short_sha}.aab"
+          # R8 符号表不进 Release 附件，单独归档用于崩溃 retrace。
+          mkdir -p release-symbols
+          cp build/app/outputs/mapping/githubRelease/mapping.txt "release-symbols/verifin-${version_name}-github-mapping.txt"
+          cp build/app/outputs/mapping/playRelease/mapping.txt "release-symbols/verifin-${version_name}-play-mapping.txt"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7
         with:
           name: verifin-android-release
           path: release-artifacts/*
+
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v7
+        with:
+          name: verifin-android-symbols
+          path: release-symbols/*
+          if-no-files-found: error
+          retention-days: 90
 
   release:
     name: GitHub Release
