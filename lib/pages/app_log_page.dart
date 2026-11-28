@@ -202,7 +202,7 @@ class _LogTileState extends State<_LogTile> {
     final l10n = AppLocalizations.of(context);
     final color = switch (record.level) {
       AppLogLevel.error => veriSemantic(context, veriExpense),
-      AppLogLevel.warning => const Color(0xFFE8A33D),
+      AppLogLevel.warning => veriLogWarning,
       AppLogLevel.info => Theme.of(context).hintColor,
     };
     final time = record.time;

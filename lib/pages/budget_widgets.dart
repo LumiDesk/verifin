@@ -768,6 +768,9 @@ class _CategoryBudgetRow extends StatelessWidget {
                   key: ValueKey<String>(
                     'category_budget_toggle_${snapshot.category.id}',
                   ),
+                  tooltip: collapsed
+                      ? AppLocalizations.of(context).commonExpand
+                      : AppLocalizations.of(context).commonCollapse,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(

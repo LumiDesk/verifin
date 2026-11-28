@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/app_theme.dart';
+import '../app/id_generator.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
@@ -99,7 +100,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       final name = _accountName.text.trim();
       controller.addAccount(
         Account(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          id: newEntityId('account'),
           bookId: controller.activeBook.id,
           name: name.isEmpty ? AccountType.cash.label(l10n) : name,
           type: AccountType.cash,

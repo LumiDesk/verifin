@@ -73,6 +73,28 @@ void main() {
     );
   });
 
+  testWidgets('系统字号 2.0 时底栏标签不溢出、不遮住图标', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(() {
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      tester.view.reset();
+    });
+
+    await tester.pumpWidget(const _NavigationHarness());
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: '标签被钳制到 1.3 倍后不应产生 RenderFlex overflow',
+    );
+    final label = tester.getRect(find.text('首页'));
+    final bar = tester.getRect(find.byKey(const Key('main_nav_bar')));
+    expect(label.bottom, lessThanOrEqualTo(bar.bottom));
+  });
+
   testWidgets('系统不留白时底栏仍有最小底部间距，不贴屏幕下边缘', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);

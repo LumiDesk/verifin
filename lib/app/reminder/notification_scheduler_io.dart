@@ -6,6 +6,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'reminder_settings.dart';
+import '../logging/app_logger.dart';
 import '../../l10n/app_localizations.dart';
 
 /// 移动平台的本地通知实现（`flutter_local_notifications` + `timezone`）。
@@ -108,39 +109,65 @@ class NotificationScheduler {
     return false;
   }
 
-  Future<void> apply(
+  /// 按配置应用每日提醒：开启则调度、关闭则取消。
+  ///
+  /// 返回系统是否真的接受了排程。`false` 时调用方必须记日志并提示用户，
+  /// 不能只在界面上显示「已保存」。
+  Future<bool> apply(
     ReminderSettings settings, {
     AppLocalizations? l10n,
+    AppLogger? logger,
   }) async {
     if (!supported) {
-      return;
+      return false;
     }
-    await init();
-    await cancel();
-    if (!settings.enabled) {
-      return;
-    }
-    final scheduled = _nextInstanceOf(settings.hour, settings.minute);
-    final details = _details(l10n);
-    // 优先精确闹钟（Doze 下也能准时触发、更可靠）；精确权限缺失会抛异常，则回退
-    // inexact，至少仍有机会触发。
-    final ok = await _schedule(
-      scheduled,
-      details,
-      l10n,
-      AndroidScheduleMode.exactAllowWhileIdle,
-    );
-    if (!ok) {
-      await _schedule(
+    try {
+      await init();
+      await cancel(logger: logger);
+      if (!settings.enabled) {
+        return true;
+      }
+      final scheduled = _nextInstanceOf(settings.hour, settings.minute);
+      final details = _details(l10n);
+      // 优先精确闹钟（Doze 下也能准时触发、更可靠）；精确权限缺失会抛异常，则回退
+      // inexact，至少仍有机会触发。
+      final exact = await _schedule(
+        scheduled,
+        details,
+        l10n,
+        AndroidScheduleMode.exactAllowWhileIdle,
+      );
+      if (exact.ok) {
+        return true;
+      }
+      final inexact = await _schedule(
         scheduled,
         details,
         l10n,
         AndroidScheduleMode.inexactAllowWhileIdle,
       );
+      if (inexact.ok) {
+        return true;
+      }
+      logger?.error(
+        '提醒调度失败：系统未接受精确或非精确排程',
+        source: 'reminder',
+        error: inexact.error ?? exact.error,
+        stackTrace: inexact.stackTrace ?? exact.stackTrace,
+      );
+      return false;
+    } catch (error, stackTrace) {
+      logger?.error(
+        '提醒调度失败：初始化通知插件异常',
+        source: 'reminder',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
     }
   }
 
-  Future<bool> _schedule(
+  Future<({bool ok, Object? error, StackTrace? stackTrace})> _schedule(
     tz.TZDateTime when,
     NotificationDetails details,
     AppLocalizations? l10n,
@@ -156,9 +183,9 @@ class NotificationScheduler {
         androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
       );
-      return true;
-    } catch (_) {
-      return false;
+      return (ok: true, error: null, stackTrace: null);
+    } catch (error, stackTrace) {
+      return (ok: false, error: error, stackTrace: stackTrace);
     }
   }
 
@@ -193,14 +220,20 @@ class NotificationScheduler {
     }
   }
 
-  Future<void> cancel() async {
+  Future<void> cancel({AppLogger? logger}) async {
     if (!supported) {
       return;
     }
     try {
       await _plugin.cancel(id: _reminderId);
-    } catch (_) {
-      // 忽略取消失败。
+    } catch (error, stackTrace) {
+      // 取消失败不阻断设置保存；下次 apply 会重新覆盖，但要留下线索。
+      logger?.error(
+        '取消提醒失败',
+        source: 'reminder',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 

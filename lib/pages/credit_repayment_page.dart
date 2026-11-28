@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app/common_widgets.dart';
+import '../app/id_generator.dart';
 import '../app/credit_card.dart';
 import '../app/currency_catalog.dart';
 import '../app/currency_math.dart';
@@ -39,7 +40,7 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
   final TextEditingController _noteController = TextEditingController();
   bool _saving = false;
   bool _saved = false;
-  late final String _entryId = DateTime.now().microsecondsSinceEpoch.toString();
+  late final String _entryId = newEntityId('entry');
   final EditorExitController _exitController = EditorExitController();
   bool _initialized = false;
   // 进页面时的草稿指纹。用它而不是 `_saved` 判断脏状态：页面一进来就预填了欠款，

@@ -12,10 +12,8 @@
          由 requestExactAlarmsPermission 引导，未授予则回退 inexact）。 -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+    <!-- 图片附件只经 image_picker 的系统选择器（URI 授权）或 SAF 读取，
+         不使用 MediaStore，因此不申请相册/外部存储读取权限。 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
