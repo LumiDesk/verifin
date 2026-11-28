@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqflite_common/sqlite_api.dart';
 
+import '../app/calendar_days.dart';
 import '../app/models/category_keys.dart';
 import '../app/models/ledger_book.dart';
 import 'database_factory.dart';
@@ -18,7 +19,7 @@ class AppDatabase {
   final Database db;
 
   static const String defaultDatabaseName = 'verifin.db';
-  static const int schemaVersion = 19;
+  static const int schemaVersion = 20;
 
   /// 打开（或创建）数据库。测试通过 [factory]/[path] 注入 ffi 与内存路径；
   /// 真实平台留空则由 [resolveDatabaseFactory]/[resolveDatabasePath] 决定。
@@ -95,6 +96,7 @@ class AppDatabase {
         17: _migrateToV17,
         18: _migrateToV18,
         19: _migrateToV19,
+        20: _migrateToV20,
       };
 
   /// 只读暴露迁移注册表，供迁移矩阵测试把库推进到任意中间版本。生产代码勿用。
@@ -593,6 +595,137 @@ class AppDatabase {
     }
   }
 
+  /// v19 → v20：交易/退款到账日/周期规则日期改为「与时区无关的日历日」。
+  ///
+  /// 旧结构把 `occurred_at` / `settled_at` / `start_date` / `next_run_date` 存成
+  /// epoch 毫秒绝对瞬间，统计、预算月键与周期 anchor 却按当前设备时区的年月日解释：
+  /// 用户换时区或跨夏令时后，同一笔账会落到相邻日期/相邻月份，历史报表随之漂移。
+  /// 本段把「用户选定的一天」拆成 `YYYY-MM-DD` 日历日键 + 当日秒偏移（仅交易保留
+  /// 时分，用于同日排序与展示），换算在**迁移当时的设备本地时区**完成一次；此后
+  /// 任何时区变更都不再影响年月日。
+  ///
+  /// 重建表而不是改列类型：SQLite 不支持修改列类型，而且旧列名语义已变。历史迁移
+  /// 段一律不改，故在测试里从 v1 逐段升级到 v20 的库与全新建库结构完全一致。
+  static Future<void> _migrateToV20(Database db) async {
+    await _migrateEntriesToCalendarDates(db);
+    await _migrateRecurringRulesToCalendarDates(db);
+  }
+
+  /// 交易表：`occurred_at`(INTEGER) → `occurred_date`(TEXT) + `occurred_time`(INTEGER)；
+  /// `settled_at`(INTEGER) → `settled_date`(TEXT)。分页读取旧行，避免大账本迁移时
+  /// 一次把整表数据读进内存。
+  static Future<void> _migrateEntriesToCalendarDates(Database db) async {
+    if (!await _tableExists(db, 'entries')) {
+      return;
+    }
+    if (!await _columnsExist(db, 'entries', const <String>['occurred_at'])) {
+      return; // 结构已比 user_version 新（迁移矩阵会构造这种库）
+    }
+    await db.execute(_entriesTableNamed(_entriesTableV20Name));
+    const pageSize = 2000;
+    var offset = 0;
+    while (true) {
+      final rows = await db.query('entries', limit: pageSize, offset: offset);
+      if (rows.isEmpty) {
+        break;
+      }
+      final batch = db.batch();
+      for (final row in rows) {
+        final occurredMillis = row['occurred_at'] as int?;
+        final occurredLocal = occurredMillis == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(occurredMillis);
+        final settledMillis = row['settled_at'] as int?;
+        final mapped = Map<String, Object?>.of(row)
+          ..remove('occurred_at')
+          ..remove('settled_at');
+        mapped['occurred_date'] = occurredLocal == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(occurredLocal);
+        mapped['occurred_time'] = occurredLocal == null
+            ? 0
+            : calendarSecondOfDay(occurredLocal);
+        mapped['settled_date'] = settledMillis == null
+            ? null
+            : calendarDateKey(
+                DateTime.fromMillisecondsSinceEpoch(settledMillis),
+              );
+        batch.insert(_entriesTableV20Name, mapped);
+      }
+      await batch.commit(noResult: true);
+      offset += rows.length;
+    }
+    await db.execute('DROP TABLE entries');
+    await db.execute('ALTER TABLE $_entriesTableV20Name RENAME TO entries');
+    await db.execute('CREATE INDEX idx_entries_book ON entries (book_id)');
+    await db.execute(
+      'CREATE INDEX idx_entries_occurred ON entries (occurred_date, occurred_time)',
+    );
+  }
+
+  /// 周期规则表：`start_date` / `next_run_date` 由 epoch 毫秒改为日历日键。
+  /// 只取年月日——这两列语义本来就是「哪一天执行」，时分在旧版恒为零点。
+  static Future<void> _migrateRecurringRulesToCalendarDates(Database db) async {
+    if (!await _tableExists(db, 'recurring_rules')) {
+      return;
+    }
+    final startDateType = await _columnType(
+      db,
+      'recurring_rules',
+      'start_date',
+    );
+    if (startDateType == null || startDateType.toUpperCase() == 'TEXT') {
+      return;
+    }
+    await db.execute(_recurringRulesTableNamed(_recurringRulesTableV20Name));
+    const pageSize = 2000;
+    var offset = 0;
+    while (true) {
+      final rows = await db.query(
+        'recurring_rules',
+        limit: pageSize,
+        offset: offset,
+      );
+      if (rows.isEmpty) {
+        break;
+      }
+      final batch = db.batch();
+      for (final row in rows) {
+        final mapped = Map<String, Object?>.of(row);
+        final startMillis = mapped.remove('start_date') as int?;
+        final nextMillis = mapped.remove('next_run_date') as int?;
+        mapped['start_date'] = startMillis == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(startMillis));
+        mapped['next_run_date'] = nextMillis == null
+            ? calendarDateKey(DateTime.now())
+            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(nextMillis));
+        batch.insert(_recurringRulesTableV20Name, mapped);
+      }
+      await batch.commit(noResult: true);
+      offset += rows.length;
+    }
+    await db.execute('DROP TABLE recurring_rules');
+    await db.execute(
+      'ALTER TABLE $_recurringRulesTableV20Name RENAME TO recurring_rules',
+    );
+  }
+
+  /// 某列声明类型（PRAGMA table_info 的 type）；列不存在返回 null。
+  static Future<String?> _columnType(
+    Database db,
+    String table,
+    String column,
+  ) async {
+    final rows = await db.rawQuery('PRAGMA table_info($table)');
+    for (final row in rows) {
+      if (row['name'] == column) {
+        return row['type'] as String?;
+      }
+    }
+    return null;
+  }
+
   /// 把全局标签复制到每个账本，并重写交易的 `tag_ids`。
   static Future<void> _scopeTagsToBooks(
     Database db,
@@ -867,8 +1000,10 @@ class AppDatabase {
     )
   ''';
 
-  static const String _recurringRulesTableCurrent = '''
-    CREATE TABLE recurring_rules (
+  /// v20 起周期规则的起算日/下次执行日改存 `YYYY-MM-DD` 日历日键。
+  static String _recurringRulesTableNamed(String name) =>
+      '''
+    CREATE TABLE $name (
       id TEXT PRIMARY KEY,
       book_id TEXT NOT NULL,
       type TEXT NOT NULL,
@@ -883,10 +1018,44 @@ class AppDatabase {
       to_account_id TEXT,
       note TEXT NOT NULL,
       frequency TEXT NOT NULL,
-      start_date INTEGER NOT NULL,
-      next_run_date INTEGER NOT NULL,
+      start_date TEXT NOT NULL,
+      next_run_date TEXT NOT NULL,
       active INTEGER NOT NULL,
       sort_order INTEGER NOT NULL
+    )
+  ''';
+
+  /// 迁移 v20 的重建目标表名（建新表 → 拷贝 → 改名）。
+  static const String _entriesTableV20Name = 'entries_v20';
+  static const String _recurringRulesTableV20Name = 'recurring_rules_v20';
+
+  /// 交易表结构（v20 起）。`occurred_date`/`occurred_time` 是本地墙钟的日历日键与
+  /// 当日秒偏移，`settled_date` 是退款到账日；不再存 epoch 绝对瞬间。
+  static String _entriesTableNamed(String name) =>
+      '''
+    CREATE TABLE $name (
+      id TEXT PRIMARY KEY,
+      book_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency_code TEXT NOT NULL DEFAULT 'CNY',
+      account_amount REAL,
+      to_account_amount REAL,
+      base_amount REAL NOT NULL DEFAULT 0,
+      conversion_source TEXT NOT NULL DEFAULT 'legacy',
+      category_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      to_account_id TEXT,
+      note TEXT NOT NULL,
+      occurred_date TEXT NOT NULL,
+      occurred_time INTEGER NOT NULL DEFAULT 0,
+      tag_ids TEXT,
+      fee REAL NOT NULL DEFAULT 0,
+      reimbursable INTEGER NOT NULL DEFAULT 0,
+      excluded_from_budget INTEGER NOT NULL DEFAULT 0,
+      refunded_amount REAL NOT NULL DEFAULT 0,
+      refund_of TEXT,
+      settled_date TEXT
     )
   ''';
 
@@ -923,7 +1092,7 @@ class AppDatabase {
 
   /// 当前完整建表语句（供全新数据库 onCreate 用）。字段命名用 snake_case；
   /// 布尔存 0/1；时间存毫秒时间戳。已含历次迁移引入的列/表（parent_id、tags 等）。
-  static const List<String> _schemaCurrent = <String>[
+  static final List<String> _schemaCurrent = <String>[
     '''
     CREATE TABLE ledger_books (
       id TEXT PRIMARY KEY,
@@ -935,33 +1104,9 @@ class AppDatabase {
       sort_order INTEGER NOT NULL
     )
     ''',
-    '''
-    CREATE TABLE entries (
-      id TEXT PRIMARY KEY,
-      book_id TEXT NOT NULL,
-      type TEXT NOT NULL,
-      amount REAL NOT NULL,
-      currency_code TEXT NOT NULL DEFAULT 'CNY',
-      account_amount REAL,
-      to_account_amount REAL,
-      base_amount REAL NOT NULL DEFAULT 0,
-      conversion_source TEXT NOT NULL DEFAULT 'legacy',
-      category_id TEXT NOT NULL,
-      account_id TEXT NOT NULL,
-      to_account_id TEXT,
-      note TEXT NOT NULL,
-      occurred_at INTEGER NOT NULL,
-      tag_ids TEXT,
-      fee REAL NOT NULL DEFAULT 0,
-      reimbursable INTEGER NOT NULL DEFAULT 0,
-      excluded_from_budget INTEGER NOT NULL DEFAULT 0,
-      refunded_amount REAL NOT NULL DEFAULT 0,
-      refund_of TEXT,
-      settled_at INTEGER
-    )
-    ''',
+    _entriesTableNamed('entries'),
     'CREATE INDEX idx_entries_book ON entries (book_id)',
-    'CREATE INDEX idx_entries_occurred ON entries (occurred_at)',
+    'CREATE INDEX idx_entries_occurred ON entries (occurred_date, occurred_time)',
     '''
     CREATE TABLE accounts (
       id TEXT PRIMARY KEY,
@@ -1036,7 +1181,7 @@ class AppDatabase {
     )
     ''',
     'CREATE INDEX idx_attachments_entry ON attachments (entry_id)',
-    _recurringRulesTableCurrent,
+    _recurringRulesTableNamed('recurring_rules'),
     _exchangeRatesTable,
     _exchangeRatesLookupIndex,
   ];

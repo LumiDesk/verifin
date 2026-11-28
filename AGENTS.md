@@ -120,6 +120,7 @@ third_party/                  # 本地 vendor 源码（jdenticon_dart、liquid_g
 - 金额颜色只用 `colorForType` / `accountBalanceColor`；金额文本只用 `formatAmount` / `formatSignedAmount` / `formatCompactAmount` 等现有 helper。金额为零必须是中性色 `0`，不能显示 `-0`。
 - 日期和月份使用 l10n 的 `dateMonthDay` / `yearMonth` 等格式，不能手拼用户可见日期字符串。
 - **日历日算术禁止裸用绝对时长**：相隔天数用 `calendarDaysBetween`，推前/推后 N 天用 `addCalendarDays`。不要用 `difference().inDays` 或 `add(Duration(days: n))` 表达日历日；夏令时地区一天可能是 23/25 小时，这类 bug 在 UTC/中国时区 CI 中不会显现。秒、小时等真实时间间隔仍使用 `Duration`。
+- **用户选定的日历日必须存日历日键**：交易发生日、退款到账日、周期规则的起算/下次执行日在 SQLite 与备份里只存 `yyyy-MM-dd` 文本（交易另存当日秒偏移 `occurred_time`），模型中的 `occurredAt`/`settledAt` 是**本地墙钟** `DateTime`，不是绝对瞬间。不要再给这些字段存 epoch 毫秒、按 UTC 解释或从别处现算日期；需要持久化新的「哪一天」字段时一律走 `calendarDateKey`/`parseCalendarDateKey` 与迁移段。
 
 ### 自动保存与显式提交
 

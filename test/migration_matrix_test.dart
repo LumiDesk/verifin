@@ -158,6 +158,8 @@ void main() {
       final lunch = entries.singleWhere((e) => e.id == 'e1');
       expect(lunch.amount, 25.5);
       expect(lunch.note, '午饭');
+      // 旧 epoch 毫秒迁移后仍是同一本地日历日与时刻，不因时区解释改变日期。
+      expect(lunch.occurredAt, DateTime(2026, 1, 10, 12));
       expect(lunch.fee, 0);
       expect(lunch.reimbursable, isFalse);
       // v17 新增列：旧交易一律回落「照常计入预算」。
@@ -366,6 +368,70 @@ void main() {
         tagByBook[entry.bookId]!.id,
       ], reason: '交易的标签引用必须指向自己账本的标签副本');
     }
+    await app.close();
+  });
+
+  test('v19 → v20：交易/退款到账/周期规则日期迁移为本地日历日与当日时刻', () async {
+    final path = '${tempDir.path}/v19_calendar_dates.db';
+    final raw = await databaseFactoryFfi.openDatabase(path);
+    for (final statement in _schemaV1) {
+      await raw.execute(statement);
+    }
+    for (var version = 2; version <= 19; version++) {
+      await AppDatabase.migrations[version]!(raw);
+    }
+    final occurred = DateTime(2026, 3, 10, 23, 30, 15);
+    final settled = DateTime(2026, 3, 12, 8, 15);
+    await raw.insert('entries', <String, Object?>{
+      'id': 'entry-date',
+      'book_id': 'default',
+      'type': 'refund',
+      'amount': 12.0,
+      'category_id': 'cat-a',
+      'account_id': 'acc-1',
+      'to_account_id': null,
+      'note': '退款',
+      'occurred_at': occurred.millisecondsSinceEpoch,
+      'settled_at': settled.millisecondsSinceEpoch,
+      'refund_of': 'entry-origin',
+    });
+    await raw.insert('recurring_rules', <String, Object?>{
+      'id': 'rule-date',
+      'book_id': 'default',
+      'type': 'expense',
+      'amount': 30.0,
+      'category_id': 'cat-a',
+      'account_id': 'acc-1',
+      'to_account_id': null,
+      'note': '房租',
+      'frequency': 'monthly',
+      'start_date': DateTime(2026, 1, 31, 9, 5).millisecondsSinceEpoch,
+      'next_run_date': DateTime(2026, 2, 28, 9, 5).millisecondsSinceEpoch,
+      'active': 1,
+      'sort_order': 0,
+    });
+    await raw.execute('PRAGMA user_version = 19');
+    await raw.close();
+
+    final app = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
+    final repo = SqliteLedgerRepository(app);
+    // 旧行按迁移当时的设备本地时区解释一次，之后不再随时区漂移。
+    final entry = (await repo.loadEntries()).single;
+    expect(entry.occurredAt, occurred);
+    expect(entry.settledAt, DateTime(2026, 3, 12));
+    final rule = (await repo.loadRecurringRules()).single;
+    expect(rule.startDate, DateTime(2026, 1, 31));
+    expect(rule.nextRunDate, DateTime(2026, 2, 28));
+
+    // 落库形态是日历日键 + 当日秒偏移，而不是 epoch 毫秒。
+    final entryRow = (await app.db.query('entries')).single;
+    expect(entryRow['occurred_date'], '2026-03-10');
+    expect(entryRow['occurred_time'], 23 * 3600 + 30 * 60 + 15);
+    expect(entryRow['settled_date'], '2026-03-12');
+    expect(entryRow.containsKey('occurred_at'), isFalse);
+    final ruleRow = (await app.db.query('recurring_rules')).single;
+    expect(ruleRow['start_date'], '2026-01-31');
+    expect(ruleRow['next_run_date'], '2026-02-28');
     await app.close();
   });
 

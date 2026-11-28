@@ -411,8 +411,8 @@ void main() {
 
       final backup = source.exportDataJson();
       final root = jsonDecode(backup) as Map<String, dynamic>;
-      // v4：分类/标签带 bookId（账本内数据）。
-      expect(root['version'], 4);
+      // v5：交易/退款/周期规则日期存日历日键 + 当日秒偏移。
+      expect(root['version'], 5);
       final data = root['data'] as Map<String, dynamic>;
       expect(data['exchangeRates'], hasLength(1));
       expect(data['currencyFractionStyle'], isNotNull);
@@ -437,6 +437,8 @@ void main() {
       expect(restoredEntry.accountAmount, 10);
       expect(restoredEntry.baseAmount, 72);
       expect(restoredEntry.conversionSource, ConversionSource.imported);
+      // 日期走日历日键 + 当日秒偏移，导出→导入往返后墙钟时间不变。
+      expect(restoredEntry.occurredAt, DateTime(2026, 7, 2, 12));
       expect(target.exchangeRates.single.currencyCode, 'USD');
       expect(target.exchangeRates.single.rateToBase, 7.2);
       expect(target.exchangeRates.single.source, ExchangeRateSource.imported);
