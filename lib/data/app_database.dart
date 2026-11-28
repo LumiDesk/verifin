@@ -34,12 +34,31 @@ class AppDatabase {
         version: schemaVersion,
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
+        onDowngrade: rejectDowngrade,
       ),
     );
     return AppDatabase._(database);
   }
 
   Future<void> close() => db.close();
+
+  /// 降级安装必须失败，不能静默把 `user_version` 改低。
+  ///
+  /// sqflite 在 `onDowngrade == null` 时不会报错，仍会执行
+  /// `setVersion(options.version)`：旧版 APK 于是会在 v19 schema 上继续读写，
+  /// 再次升级时 v19 迁移因列已存在而提前返回，可能留下 `book_id = ''` 的分类，
+  /// 让所有账本「看不到分类」。宁可让启动页明确提示安装最新版，也不能静默降级。
+  @visibleForTesting
+  static Future<void> rejectDowngrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    throw StateError(
+      '数据库版本 $oldVersion 高于应用支持的 $newVersion，'
+      '请安装最新版本后再打开；不要清除应用数据。',
+    );
+  }
 
   static Future<void> _onCreate(Database db, int version) async {
     final batch = db.batch();
