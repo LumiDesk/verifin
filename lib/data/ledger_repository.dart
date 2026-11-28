@@ -850,25 +850,27 @@ class SqliteLedgerRepository implements LedgerRepository {
         );
       }
     }
-    for (final row in rowList) {
-      batch.rawInsert(
-        'INSERT INTO attachments (id, entry_id, sort_order, mime_type, byte_size) '
-        'VALUES (?, ?, ?, ?, ?) '
-        'ON CONFLICT(id) DO UPDATE SET '
-        'entry_id = excluded.entry_id, '
-        'sort_order = excluded.sort_order, '
-        'mime_type = excluded.mime_type, '
-        'byte_size = excluded.byte_size',
-        <Object?>[
-          row['id'],
-          row['entry_id'],
-          row['sort_order'],
-          row['mime_type'],
-          row['byte_size'],
-        ],
-      );
-    }
     await batch.commit(noResult: true);
+    // 不要使用 `INSERT ... ON CONFLICT(id) DO UPDATE`：这是 SQLite 3.24+
+    // 才有的 UPSERT 语法，而应用 minSdk 24 仍会落在系统 SQLite 3.9–3.22
+    // （Android 7–9）上，执行时直接 syntax error，含附件的保存/恢复全部失败。
+    // UPDATE-then-INSERT 在所有支持版本上语义一致；`row` 只含元数据列，
+    // 因此已存在行的旧 `data_url` 不会被触碰。
+    for (final row in rowList) {
+      final updated = await txn.update(
+        'attachments',
+        row,
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
+      if (updated == 0) {
+        await txn.insert(
+          'attachments',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
+      }
+    }
   }
 
   Future<Map<String, double>> _loadBudgetMap(String table) async {
