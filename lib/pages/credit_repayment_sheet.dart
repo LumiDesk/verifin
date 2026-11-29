@@ -156,6 +156,8 @@ class _CreditRepaymentSheetState extends State<_CreditRepaymentSheet> {
                 label: l10n.creditRepayAmountLabel,
                 value: formatUserMoney(_amount, widget.account.currencyCode),
                 icon: Icons.payments_outlined,
+                // 金额行点击进入数字键盘，不是下拉选择，不显示右侧箭头。
+                suffixIcon: const SizedBox.shrink(),
                 onTap: _saving ? null : _pickAmount,
               ),
               if (crossCurrency) ...<Widget>[
@@ -170,6 +172,7 @@ class _CreditRepaymentSheetState extends State<_CreditRepaymentSheet> {
                           sourceAccount.currencyCode,
                         ),
                   icon: Icons.currency_exchange,
+                  suffixIcon: const SizedBox.shrink(),
                   onTap: _saving
                       ? null
                       : () => _pickFromAmount(sourceAccount.currencyCode),
@@ -239,22 +242,21 @@ class _CreditRepaymentSheetState extends State<_CreditRepaymentSheet> {
                 decoration: InputDecoration(labelText: l10n.commonNote),
               ),
               const SizedBox(height: 16),
+              // 取消 / 确认沿用统一对话框动作规范：TextButton + FilledButton，
+              // 右对齐、按内容取宽，不另造 outlined 变体。
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('repay_cancel'),
-                      onPressed: _saving ? null : _cancel,
-                      child: Text(l10n.commonCancel),
-                    ),
+                  TextButton(
+                    key: const Key('repay_cancel'),
+                    onPressed: _saving ? null : _cancel,
+                    child: Text(l10n.commonCancel),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      key: const Key('repay_confirm'),
-                      onPressed: canConfirm ? _confirm : null,
-                      child: Text(l10n.commonConfirm),
-                    ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: const Key('repay_confirm'),
+                    onPressed: canConfirm ? _confirm : null,
+                    child: Text(l10n.commonConfirm),
                   ),
                 ],
               ),
