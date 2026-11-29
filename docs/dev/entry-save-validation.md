@@ -11,7 +11,7 @@
 - 原交易、关联退款和附件作为自动保存的聚合草稿，有效改动一次原子提交；
 - 保存结果 `EntrySaveResult` 与校验错误码 `EntryValidationCode`；
 - 校验失败写入 `AppLogger` 的方式；
-- 交易编辑页、交易详情页和信用卡还款页对校验失败的提示；
+- 交易编辑页、交易详情页和信用卡还款弹窗对校验失败的提示；
 - 退款草稿的“剩余可退”金额与币种精度。
 
 不涉及：SQLite schema、备份格式、导入解析、退款会计口径本身，以及批量报销/批量退款（见「非目标」）。
@@ -127,7 +127,7 @@ Entry save validation failed: <EntryValidationCode>[ (ledger: <LedgerDataValidat
 - 三个调用点共用同一个映射 helper：
   - `EntryDetailPage`（快速记账）；
   - `TransactionDetailPage`（交易详情/退款聚合）；
-  - `CreditRepaymentPage`（信用卡还款）。
+  - `showCreditRepaymentSheet`（信用卡还款弹窗）。
 - 对可操作 code 使用具体文案；`invalidAmounts` 保留现有 `entrySaveValidationFailed` 兜底，scope code 提示重新选择分类/标签；
 - 新增文案同时写入 `lib/l10n/app_zh.arb` 与 `app_en.arb`，不手改生成文件；
 - 提示仍使用根级 `VeriFeedbackHost`、`VeriFeedbackTone.warning`，不新增旧式 Material 横条或 Toast；
@@ -209,7 +209,7 @@ int remainingRefundableAmount(
 |---|---|
 | 纯函数 | `remainingRefundableAmount`：小数尾差、待退款、排除自身、超额 clamp、零剩余、非支出 |
 | Controller | 部分退款后新增默认退款成功；缓存重算；跨账本/悬空分类/标签仍被拒绝；持久化失败保持内存 |
-| Widget | 交易详情添加默认退款后自动保存；交易编辑页有效改动自动保存；信用卡还款页失败提示；已全额退款时按钮禁用 |
+| Widget | 交易详情添加默认退款后自动保存；交易编辑页有效改动自动保存；信用卡还款弹窗失败提示；已全额退款时按钮禁用 |
 | SQLite/ffi | 聚合保存后重载，退款金额与 `refundedBaseAmount` 一致 |
 | 日志 | 注入 `AppLogger`，断言 `warning`/`entry_save`/code，且不含敏感文本 |
 | 布局 | 393×852、360dp、大字号下退款弹层和提示不溢出 |

@@ -23,7 +23,7 @@ import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
-import 'credit_repayment_page.dart';
+import 'credit_repayment_sheet.dart';
 import 'entry_detail_page.dart';
 import 'sheets.dart';
 import 'transactions_pages.dart';
@@ -854,11 +854,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   }
 
   void _startRepayment(Account account) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) => CreditRepaymentPage(account: account),
-      ),
-    );
+    unawaited(showCreditRepaymentSheet(context: context, account: account));
   }
 
   /// 设置信用额度；输入 0 视为清除额度（不再展示可用额度）。
