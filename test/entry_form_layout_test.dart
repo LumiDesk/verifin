@@ -196,6 +196,23 @@ void main() {
       const Size(16, 16),
     );
 
+    // 回归：删除角标的右上圆角必须与缩略图圆角同源。两者不同心时，图片被裁掉
+    // 的圆角区域会从角标旁边露出页面底色，在右上角形成一个小缺口。
+    final thumbClip = tester
+        .widgetList<ClipRRect>(find.byType(ClipRRect))
+        .firstWhere(
+          (clip) => clip.borderRadius == BorderRadius.circular(veriRadiusSm),
+        );
+    final badge = tester.widget<Container>(
+      find.byKey(const Key('attachment_remove_visual_0')),
+    );
+    final badgeDecoration = badge.decoration! as BoxDecoration;
+    expect(badgeDecoration.shape, BoxShape.rectangle);
+    expect(
+      (badgeDecoration.borderRadius! as BorderRadius).topRight,
+      (thumbClip.borderRadius as BorderRadius).topRight,
+    );
+
     await tester.tap(find.byKey(const Key('attachment_remove_visual_1')));
     expect(removed, <int>[1]);
   });
