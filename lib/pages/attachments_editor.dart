@@ -294,6 +294,14 @@ class _AddButton extends StatelessWidget {
   }
 }
 
+/// 删除角标左下角的柔化半径：比缩略图圆角略大，让 16dp 角标读成一块完整角标，
+/// 而不是一张方角贴片。只影响角标自身形状，不参与布局或热区尺寸。
+const double _removeBadgeInnerRadius = 10;
+
+/// 删除 X 向角点方向的视觉微调：角标的左下柔化会把深色块的视觉重心推向内侧，
+/// 几何居中看起来会偏左下；向右上轻移一点才能贴住角点。只影响绘制，热区不变。
+const Offset _removeBadgeIconNudge = Offset(0.75, -0.75);
+
 class _Thumb extends StatelessWidget {
   const _Thumb({
     required this.index,
@@ -365,9 +373,21 @@ class _Thumb extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: Colors.black54,
-                    shape: BoxShape.circle,
+                    // 右上圆角与缩略图圆角同源：角标的弧线正好落在图片被裁掉的
+                    // 圆角上，右上角不再露出一块页面底色；左下角单独柔化。
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(veriRadiusSm),
+                      bottomLeft: Radius.circular(_removeBadgeInnerRadius),
+                    ),
                   ),
-                  child: const Icon(Icons.close, size: 10, color: Colors.white),
+                  child: Transform.translate(
+                    offset: _removeBadgeIconNudge,
+                    child: const Icon(
+                      Icons.close,
+                      size: 10,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ),

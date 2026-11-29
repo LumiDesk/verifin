@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/app_theme.dart';
 import '../app/common_widgets.dart';
-import '../app/id_generator.dart';
 import '../app/credit_card.dart';
 import '../app/currency_math.dart';
 import '../app/entry_currency_draft.dart';
 import '../app/entry_save_feedback.dart';
 import '../app/feedback.dart';
 import '../app/haptics.dart';
+import '../app/id_generator.dart';
 import '../app/models.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
@@ -17,18 +18,38 @@ import '../l10n/app_localizations.dart';
 import 'currency_rates_page.dart';
 import 'sheets.dart';
 
-/// 信用类账户（信用卡 / 信用账户）还款页：本质是一笔「扣款账户 → 本账户」的转账，
-/// 使欠款减少。扣款账户可选「无账户」以适配他人代还场景。转账不计入收支统计。
-class CreditRepaymentPage extends StatefulWidget {
-  const CreditRepaymentPage({super.key, required this.account});
+/// 信用类账户（信用卡 / 信用账户）还款弹窗：本质是一笔「扣款账户 → 本账户」的
+/// 转账，使欠款减少。扣款账户可选「无账户」以适配他人代还场景；转账不计入收支。
+///
+/// 金额、扣款账户、日期和备注都在同一个弹窗里完成；底部「确认」是唯一的落库
+/// 入口，「取消」或下滑关闭视为放弃，不再需要独立页面的未保存退出询问。
+/// 返回 `true` 表示已成功生成还款转账，取消/关闭返回 `null`。
+Future<bool?> showCreditRepaymentSheet({
+  required BuildContext context,
+  required Account account,
+}) {
+  return showVeriModalSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(veriRadiusLg)),
+    ),
+    builder: (_) => _CreditRepaymentSheet(account: account),
+  );
+}
+
+class _CreditRepaymentSheet extends StatefulWidget {
+  const _CreditRepaymentSheet({required this.account});
 
   final Account account;
 
   @override
-  State<CreditRepaymentPage> createState() => _CreditRepaymentPageState();
+  State<_CreditRepaymentSheet> createState() => _CreditRepaymentSheetState();
 }
 
-class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
+class _CreditRepaymentSheetState extends State<_CreditRepaymentSheet> {
   int _amount = 0;
   int? _fromAmount;
   bool _fromAmountTouched = false;
@@ -38,14 +59,8 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
   DateTime _occurredAt = DateTime.now();
   final TextEditingController _noteController = TextEditingController();
   bool _saving = false;
-  bool _saved = false;
   late final String _entryId = newEntityId('entry');
-  final EditorExitController _exitController = EditorExitController();
   bool _initialized = false;
-  // 进页面时的草稿指纹。用它而不是 `_saved` 判断脏状态：页面一进来就预填了欠款，
-  // 若把「预填」当成用户改动，点返回就会弹出以「保存」为主按钮的确认框，
-  // 顺手一点就会真的写一笔还款。
-  String? _initialSignature;
 
   @override
   void didChangeDependencies() {
@@ -92,133 +107,160 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
     }
   }
 
-  /// 草稿指纹：用户实际可改的字段。金额用整数 minor unit 文本，精确且无浮点尾差。
-  String _draftSignature() {
-    final date = _occurredAt;
-    return <String>[
-      '$_amount',
-      _noAccount ? 'none' : (_fromAccountId ?? ''),
-      // 只精确到分钟：页面只编辑日期，重选同一天不该被判成「有改动」。
-      '${date.year}-${date.month}-${date.day} ${date.hour}:${date.minute}',
-      // 跨币种时用户可手改「转出金额」，漏掉它会让改动被静默丢弃。
-      _fromAmountTouched ? '${_fromAmount ?? ''}' : '',
-      _noteController.text.trim(),
-    ].join('|');
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = VeriFinScope.of(context);
     final l10n = AppLocalizations.of(context);
     _ensureDefaultFrom(controller);
     _resolveFromAmount(controller);
-    // 预填与默认扣款账户解析完成后取一次基准；之后只有用户改动才会让它变化。
-    _initialSignature ??= _draftSignature();
     final sourceAccount = _fromAccount(controller);
-    final canConfirm = _amount > 0 && (_noAccount || (_fromAmount ?? 0) > 0);
+    final canConfirm =
+        !_saving && _amount > 0 && (_noAccount || (_fromAmount ?? 0) > 0);
+    final crossCurrency =
+        !_noAccount &&
+        sourceAccount != null &&
+        sourceAccount.currencyCode != widget.account.currencyCode;
 
-    return UnsavedChangesGuard(
-      isDirty: !_saved && _draftSignature() != _initialSignature,
-      onSave: _save,
-      exitController: _exitController,
-      child: Scaffold(
-        body: SafeArea(
-          child: VeriPage(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
-              children: <Widget>[
-                VeriHeader(
-                  title: l10n.creditRepayTitle,
-                  subtitle: widget.account.name,
-                  showBack: true,
-                  actions: <Widget>[
-                    SaveHeaderAction(
-                      onPressed: canConfirm ? _saveAndExit : null,
-                    ),
-                  ],
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        // 小屏 + 键盘弹起时内容可能超过一屏，允许滚动但按钮始终在滚动内容末尾。
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.creditRepayTitle,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.account.name,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.55),
                 ),
+              ),
+              const SizedBox(height: 14),
+              SelectField(
+                key: const Key('repay_amount'),
+                label: l10n.creditRepayAmountLabel,
+                value: formatUserMoney(_amount, widget.account.currencyCode),
+                icon: Icons.payments_outlined,
+                // 金额行点击进入数字键盘，不是下拉选择，不显示右侧箭头。
+                suffixIcon: const SizedBox.shrink(),
+                onTap: _saving ? null : _pickAmount,
+              ),
+              if (crossCurrency) ...<Widget>[
                 const SizedBox(height: 10),
                 SelectField(
-                  label: l10n.creditRepayAmountLabel,
-                  value: formatUserMoney(_amount, widget.account.currencyCode),
-                  icon: Icons.payments_outlined,
-                  onTap: _pickAmount,
-                ),
-                if (!_noAccount && sourceAccount != null) ...<Widget>[
-                  if (sourceAccount.currencyCode !=
-                      widget.account.currencyCode) ...<Widget>[
-                    const SizedBox(height: 10),
-                    SelectField(
-                      key: const Key('repay_from_amount'),
-                      label: l10n.entryTransferOutAmount,
-                      value: _fromAmount == null
-                          ? l10n.exchangeRateNotSet
-                          : formatUserMoney(
-                              _fromAmount!,
-                              sourceAccount.currencyCode,
-                            ),
-                      icon: Icons.currency_exchange,
-                      onTap: () => _pickFromAmount(sourceAccount.currencyCode),
-                    ),
-                    // 缺汇率时不能让用户以为走不下去：手填实际扣款金额和先维护汇率
-                    // 都是出路，这里把两条都写出来。
-                    if (_fromAmount == null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                l10n.creditRepayMissingRateHint,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.6),
-                                    ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const CurrencyRatesPage(),
-                                ),
-                              ),
-                              child: Text(l10n.currencyRatesTitle),
-                            ),
-                          ],
+                  key: const Key('repay_from_amount'),
+                  label: l10n.entryTransferOutAmount,
+                  value: _fromAmount == null
+                      ? l10n.exchangeRateNotSet
+                      : formatUserMoney(
+                          _fromAmount!,
+                          sourceAccount.currencyCode,
                         ),
-                      ),
-                  ],
-                ],
-                const SizedBox(height: 10),
-                SelectField(
-                  key: const Key('repay_from_account'),
-                  label: l10n.creditRepayFromAccount,
-                  value: _noAccount
-                      ? l10n.creditRepayNoAccountLabel
-                      : _fromAccountLabel(controller),
-                  icon: Icons.account_balance_wallet_outlined,
-                  onTap: () => _pickFromAccount(controller),
+                  icon: Icons.currency_exchange,
+                  suffixIcon: const SizedBox.shrink(),
+                  onTap: _saving
+                      ? null
+                      : () => _pickFromAmount(sourceAccount.currencyCode),
                 ),
-                const SizedBox(height: 10),
-                SelectField(
-                  label: l10n.dateLabel,
-                  value: recordDateLabel(l10n, _occurredAt),
-                  icon: Icons.event_outlined,
-                  onTap: _pickDate,
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _noteController,
-                  onChanged: (_) => setState(() {}),
-                  maxLines: 1,
-                  decoration: InputDecoration(labelText: l10n.commonNote),
-                ),
+                // 缺汇率时不能让用户以为走不下去：手填实际扣款金额和先维护汇率
+                // 都是出路，这里把两条都写出来。
+                if (_fromAmount == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            l10n.creditRepayMissingRateHint,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurface
+                                      .withValues(alpha: 0.6),
+                                ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CurrencyRatesPage(),
+                            ),
+                          ),
+                          child: Text(l10n.currencyRatesTitle),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
-            ),
+              const SizedBox(height: 10),
+              SelectField(
+                key: const Key('repay_from_account'),
+                label: l10n.creditRepayFromAccount,
+                value: _noAccount
+                    ? l10n.creditRepayNoAccountLabel
+                    : _fromAccountLabel(controller),
+                // 扣款账户字段直接展示所选账户的图标；「无账户」用语义图标兜底。
+                icon: sourceAccount == null
+                    ? Icons.money_off_csred_outlined
+                    : null,
+                leading: sourceAccount == null
+                    ? null
+                    : AccountIconBox(
+                        iconCode: sourceAccount.iconCode,
+                        size: 26,
+                      ),
+                onTap: _saving ? null : () => _pickFromAccount(controller),
+              ),
+              const SizedBox(height: 10),
+              SelectField(
+                key: const Key('repay_date'),
+                label: l10n.dateLabel,
+                value: recordDateLabel(l10n, _occurredAt),
+                icon: Icons.event_outlined,
+                onTap: _saving ? null : _pickDate,
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('repay_note'),
+                controller: _noteController,
+                maxLines: 1,
+                decoration: InputDecoration(labelText: l10n.commonNote),
+              ),
+              const SizedBox(height: 16),
+              // 取消 / 确认沿用统一对话框动作规范：TextButton + FilledButton，
+              // 右对齐、按内容取宽，不另造 outlined 变体。
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: <Widget>[
+                  TextButton(
+                    key: const Key('repay_cancel'),
+                    onPressed: _saving ? null : _cancel,
+                    child: Text(l10n.commonCancel),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: const Key('repay_confirm'),
+                    onPressed: canConfirm ? _confirm : null,
+                    child: Text(l10n.commonConfirm),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -354,9 +396,13 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
     });
   }
 
-  Future<void> _saveAndExit() async {
+  void _cancel() {
+    Navigator.of(context).pop(false);
+  }
+
+  Future<void> _confirm() async {
     if (await _save() && mounted) {
-      _exitController.exit();
+      Navigator.of(context).pop(true);
     }
   }
 
@@ -378,7 +424,7 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
     final categoryId = transferCategories.isEmpty
         ? ''
         : transferCategories.first.id;
-    _saving = true;
+    setState(() => _saving = true);
     final result = await controller.saveEntryAggregateDraftResult(
       entry: LedgerEntry(
         id: _entryId,
@@ -403,10 +449,13 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
       ),
       isNew: true,
     );
-    if (!mounted || !result.isSuccess) {
-      _saving = false;
+    if (!mounted) {
+      return false;
+    }
+    if (!result.isSuccess) {
+      setState(() => _saving = false);
       VeriHaptics.emphasis();
-      if (mounted && result is EntrySaveValidationFailure) {
+      if (result is EntrySaveValidationFailure) {
         unawaited(
           VeriFeedbackHost.of(context).showMessage(
             message: entrySaveValidationMessage(
@@ -420,7 +469,6 @@ class _CreditRepaymentPageState extends State<CreditRepaymentPage> {
       }
       return false;
     }
-    _saved = true;
     VeriHaptics.commit();
     unawaited(
       VeriFeedbackHost.of(context).showMessage(
