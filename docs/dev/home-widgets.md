@@ -103,8 +103,8 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 - `res/xml/*_widget_info.xml` 同时写 `targetCellWidth/Height`（Android 12+）和按旧公式
   `70n-30` 对齐的 `minWidth/minHeight`（旧系统/仍读 dp 的 Launcher）：2 列为 110dp，4 列为 250dp，
   1 行为 40dp，2 行为 110dp。不要让 min 值落在“旧公式 2 行、新公式 1 行”的危险区。
-- 当前 `resizeMode="none"`，即模板尺寸固定；不声明会被忽略的 `minResize/maxResize`。
-  后续要支持拖动 resize 时，改为 `horizontal|vertical` 并按断点重排布局。
+- **产品明确固定尺寸**：`resizeMode="none"`，不声明会被忽略的 `minResize/maxResize`，也不做拖动 resize。
+  尺寸变化只来自 Launcher 的网格/屏幕差异；组件内部按可见卡片比例居中，不按 resize 断点重排。
 - `res/layout/widget_<template>.xml` 是**唯一布局来源**：实际 RemoteViews 直接使用它；默认文本/图形是固定样例，Provider 在运行时覆盖为真实值。
 - 浅色/深色由 `WidgetTheme` 显式设色；布局默认值通过 `values-night/widget_colors.xml` 适配选择器预览。
 - 快速记账在 API 26+ 用 `autoSizeTextType` 自动缩放，API 24–25 由 `WidgetViews` 按金额长度设置字号兜底。

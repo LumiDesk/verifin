@@ -26,7 +26,7 @@
 - Dart 侧仍只推数字/格式化金额；原生 `WidgetViews` 是唯一渲染入口，`previewLayout` 直接指向实际布局。
 - 配置 Activity 启动即 `RESULT_CANCELED`，保存成功才 `RESULT_OK`；Provider 只声明 `reconfigurable`。
 - 尺寸按官方 Pixel 网格写 `targetCellWidth/Height`，旧系统 `minWidth/minHeight` 用 `70n−30` 对齐
-  （2 列 110dp、4 列 250dp、1 行 40dp、2 行 110dp）；当前固定尺寸，resize 留给后续。
+  （2 列 110dp、4 列 250dp、1 行 40dp、2 行 110dp）；产品明确固定尺寸，不做 resize，也不做应用内添加/管理。
   所有模板占格但可见卡片用 `setViewPadding` 按名字比例居中（2×1/4×2=2:1、2×2=1:1），
   解决不同 Launcher 下被拉成瘦高或扁宽条的问题。
 - 午夜刷新由自有 `AlarmManager` + `WidgetUpdateReceiver` 负责，开机/升级重排。
@@ -42,7 +42,7 @@
 - 原生代码量增加，但按 contract/storage/views/providers/updater/preview/bridge 拆分，替换了原先
   一个 558 行的 Glance 文件。
 - 旧 Android 的 `previewImage` 仍是构建产物，改视觉要跑 `scripts/widget_previews.dart`。
-- 当前不可 resize；趋势/预算跨月仍依赖最后一次应用发布快照（见 known-limitations L21）。
+- 固定尺寸是产品边界，不提供 resize / 应用内添加管理；趋势/预算跨月仍依赖最后一次应用发布快照（见 known-limitations L21）。
 
 ## 验证
 
