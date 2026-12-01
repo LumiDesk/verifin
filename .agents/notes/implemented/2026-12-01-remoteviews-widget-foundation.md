@@ -38,7 +38,7 @@
 - 实例配置扩展 `surface`（default/soft）、`opacity`（100/85/70）、`accent`（royal/mint/amber/indigo）、
   `hideAmounts`；**v1.23.2 已改为 0–100 滑条、相册背景图，并移除 surface/accent 的配置入口**；
   随后 `accent` 端到端移除（旧配置里的该键解码时忽略），`surface` 仅作旧实例兼容并在重新配置时保留；
-  背景由独立 `widget_backdrop` ImageView 做 tint + alpha，描边单独一层 `widget_backdrop_border`，文字按背景亮度自动选色。
+  背景由独立 `widget_backdrop` ImageView 做 tint + alpha，描边单独一层 `widget_backdrop_border`，文字按实例的浅/深色主题取色（不读取图片亮度）。
   `hideAmounts` 同时隐藏环/曲线，避免用图形反推数值。
 - 趋势模板增加 7/30/90 天范围：快照 v3 一次下发 `trend_7`/`trend_30`/`trend_90`，
   实例配置 `trendDays` 选择，原生指标行同步切换；默认 30 天。
