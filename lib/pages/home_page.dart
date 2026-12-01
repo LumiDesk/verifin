@@ -251,57 +251,6 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class SectionHeaderAction extends StatelessWidget {
-  const SectionHeaderAction({
-    super.key,
-    required this.title,
-    required this.trailing,
-    required this.onTap,
-  });
-
-  final String title;
-  final String trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(veriRadiusSm),
-      hoverColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      splashColor: Colors.transparent,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
-            if (trailing.isNotEmpty) ...<Widget>[
-              Text(
-                trailing,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.52),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            const _CircleArrow(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// 走势曲线按所选序列取逐日值（结余=逐日收入−支出）。
 List<int> trendSeriesValues(
   HomeTrendSeries series,
@@ -421,7 +370,7 @@ class HomeTrendPanel extends StatelessWidget {
                   ).textTheme.bodySmall?.copyWith(color: mutedColor),
                 ),
                 const SizedBox(width: 8),
-                const _CircleArrow(),
+                const SectionHeaderCircleArrow(),
               ],
             ),
             const SizedBox(height: 10),
@@ -714,7 +663,7 @@ class BudgetPanel extends StatelessWidget {
               ),
               MoneyUnitLabel(currencyCode: currencyCode),
               const SizedBox(width: 8),
-              const _CircleArrow(),
+              const SectionHeaderCircleArrow(),
             ],
           ),
           const SizedBox(height: 10),
@@ -824,27 +773,6 @@ class BudgetPanel extends StatelessWidget {
             _HomeBudgetRiskBanner(snapshot: categoryRisk!),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _CircleArrow extends StatelessWidget {
-  const _CircleArrow();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Icon(
-        Icons.chevron_right,
-        size: 17,
-        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
