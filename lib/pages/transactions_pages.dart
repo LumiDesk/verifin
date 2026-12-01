@@ -10,7 +10,6 @@ import '../app/category_tree.dart';
 import '../app/common_widgets.dart';
 import '../app/currency_math.dart';
 import '../app/model_lookup.dart';
-import '../app/entry_sheets.dart';
 import '../app/feedback.dart';
 import '../app/haptics.dart';
 import '../app/ledger_math.dart';
@@ -21,6 +20,7 @@ import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'ai_entry_sheet.dart';
 import 'entry_detail_page.dart';
+import 'entry_filter_pickers.dart';
 import 'pending_refunds_page.dart';
 import 'sheets.dart';
 import 'transaction_detail_page.dart';
@@ -993,19 +993,18 @@ class _TransactionsPageState extends State<TransactionsPage> {
   }
 
   Future<void> _pickCategoryFilter(VeriFinController controller) async {
-    // 与记账 / 编辑交易用同一个分类选择器（带图标、可折叠层级树），顶部加「全部」项。
-    final selected = await showCategoryPickerSheet(
+    // 与账户报告共用同一个分类筛选入口；「全部分类」哨兵映射回 null。
+    final selected = await pickEntryCategoryFilter(
       context,
       categories: controller.categories,
-      selectedId: _selectedCategoryId ?? categoryPickerAll,
-      title: AppLocalizations.of(context).filterCategoryTitle,
-      allLabel: AppLocalizations.of(context).categoryAll,
+      selectedId: _selectedCategoryId,
     );
-    if (selected != null && mounted) {
-      setState(() {
-        _selectedCategoryId = selected == categoryPickerAll ? null : selected;
-      });
+    if (!mounted || selected == null) {
+      return;
     }
+    setState(() {
+      _selectedCategoryId = selected == entryFilterAll ? null : selected;
+    });
   }
 
   String _accountFilterLabel(VeriFinController controller) {
