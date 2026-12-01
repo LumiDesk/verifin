@@ -42,7 +42,7 @@ void main() {
   }
 
   for (final size in const <Size>[Size(393, 852), Size(360, 800)]) {
-    testWidgets('模板画廊 $size 按卡片比例排布且不溢出', (tester) async {
+    testWidgets('模板画廊 $size 是两列瀑布流且卡片保持比例', (tester) async {
       await pumpGallery(tester, size);
 
       expect(tester.takeException(), isNull);
@@ -56,31 +56,36 @@ void main() {
       }
       expect(find.byType(NativeWidgetPreview), findsNWidgets(4));
 
-      final trend = tester.getTopLeft(
+      final trend = tester.getRect(
         find.byKey(const ValueKey<String>('widget_gallery_trend')),
       );
-      final quick = tester.getTopLeft(
+      final quick = tester.getRect(
         find.byKey(const ValueKey<String>('widget_gallery_quick_entry')),
       );
-      final budget = tester.getTopLeft(
+      final budget = tester.getRect(
         find.byKey(const ValueKey<String>('widget_gallery_budget')),
       );
-      final netWorth = tester.getTopLeft(
+      final netWorth = tester.getRect(
         find.byKey(const ValueKey<String>('widget_gallery_net_worth')),
       );
-      // 趋势整宽；快速记账与预算同一行，快速卡片较矮、垂直居中；
-      // 净资产在下一行左侧，右侧是说明卡。
-      expect(trend.dy, lessThan(quick.dy));
-      expect(quick.dx, lessThan(budget.dx));
-      final quickCenter = tester.getCenter(
-        find.byKey(const ValueKey<String>('widget_gallery_quick_entry')),
-      );
-      final budgetCenter = tester.getCenter(
-        find.byKey(const ValueKey<String>('widget_gallery_budget')),
-      );
-      expect(quickCenter.dy, closeTo(budgetCenter.dy, 1));
-      expect(netWorth.dy, greaterThan(budget.dy));
-      expect(netWorth.dx, quick.dx);
+
+      // 4×2 保留整宽（= 两列 + 间距），并且位于瀑布流上方。
+      expect(trend.width, closeTo(quick.width * 2 + 12, 1));
+      expect(trend.top, lessThan(quick.top));
+
+      // 两列等宽、同一顶线开始；净资产接在较矮的左列下方，与右列的预算卡
+      // 错位排布——这正是瀑布流与「按行对齐」的区别。
+      expect(quick.width, closeTo(budget.width, 1));
+      expect(quick.top, closeTo(budget.top, 1));
+      expect(budget.left, greaterThan(quick.right));
+      expect(netWorth.left, closeTo(quick.left, 1));
+      expect(netWorth.top, greaterThan(quick.bottom));
+      expect(netWorth.top, lessThan(budget.bottom));
+
+      // 说明卡补在右列末尾，不单独占一整行。
+      final howTo = tester.getTopLeft(find.textContaining('长按桌面空白处'));
+      expect(howTo.dx, closeTo(budget.left + 14, 1));
+      expect(howTo.dy, greaterThan(budget.bottom));
 
       // 画廊展示可见卡片比例，不展示 Launcher 格子外的透明边距。
       for (final entry in <String, double>{
@@ -89,13 +94,17 @@ void main() {
         'widget_gallery_budget': 1,
         'widget_gallery_net_worth': 1,
       }.entries) {
-        final size = tester.getSize(find.byKey(ValueKey<String>(entry.key)));
+        final card = tester.getSize(find.byKey(ValueKey<String>(entry.key)));
         expect(
-          size.width / size.height,
+          card.width / card.height,
           closeTo(entry.value, 0.02),
           reason: entry.key,
         );
       }
+
+      // 两列都落在统一页边距内，不会被固定像素宽度撑出右边缘。
+      final pageRight = size.width - 16;
+      expect(budget.right, lessThanOrEqualTo(pageRight + 0.01));
 
       expect(find.textContaining('长按桌面空白处'), findsOneWidget);
     });
