@@ -10,11 +10,12 @@ import 'src/widget_previews.dart';
 /// 3. 把 `sample-*.png` 拉回仓库并落到四个 drawable 变体目录，
 ///    状态确认图（未配置 / 无数据 / 正常）留在被忽略的 `build/widget-previews/`。
 ///
-/// 用法：`dart run scripts/widget_previews.dart`（需要一台已授权设备或模拟器）。
+/// 用法：`dart run scripts/widget_previews.dart`（仅一台设备）或
+/// `dart run scripts/widget_previews.dart <device-id>`（多设备时显式指定）。
 Future<void> main(List<String> args) async {
   final root = Directory.current;
   final adb = _adbPath();
-  final device = _onlyDevice(adb);
+  final device = _selectDevice(adb, args);
   stdout.writeln('设备：$device');
 
   final gradlew = Platform.isWindows ? 'gradlew.bat' : './gradlew';
@@ -85,6 +86,24 @@ String _adbPath() {
     if (candidate.existsSync()) return candidate.path;
   }
   return 'adb';
+}
+
+String _selectDevice(String adb, List<String> args) {
+  final requested = args.isEmpty ? null : args.first.trim();
+  if (requested != null && requested.isNotEmpty) {
+    final result = Process.runSync(adb, <String>['devices']);
+    final online = (result.stdout as String)
+        .split('\n')
+        .where((line) => line.contains('\tdevice'))
+        .map((line) => line.split('\t').first.trim())
+        .toSet();
+    if (!online.contains(requested)) {
+      stderr.writeln('设备 $requested 不在线；请检查 adb devices。');
+      exit(1);
+    }
+    return requested;
+  }
+  return _onlyDevice(adb);
 }
 
 String _onlyDevice(String adb) {

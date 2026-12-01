@@ -153,7 +153,7 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 - 应用内「我的 → 桌面小组件」页通过 `renderWidgetPreview` 请求原生把**真实 RemoteViews**渲染成位图，
   按模板真实比例展示；配置页传入 `widgetId`，原生用 `AppWidgetManager.getAppWidgetOptions` 的
   真实宽高渲染，因此预览与保存后的桌面同比例、同布局。
-- 16 张选择器 PNG 只渲染可见卡片本身（不包含格子透明边距），由真机渲染器产出：`dart run scripts/widget_previews.dart`（需要一台已授权设备）。
+- 16 张选择器 PNG 只渲染可见卡片本身（不包含格子透明边距），由真机渲染器产出：`dart run scripts/widget_previews.dart [<device-id>]`（需要一台已授权设备；多设备时显式指定）。
   改组件视觉后必须重跑，PNG 是构建产物，见 [known-limitations.md](known-limitations.md) L10。
 - API 35 以下的选择器 PNG 按系统语言限定符选图，应用内单独切换语言时，实际桌面跟随应用语言，
   但该层预览可能仍是系统语言。API 35+ 生成预览与应用内预览都走 `verifin.widget.locale`，不受此限。
