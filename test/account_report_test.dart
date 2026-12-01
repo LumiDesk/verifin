@@ -381,4 +381,32 @@ void main() {
     expect(find.text(fixture.tagLabel), findsWidgets);
     expect(find.byType(TransactionTile), findsOneWidget);
   });
+
+  testWidgets('深色主题下余额、图表与筛选行渲染不异常', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    final fixture = await _makeFixture();
+
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: fixture.controller,
+        child: zhMaterialApp(
+          theme: ThemeData.dark(),
+          home: AccountReportPage(account: fixture.account),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const Key('account_report_balance_card')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('account_report_balance_trend')),
+      findsOneWidget,
+    );
+  });
 }
