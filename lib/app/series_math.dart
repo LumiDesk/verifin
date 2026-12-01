@@ -55,29 +55,113 @@ int isoWeekNumber(DateTime date) {
 /// 当月每日余额:基线包含本月之前的全部历史流水,余额保留正负号。
 
 List<int> accountBalanceSeries(Account account, List<LedgerEntry> entries) {
-  final now = DateTime.now();
-  final days = DateUtils.getDaysInMonth(now.year, now.month);
-  final monthStart = DateTime(now.year, now.month);
-  var runningBalance = account.initialBalance;
-  final dailyDeltas = List<int>.filled(days, 0);
-  for (final entry in entries) {
-    final delta = accountDeltaForEntry(entry, account.id);
-    if (delta == 0) {
-      continue;
+  return accountBalanceWindowSeries(
+    account: account,
+    entries: entries,
+    window: monthWindowFor(DateTime.now()),
+    monthly: false,
+  ).values;
+}
+
+/// 一个账户在指定窗口内的余额曲线与期初/期末。
+///
+/// 日粒度时 [values] 是窗口内每天结束时的余额；月粒度时是每个自然月结束时的
+/// 余额，最后一桶以窗口末端截断。窗口开始前的流水只进 [openingBalance]，
+/// 窗口结束后的流水忽略；退款按到账日计入，待到账退款不计。
+class AccountBalanceWindowSeries {
+  const AccountBalanceWindowSeries({
+    required this.values,
+    required this.bucketEnds,
+    required this.openingBalance,
+    required this.closingBalance,
+    required this.monthly,
+  });
+
+  final List<int> values;
+  final List<DateTime> bucketEnds;
+  final int openingBalance;
+  final int closingBalance;
+  final bool monthly;
+}
+
+AccountBalanceWindowSeries accountBalanceWindowSeries({
+  required Account account,
+  required Iterable<LedgerEntry> entries,
+  required DateWindow window,
+  required bool monthly,
+}) {
+  final start = dateOnly(window.start);
+  final end = dateOnly(window.end);
+  var opening = account.initialBalance;
+  final deltas = <int>[];
+  final bucketEnds = <DateTime>[];
+
+  if (monthly) {
+    final monthCount =
+        (end.year - start.year) * 12 + end.month - start.month + 1;
+    final count = monthCount.clamp(0, 1200);
+    deltas.addAll(List<int>.filled(count, 0));
+    for (var i = 0; i < count; i += 1) {
+      final month = DateTime(start.year, start.month + i);
+      final monthEnd = DateTime(month.year, month.month + 1, 0);
+      bucketEnds.add(monthEnd.isAfter(end) ? end : monthEnd);
     }
-    final effectDate = accountEffectDate(entry);
-    if (effectDate.isBefore(monthStart)) {
-      runningBalance += delta;
-    } else if (effectDate.year == now.year && effectDate.month == now.month) {
-      dailyDeltas[effectDate.day - 1] += delta;
+    for (final entry in entries) {
+      final delta = accountDeltaForEntry(entry, account.id);
+      if (delta == 0) {
+        continue;
+      }
+      final effect = dateOnly(accountEffectDate(entry));
+      if (effect.isBefore(start)) {
+        opening += delta;
+        continue;
+      }
+      if (effect.isAfter(end)) {
+        continue;
+      }
+      final index =
+          (effect.year - start.year) * 12 + effect.month - start.month;
+      if (index >= 0 && index < deltas.length) {
+        deltas[index] += delta;
+      }
+    }
+  } else {
+    final days = window.days;
+    deltas.addAll(List<int>.filled(days.length, 0));
+    bucketEnds.addAll(days);
+    for (final entry in entries) {
+      final delta = accountDeltaForEntry(entry, account.id);
+      if (delta == 0) {
+        continue;
+      }
+      final effect = dateOnly(accountEffectDate(entry));
+      if (effect.isBefore(start)) {
+        opening += delta;
+        continue;
+      }
+      if (effect.isAfter(end)) {
+        continue;
+      }
+      final index = calendarDaysBetween(start, effect);
+      if (index >= 0 && index < deltas.length) {
+        deltas[index] += delta;
+      }
     }
   }
-  final values = List<int>.filled(days, 0);
-  for (var i = 0; i < days; i += 1) {
-    runningBalance += dailyDeltas[i];
-    values[i] = runningBalance;
+
+  var running = opening;
+  final values = List<int>.filled(deltas.length, 0);
+  for (var i = 0; i < deltas.length; i += 1) {
+    running += deltas[i];
+    values[i] = running;
   }
-  return values;
+  return AccountBalanceWindowSeries(
+    values: values,
+    bucketEnds: bucketEnds,
+    openingBalance: opening,
+    closingBalance: running,
+    monthly: monthly,
+  );
 }
 
 /// 今年逐月月末余额:基线包含往年全部流水,余额保留正负号。
@@ -206,6 +290,35 @@ List<String> balanceAxisLabels(
 /// 年视图的 12 个月份标签；图表适配层按 x 值等距分布。
 List<String> yearMonthAxisLabels() {
   return List<String>.generate(12, (index) => '${index + 1}');
+}
+
+/// 月粒度余额/趋势的横轴标签：单年只写月份，跨年补两位年份。
+///
+/// 点数超过 [maxLabels] 时按固定间隔留空，避免几十个月的标签挤成一团；
+/// 首尾始终保留。空标签位由图表适配层跳过绘制。
+List<String> sparseMonthAxisLabels(
+  List<DateTime> bucketEnds, {
+  int maxLabels = 7,
+}) {
+  assert(maxLabels > 0);
+  if (bucketEnds.isEmpty) {
+    return const <String>[];
+  }
+  final singleYear = bucketEnds.every(
+    (date) => date.year == bucketEnds.first.year,
+  );
+  final step = bucketEnds.length <= maxLabels
+      ? 1
+      : (bucketEnds.length / maxLabels).ceil();
+  return <String>[
+    for (var i = 0; i < bucketEnds.length; i += 1)
+      if (i == 0 || i == bucketEnds.length - 1 || i % step == 0)
+        singleYear
+            ? '${bucketEnds[i].month}'
+            : '${twoDigitYear(bucketEnds[i].year)}.${bucketEnds[i].month}'
+      else
+        '',
+  ];
 }
 
 /// 账本里最早的记账日（无交易返回 `null`）。期间选择器用它作为可选范围的下界：
