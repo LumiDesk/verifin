@@ -4,17 +4,18 @@ import 'src/widget_previews.dart';
 
 /// 重导出选择器预览 PNG。
 ///
-/// 预览图由**真机渲染器**产出（同一套 Glance 组合），因此改组件视觉后必须重跑：
+/// 预览图由**真机渲染器**产出（同一套 RemoteViews 布局），因此改组件视觉后必须重跑：
 /// 1. 构建 debug 包与仪器测试包（`github` flavor）；
-/// 2. 安装到设备并运行 `WidgetGlanceInstrumentationTest`；
+/// 2. 安装到设备并运行 `WidgetRemoteViewsInstrumentationTest`；
 /// 3. 把 `sample-*.png` 拉回仓库并落到四个 drawable 变体目录，
 ///    状态确认图（未配置 / 无数据 / 正常）留在被忽略的 `build/widget-previews/`。
 ///
-/// 用法：`dart run scripts/widget_previews.dart`（需要一台已授权设备或模拟器）。
+/// 用法：`dart run scripts/widget_previews.dart`（仅一台设备）或
+/// `dart run scripts/widget_previews.dart <device-id>`（多设备时显式指定）。
 Future<void> main(List<String> args) async {
   final root = Directory.current;
   final adb = _adbPath();
-  final device = _onlyDevice(adb);
+  final device = _selectDevice(adb, args);
   stdout.writeln('设备：$device');
 
   final gradlew = Platform.isWindows ? 'gradlew.bat' : './gradlew';
@@ -45,7 +46,7 @@ Future<void> main(List<String> args) async {
     '-w',
     '-e',
     'class',
-    'top.talyra42.verifin.WidgetGlanceInstrumentationTest',
+    'top.talyra42.verifin.WidgetRemoteViewsInstrumentationTest',
     'top.talyra42.verifin.test/androidx.test.runner.AndroidJUnitRunner',
   ]);
 
@@ -87,6 +88,24 @@ String _adbPath() {
   return 'adb';
 }
 
+String _selectDevice(String adb, List<String> args) {
+  final requested = args.isEmpty ? null : args.first.trim();
+  if (requested != null && requested.isNotEmpty) {
+    final result = Process.runSync(adb, <String>['devices']);
+    final online = (result.stdout as String)
+        .split('\n')
+        .where((line) => line.contains('\tdevice'))
+        .map((line) => line.split('\t').first.trim())
+        .toSet();
+    if (!online.contains(requested)) {
+      stderr.writeln('设备 $requested 不在线；请检查 adb devices。');
+      exit(1);
+    }
+    return requested;
+  }
+  return _onlyDevice(adb);
+}
+
 String _onlyDevice(String adb) {
   final result = Process.runSync(adb, <String>['devices']);
   final devices = (result.stdout as String)
@@ -117,9 +136,13 @@ List<File> _findApks(Directory root) {
       .whereType<File>()
       .where((file) => file.path.endsWith('.apk'))
       .toList(growable: false);
-  final app = apks.where((file) => file.path.contains('github'));
+  // 只安装 debug 主包与 debug 仪器测试包：仓库里可能同时存在历史 release APK，
+  // 在 x86 模拟器上安装 arm64 release 会直接失败。
+  final app = apks.where(
+    (file) => file.path.contains('github') && file.path.contains('debug'),
+  );
   if (app.isEmpty) {
-    stderr.writeln('没有找到 github flavor 的 APK。');
+    stderr.writeln('没有找到 github flavor 的 debug APK。');
     exit(1);
   }
   return app.toList(growable: false);

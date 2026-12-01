@@ -39,13 +39,14 @@ void main() {
     expect(WidgetAppearance.fromKey('sepia'), WidgetAppearance.system);
   });
 
-  test('曲线窗口固定 30 个日历日', () {
+  test('净资产曲线固定 30 天，趋势最大范围 90 天', () {
     expect(widgetChartDays, 30);
+    expect(widgetTrendMaxDays, 90);
   });
 
   test('投影快照版本与原生渲染层一致', () {
     final kotlin = File(
-      'android/app/src/main/kotlin/top/talyra42/verifin/VeriFinWidget.kt',
+      'android/app/src/main/kotlin/top/talyra42/verifin/widget/WidgetContract.kt',
     ).readAsStringSync();
     expect(
       kotlin,

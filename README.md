@@ -71,7 +71,7 @@ Veri Fin 是一款仅面向 Android 的个人记账应用。没有账号、没�
 | 数据 | SQLite（`sqflite`）、SharedPreferences、分层数据库迁移 |
 | 备份与安全 | AES-GCM + PBKDF2、流式 ZIP、WebDAV、Android SAF |
 | AI | OpenAI 兼容端点、原生 Tool Calls、图片输入 |
-| Android 集成 | Jetpack Glance 小组件、本地通知、快捷磁贴、MethodChannel |
+| Android 集成 | 原生 RemoteViews 小组件、本地通知、快捷磁贴、MethodChannel |
 
 ## 下载
 

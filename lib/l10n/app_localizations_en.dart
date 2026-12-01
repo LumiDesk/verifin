@@ -4190,6 +4190,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetPreview => 'Preview';
 
   @override
+  String get widgetConfigCancelHint =>
+      'Canceling won\'t add a widget or save changes';
+
+  @override
+  String get widgetReloadBooks => 'Reload books';
+
+  @override
+  String get widgetSurface => 'Background';
+
+  @override
+  String get widgetSurfaceDefault => 'Default';
+
+  @override
+  String get widgetSurfaceSoft => 'Soft';
+
+  @override
+  String get widgetOpacity => 'Opacity';
+
+  @override
+  String get widgetOpacityFull => '100%';
+
+  @override
+  String get widgetOpacityLight => '85%';
+
+  @override
+  String get widgetOpacityVeil => '70%';
+
+  @override
+  String get widgetAccent => 'Accent';
+
+  @override
+  String get widgetAccentRoyal => 'Royal blue';
+
+  @override
+  String get widgetAccentMint => 'Mint';
+
+  @override
+  String get widgetAccentAmber => 'Amber';
+
+  @override
+  String get widgetAccentIndigo => 'Indigo';
+
+  @override
+  String get widgetHideAmounts => 'Hide amounts';
+
+  @override
+  String get widgetHideAmountsDesc =>
+      'Show •••• instead of amounts and hide charts';
+
+  @override
+  String get widgetTrendPeriod => 'Range';
+
+  @override
+  String get widgetTrend7 => 'Last 7 days';
+
+  @override
+  String get widgetTrend30 => 'Last 30 days';
+
+  @override
+  String get widgetTrend90 => 'Last 90 days';
+
+  @override
+  String get widgetBudgetMetric => 'Show';
+
+  @override
+  String get widgetBudgetRemaining => 'Remaining budget';
+
+  @override
+  String get widgetBudgetUsed => 'Budget used';
+
+  @override
   String get reminderNotifBody => 'Don\'t forget to record today\'s spending!';
 
   @override

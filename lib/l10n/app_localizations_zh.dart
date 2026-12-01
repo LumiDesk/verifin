@@ -4075,6 +4075,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetPreview => '预览';
 
   @override
+  String get widgetConfigCancelHint => '取消不会添加组件，也不会保存修改';
+
+  @override
+  String get widgetReloadBooks => '重新读取账本';
+
+  @override
+  String get widgetSurface => '背景';
+
+  @override
+  String get widgetSurfaceDefault => '默认';
+
+  @override
+  String get widgetSurfaceSoft => '柔和';
+
+  @override
+  String get widgetOpacity => '不透明度';
+
+  @override
+  String get widgetOpacityFull => '100%';
+
+  @override
+  String get widgetOpacityLight => '85%';
+
+  @override
+  String get widgetOpacityVeil => '70%';
+
+  @override
+  String get widgetAccent => '强调色';
+
+  @override
+  String get widgetAccentRoyal => '皇家蓝';
+
+  @override
+  String get widgetAccentMint => '薄荷';
+
+  @override
+  String get widgetAccentAmber => '琥珀';
+
+  @override
+  String get widgetAccentIndigo => '靛蓝';
+
+  @override
+  String get widgetHideAmounts => '隐藏金额';
+
+  @override
+  String get widgetHideAmountsDesc => '桌面用 •••• 代替金额，并隐藏图表';
+
+  @override
+  String get widgetTrendPeriod => '统计范围';
+
+  @override
+  String get widgetTrend7 => '近 7 日';
+
+  @override
+  String get widgetTrend30 => '近 30 日';
+
+  @override
+  String get widgetTrend90 => '近 90 日';
+
+  @override
+  String get widgetBudgetMetric => '显示内容';
+
+  @override
+  String get widgetBudgetRemaining => '剩余预算';
+
+  @override
+  String get widgetBudgetUsed => '已用预算';
+
+  @override
   String get reminderNotifBody => '别忘了记录今天的收支～';
 
   @override

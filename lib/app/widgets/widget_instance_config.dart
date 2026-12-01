@@ -1,25 +1,40 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
-import 'package:home_widget/home_widget.dart';
-
+import '../platform_bridge.dart';
 import 'widget_catalog.dart';
 
-/// home_widget 共享存储中与小组件相关的键。全部是**设备本地**数据，不进备份。
+/// 桌面组件共享存储中与小组件相关的键。数据只在本设备，不进备份。
 const String widgetSnapshotsKey = 'verifin.widget.snapshots';
 const String widgetBooksKey = 'verifin.widget.books';
 const String widgetLocaleKey = 'verifin.widget.locale';
 const String widgetConfigPrefix = 'verifin.widget.config.';
 
-/// 单个桌面实例的配置：账本必选，外观可选（默认跟随系统）。
+/// 单个桌面实例的配置：账本必选；外观、背景、不透明度、强调色与隐藏金额可选。
 ///
-/// 实例配置按 Android `appWidgetId` 隔离，只存在设备原生共享存储中；备份、导出与
-/// 换机都不会带走它，删除实例时由原生 Receiver 清理。
+/// `v` 为后续样式/指标配置预留；旧版没有该字段时按 v1 读取。配置按 Android
+/// `appWidgetId` 隔离，删除实例时由原生 Receiver 清理，不进备份。
 class WidgetInstanceConfig {
-  const WidgetInstanceConfig({required this.bookId, required this.appearance});
+  const WidgetInstanceConfig({
+    required this.bookId,
+    required this.appearance,
+    this.surface = WidgetSurfaceStyle.defaultSurface,
+    this.opacity = WidgetOpacity.full,
+    this.accent = WidgetAccent.royal,
+    this.hideAmounts = false,
+    this.trendDays = WidgetTrendPeriod.days30,
+    this.budgetMetric = WidgetBudgetMetric.remaining,
+  });
+
+  static const int schemaVersion = 1;
 
   final String bookId;
   final WidgetAppearance appearance;
+  final WidgetSurfaceStyle surface;
+  final WidgetOpacity opacity;
+  final WidgetAccent accent;
+  final bool hideAmounts;
+  final WidgetTrendPeriod trendDays;
+  final WidgetBudgetMetric budgetMetric;
 
   static WidgetInstanceConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -28,41 +43,62 @@ class WidgetInstanceConfig {
       if (decoded is! Map) return null;
       final bookId = decoded['bookId'];
       if (bookId is! String || bookId.isEmpty) return null;
+      final appearance = decoded['appearance'];
       return WidgetInstanceConfig(
         bookId: bookId,
-        appearance: WidgetAppearance.fromKey(decoded['appearance'] as String?),
+        appearance: appearance is String
+            ? WidgetAppearance.fromKey(appearance)
+            : WidgetAppearance.fallback,
+        surface: WidgetSurfaceStyle.fromKey(decoded['surface'] as String?),
+        opacity: WidgetOpacity.fromValue(decoded['opacity'] as int?),
+        accent: WidgetAccent.fromKey(decoded['accent'] as String?),
+        hideAmounts: decoded['hideAmounts'] == true,
+        trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
+        budgetMetric: WidgetBudgetMetric.fromKey(
+          decoded['budgetMetric'] as String?,
+        ),
       );
-    } on FormatException {
+    } on Object {
+      // 共享存储可能被旧版本/手工修改成任意形状；解析失败一律当作未配置。
       return null;
     }
   }
 
   String encode() => jsonEncode(<String, Object?>{
+    'v': schemaVersion,
     'bookId': bookId,
     'appearance': appearance.key,
+    'surface': surface.key,
+    'opacity': opacity.value,
+    'accent': accent.key,
+    'hideAmounts': hideAmounts,
+    'trendDays': trendDays.days,
+    'budgetMetric': budgetMetric.key,
   });
 }
 
 /// 读取可用账本（`id` → 名称），供配置页选择；应用尚未推送过数据时为空。
 Future<Map<String, String>> readWidgetBooks() async {
-  final raw = await HomeWidget.getWidgetData<String>(
-    widgetBooksKey,
-    defaultValue: '[]',
-  );
-  final books = <String, String>{};
-  for (final book in (jsonDecode(raw ?? '[]') as List).whereType<Map>()) {
-    final id = book['id'];
-    if (id is String && id.isNotEmpty) {
-      books[id] = book['name']?.toString() ?? '';
+  final raw = await AppWidgetBridge.readWidgetBooks();
+  if (raw == null || raw.isEmpty) return <String, String>{};
+  try {
+    final books = <String, String>{};
+    for (final book in (jsonDecode(raw) as List).whereType<Map>()) {
+      final id = book['id'];
+      if (id is String && id.isNotEmpty) {
+        books[id] = book['name']?.toString() ?? '';
+      }
     }
+    return books;
+  } on Object {
+    return <String, String>{};
   }
-  return books;
 }
 
 /// 读取某个实例已保存的配置；未配置（或配置不可解析）返回 `null`。
 Future<WidgetInstanceConfig?> readWidgetInstanceConfig(int widgetId) async =>
     WidgetInstanceConfig.decode(
-      await HomeWidget.getWidgetData<String>('$widgetConfigPrefix$widgetId'),
+      await AppWidgetBridge.readWidgetConfig(widgetId),
     );
 
 /// 一次配置会话只服务一个桌面实例，**不构造 Controller、不读数据库**。
@@ -72,6 +108,8 @@ class WidgetSetupSession {
     required this.template,
     required this.books,
     required this.config,
+    required this.widthDp,
+    required this.heightDp,
   });
 
   final int widgetId;
@@ -83,19 +121,16 @@ class WidgetSetupSession {
   /// 已保存的配置；`null` 表示这个实例还没配置过。
   final WidgetInstanceConfig? config;
 
-  static const MethodChannel _channel = MethodChannel('verifin/app');
+  /// 该实例在 launcher 上的真实落格尺寸（配置页预览与桌面同比例）。
+  final int widthDp;
+  final int heightDp;
 
   static Future<WidgetSetupSession> load() async {
-    final widgetId = int.tryParse(
-      await HomeWidget.initiallyLaunchedFromHomeWidgetConfigure() ?? '',
-    );
+    final widgetId = await AppWidgetBridge.widgetConfigurationId();
     if (widgetId == null || widgetId <= 0) {
       throw StateError('Invalid widget instance');
     }
-    final info = await _channel.invokeMapMethod<String, Object?>(
-      'widgetConfigurationInfo',
-      <String, Object?>{'widgetId': widgetId},
-    );
+    final info = await AppWidgetBridge.widgetConfigurationInfo(widgetId);
     if (info == null) throw StateError('Widget metadata unavailable');
     final template = WidgetTemplate.fromKey(info['template'] as String?);
     if (template == null) throw StateError('Unknown widget template');
@@ -104,6 +139,14 @@ class WidgetSetupSession {
       template: template,
       books: await readWidgetBooks(),
       config: await readWidgetInstanceConfig(widgetId),
+      widthDp: (info['widthDp'] as int? ?? template.defaultWidthDp).clamp(
+        100,
+        600,
+      ),
+      heightDp: (info['heightDp'] as int? ?? template.defaultHeightDp).clamp(
+        56,
+        400,
+      ),
     );
   }
 
@@ -113,18 +156,14 @@ class WidgetSetupSession {
     if (!books.containsKey(config.bookId)) {
       throw StateError('Invalid widget book');
     }
-    final key = '$widgetConfigPrefix$widgetId';
     final encoded = config.encode();
-    if (await HomeWidget.saveWidgetData<String>(key, encoded) != true) {
+    if (!await AppWidgetBridge.writeWidgetConfig(widgetId, encoded)) {
       throw StateError('Widget preference write failed');
     }
-    if (await HomeWidget.getWidgetData<String>(key) != encoded) {
+    if (await AppWidgetBridge.readWidgetConfig(widgetId) != encoded) {
       throw StateError('Widget preference verification failed');
     }
-    await _channel.invokeMethod<void>(
-      'refreshWidgetInstance',
-      <String, Object?>{'widgetId': widgetId},
-    );
-    await HomeWidget.finishHomeWidgetConfigure();
+    await AppWidgetBridge.refreshWidgetInstance(widgetId);
+    await AppWidgetBridge.finishWidgetConfiguration();
   }
 }

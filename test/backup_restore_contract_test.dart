@@ -41,7 +41,14 @@ void main() {
   test('Dart 侧调用的每个原生方法都在 MainActivity 分发', () {
     final methods = channelMethodsCalledFromDart();
     expect(methods, isNotEmpty);
+    // Widget 方法统一交给 WidgetBridge，不必在 when 里逐条列出。
+    final widgetMethods =
+        RegExp(
+          r'WIDGET_BRIDGE_METHODS = setOf\(([\s\S]*?)\)',
+        ).firstMatch(mainActivity)?.group(1) ??
+        '';
     for (final method in methods) {
+      if (widgetMethods.contains('"$method"')) continue;
       expect(
         mainActivity,
         contains('"$method" ->'),

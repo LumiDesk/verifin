@@ -13,7 +13,6 @@ import 'package:verifin/pages/app_lock_page.dart';
 import 'support/test_harness.dart';
 
 void main() {
-  const homeWidget = MethodChannel('home_widget');
   const app = MethodChannel('verifin/app');
   const booksJson = '[{"id":"book-1","name":"个人"},{"id":"book-2","name":"旅行"}]';
 
@@ -21,50 +20,49 @@ void main() {
   final saved = <String, String>{};
   var bookReads = 0;
 
-  void mockChannels({String books = booksJson, String? config}) {
+  void mockChannels({
+    String books = booksJson,
+    String? booksAfterRetry,
+    String? config,
+    String template = 'net_worth',
+  }) {
     calls.clear();
     saved.clear();
     bookReads = 0;
-    if (config != null) saved['${widgetConfigPrefix}42'] = config;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          switch (call.method) {
-            case 'initiallyLaunchedFromHomeWidgetConfigure':
-              return '42';
-            case 'getWidgetData':
-              final key = (call.arguments as Map)['id'] as String;
-              if (key == widgetBooksKey) {
-                bookReads += 1;
-                return books;
-              }
-              return saved[key];
-            case 'saveWidgetData':
-              final args = call.arguments as Map;
-              saved[args['id'] as String] = args['data'] as String;
-              calls.add('save');
-              return true;
-            case 'finishHomeWidgetConfigure':
-              calls.add('finish');
-              return null;
-          }
-          return null;
-        });
+    var stored = config;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
-          if (call.method == 'widgetConfigurationInfo') {
-            return <String, Object?>{
-              'template': 'net_worth',
-              'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
-            };
+          switch (call.method) {
+            case 'widgetConfigurationId':
+              return 42;
+            case 'widgetConfigurationInfo':
+              return <String, Object?>{
+                'widgetId': 42,
+                'template': template,
+                'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
+                'widthDp': 130,
+                'heightDp': 220,
+              };
+            case 'readWidgetBooks':
+              bookReads += 1;
+              return bookReads > 1 && booksAfterRetry != null
+                  ? booksAfterRetry
+                  : books;
+            case 'readWidgetConfig':
+              return stored;
+            case 'writeWidgetConfig':
+              stored = (call.arguments as Map)['config'] as String;
+              saved['${widgetConfigPrefix}42'] = stored!;
+              return true;
+            case 'readWidgetLocale':
+              return 'zh';
           }
           return null;
         });
   }
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, null);
   });
@@ -86,6 +84,14 @@ void main() {
       tester.widget<NativeWidgetPreview>(
         find.byKey(const Key('widget_draft_preview')),
       );
+
+  testWidgets('语言偏好为空时按系统语言启动，不触发 Locale 断言', (tester) async {
+    mockChannels();
+    await tester.pumpWidget(const WidgetConfigurationApp(locale: ''));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(WidgetConfigurationPage), findsOneWidget);
+  });
 
   testWidgets('未选账本时保存禁用，外观默认跟随系统且预览走样例态', (tester) async {
     mockChannels();
@@ -114,11 +120,38 @@ void main() {
     expect(draftPreview(tester).sample, isFalse);
     expect(draftPreview(tester).bookId, 'book-2');
 
+    await tester.ensureVisible(find.byKey(const Key('widget_appearance')));
     await tester.tap(find.byKey(const Key('widget_appearance')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('深色').last);
     await tester.pumpAndSettle();
     expect(draftPreview(tester).appearance, WidgetAppearance.dark);
+
+    await tester.ensureVisible(find.byKey(const Key('widget_surface')));
+    await tester.tap(find.byKey(const Key('widget_surface')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('柔和').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).surface, 'soft');
+
+    await tester.ensureVisible(find.byKey(const Key('widget_opacity')));
+    await tester.tap(find.byKey(const Key('widget_opacity')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('85%').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).opacity, 85);
+
+    await tester.ensureVisible(find.byKey(const Key('widget_accent')));
+    await tester.tap(find.byKey(const Key('widget_accent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('薄荷').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).accent, 'mint');
+
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.tap(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).hideAmounts, isTrue);
 
     await tester.tap(find.byKey(const Key('widget_save')));
     // 保存成功后由原生关闭本页；测试里没有原生，页面停在「保存中」
@@ -126,11 +159,130 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(jsonDecode(saved['${widgetConfigPrefix}42']!), <String, Object?>{
+      'v': 1,
       'bookId': 'book-2',
       'appearance': 'dark',
+      'surface': 'soft',
+      'opacity': 85,
+      'accent': 'mint',
+      'hideAmounts': true,
+      'trendDays': 30,
+      'budgetMetric': 'remaining',
     });
     expect(calls, contains('app:refreshWidgetInstance'));
-    expect(calls, contains('finish'));
+    expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  testWidgets('预算模板可选剩余/已用并同步预览', (tester) async {
+    mockChannels(template: 'budget');
+    await pumpPage(tester);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_budget_metric')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已用预算').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).budgetMetric, 'used');
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['budgetMetric'], 'used');
+  });
+
+  testWidgets('首次添加时账本为空，重读或回到前台后自动解锁配置', (tester) async {
+    mockChannels(books: '[]', booksAfterRetry: booksJson);
+    await pumpPage(tester);
+
+    expect(find.byKey(const Key('widget_open_app')), findsOneWidget);
+    expect(find.byKey(const Key('widget_save')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('widget_reload_books')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_book')), findsOneWidget);
+    expect(find.byKey(const Key('widget_save')), findsOneWidget);
+    expect(bookReads, 2);
+  });
+
+  testWidgets('首次添加后从主应用回到配置页会重新读取账本', (tester) async {
+    mockChannels(books: '[]', booksAfterRetry: booksJson);
+    await pumpPage(tester);
+    expect(find.byKey(const Key('widget_open_app')), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_book')), findsOneWidget);
+    expect(bookReads, 2);
+  });
+
+  testWidgets('趋势模板可选 7/30/90 天并随保存写入', (tester) async {
+    mockChannels(template: 'trend');
+    await pumpPage(tester);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_trend_period')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('近 7 日').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).trendDays, 7);
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['trendDays'], 7);
+  });
+
+  testWidgets('360dp 下样式设置不溢出且保存按钮固定可见', (tester) async {
+    mockChannels();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('widget_save')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_hide_amounts')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360dp + 2 倍字体下配置页不溢出', (tester) async {
+    mockChannels();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpPage(tester);
+
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('读取已保存配置时回填账本与外观', (tester) async {
@@ -161,8 +313,8 @@ void main() {
 
   testWidgets('页面失败态不谎报可保存', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          if (call.method == 'initiallyLaunchedFromHomeWidgetConfigure') {
+        .setMockMethodCallHandler(app, (call) async {
+          if (call.method == 'widgetConfigurationId') {
             return null;
           }
           return null;

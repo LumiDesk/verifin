@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:home_widget/home_widget.dart';
 
 import '../app/app_theme.dart';
 import '../app/app_lock.dart';
@@ -61,9 +60,10 @@ Future<void> runWidgetConfiguration() async {
   String? locale;
   try {
     // 语言只是显示偏好：拿不到就跟随系统，不阻塞配置页。
-    locale = await HomeWidget.getWidgetData<String>(
-      widgetLocaleKey,
-    ).timeout(const Duration(seconds: 3));
+    final value = await AppWidgetBridge.readWidgetLocale().timeout(
+      const Duration(seconds: 3),
+    );
+    locale = value == null || value.trim().isEmpty ? null : value.trim();
   } on Object catch (error, stackTrace) {
     logger?.error(
       'Widget configuration locale unavailable',
@@ -149,23 +149,27 @@ class _WidgetConfigurationAppState extends State<WidgetConfigurationApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    locale: widget.locale == null
+  Widget build(BuildContext context) {
+    final rawLocale = widget.locale?.trim();
+    final language = rawLocale == null || rawLocale.isEmpty
         ? null
-        : Locale(widget.locale!.split('_').first),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: buildVeriFinTheme(Brightness.light),
-    darkTheme: buildVeriFinTheme(Brightness.dark),
-    themeMode: ThemeMode.system,
-    builder: (context, child) =>
-        VeriFeedbackHost(controller: _feedback, child: child!),
-    home: _WidgetConfigurationLockGate(
-      appLock: widget.appLock,
-      child: WidgetConfigurationPage(logger: widget.logger),
-    ),
-  );
+        : rawLocale.split('_').first;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: language == null ? null : Locale(language),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: buildVeriFinTheme(Brightness.light),
+      darkTheme: buildVeriFinTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      builder: (context, child) =>
+          VeriFeedbackHost(controller: _feedback, child: child!),
+      home: _WidgetConfigurationLockGate(
+        appLock: widget.appLock,
+        child: WidgetConfigurationPage(logger: widget.logger),
+      ),
+    );
+  }
 }
 
 class _WidgetConfigurationLockGate extends StatefulWidget {
@@ -208,16 +212,40 @@ class WidgetConfigurationPage extends StatefulWidget {
       _WidgetConfigurationPageState();
 }
 
-class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
+class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
+    with WidgetsBindingObserver {
   WidgetSetupSession? _session;
   String _bookId = '';
   WidgetAppearance _appearance = WidgetAppearance.fallback;
+  WidgetSurfaceStyle _surface = WidgetSurfaceStyle.defaultSurface;
+  WidgetOpacity _opacity = WidgetOpacity.full;
+  WidgetAccent _accent = WidgetAccent.royal;
+  bool _hideAmounts = false;
+  WidgetTrendPeriod _trendDays = WidgetTrendPeriod.days30;
+  WidgetBudgetMetric _budgetMetric = WidgetBudgetMetric.remaining;
   bool _loading = true, _failed = false, _saving = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _saving) return;
+    // 首次添加时配置页可能比主应用更早启动，账本列表还是空的。用户点「打开应用」
+    // 创建完账本返回后，必须自动重读，否则只能取消重加。
+    if (_failed || (_session?.books.isEmpty ?? true)) {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
@@ -226,8 +254,14 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
       if (!mounted) return;
       setState(() {
         _session = session;
+        _failed = false;
         _bookId = session.config?.bookId ?? '';
         _appearance = session.config?.appearance ?? WidgetAppearance.fallback;
+        _surface = session.config?.surface ?? WidgetSurfaceStyle.defaultSurface;
+        _opacity = session.config?.opacity ?? WidgetOpacity.full;
+        _accent = session.config?.accent ?? WidgetAccent.royal;
+        _hideAmounts = session.config?.hideAmounts ?? false;
+        _trendDays = session.config?.trendDays ?? WidgetTrendPeriod.days30;
         _loading = false;
       });
     } on Object catch (error) {
@@ -250,9 +284,18 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
     setState(() => _saving = true);
     try {
       await session.save(
-        WidgetInstanceConfig(bookId: _bookId, appearance: _appearance),
+        WidgetInstanceConfig(
+          bookId: _bookId,
+          appearance: _appearance,
+          surface: _surface,
+          opacity: _opacity,
+          accent: _accent,
+          hideAmounts: _hideAmounts,
+          trendDays: _trendDays,
+          budgetMetric: _budgetMetric,
+        ),
       );
-      // 成功时由原生 finishHomeWidgetConfigure 关闭本页。
+      // 成功时由原生 finishWidgetConfiguration 关闭本页。
     } on Object catch (error) {
       widget.logger?.error(
         'Widget configuration save failed',
@@ -297,86 +340,262 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
       child: Scaffold(
         body: SafeArea(
           child: VeriPage(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
+            child: Column(
               children: <Widget>[
-                VeriHeader(
-                  title: l.widgetConfigTitle,
-                  subtitle: session?.template.name(l),
-                  showBack: true,
-                  onBack: _saving ? () {} : () => SystemNavigator.pop(),
-                ),
-                if (_loading)
-                  const Center(child: CircularProgressIndicator())
-                else if (_failed || session == null)
-                  Text(l.widgetConfigurationFailed)
-                else if (session.books.isEmpty)
-                  _EmptyLedgerNotice(
-                    onOpenApp: () => unawaited(AppWidgetBridge.openApp()),
-                  )
-                else ...<Widget>[
-                  _WidgetDraftPreview(
-                    template: session.template,
-                    bookId: _bookId,
-                    appearance: _appearance,
-                  ),
-                  const SizedBox(height: 20),
-                  VeriCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Column(
-                      children: <Widget>[
-                        SettingsRow(
-                          key: const Key('widget_book'),
-                          icon: Icons.account_balance_wallet_outlined,
-                          title: l.widgetBook,
-                          trailing: _bookId.isEmpty
-                              ? l.widgetBookPlaceholder
-                              : session.books[_bookId] ?? _bookId,
-                          onTap: _saving ? null : () => _pickBook(session),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                    children: <Widget>[
+                      VeriHeader(
+                        title: l.widgetConfigTitle,
+                        subtitle: session?.template.name(l),
+                        showBack: true,
+                        onBack: _saving ? () {} : () => SystemNavigator.pop(),
+                      ),
+                      if (_loading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (_failed || session == null)
+                        Text(l.widgetConfigurationFailed)
+                      else if (session.books.isEmpty)
+                        _EmptyLedgerNotice(
+                          onOpenApp: () => unawaited(AppWidgetBridge.openApp()),
+                          onReload: () => unawaited(_load()),
+                        )
+                      else ...<Widget>[
+                        _WidgetDraftPreview(
+                          template: session.template,
+                          widgetId: session.widgetId,
+                          widthDp: session.widthDp,
+                          heightDp: session.heightDp,
+                          bookId: _bookId,
+                          appearance: _appearance,
+                          surface: _surface,
+                          opacity: _opacity,
+                          accent: _accent,
+                          hideAmounts: _hideAmounts,
+                          trendDays: _trendDays,
+                          budgetMetric: _budgetMetric,
                         ),
-                        const Divider(height: 1),
-                        AnchoredMenuChoice<WidgetAppearance>(
-                          values: WidgetAppearance.values,
-                          selected: _appearance,
-                          idOf: (value) => 'widget_appearance_${value.key}',
-                          labelOf: (value) => value.label(l),
-                          iconOf: (value) => switch (value) {
-                            WidgetAppearance.system => Icons.brightness_auto,
-                            WidgetAppearance.light => Icons.light_mode_outlined,
-                            WidgetAppearance.dark => Icons.dark_mode_outlined,
-                          },
-                          onSelected: _saving
-                              ? (_) {}
-                              : (value) => setState(() => _appearance = value),
-                          semanticLabel: l.widgetAppearance,
-                          builder: (context, openMenu, menuOpen) => SettingsRow(
-                            key: const Key('widget_appearance'),
-                            icon: Icons.dark_mode_outlined,
-                            title: l.widgetAppearance,
-                            trailing: _appearance.label(l),
-                            trailingIcon: Icons.expand_more,
-                            onTap: _saving ? null : openMenu,
+                        const SizedBox(height: 20),
+                        VeriCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
                           ),
+                          child: Column(
+                            children: <Widget>[
+                              SettingsRow(
+                                key: const Key('widget_book'),
+                                icon: Icons.account_balance_wallet_outlined,
+                                title: l.widgetBook,
+                                trailing: _bookId.isEmpty
+                                    ? l.widgetBookPlaceholder
+                                    : session.books[_bookId] ?? _bookId,
+                                onTap: _saving
+                                    ? null
+                                    : () => _pickBook(session),
+                              ),
+                              const Divider(height: 1),
+                              AnchoredMenuChoice<WidgetAppearance>(
+                                values: WidgetAppearance.values,
+                                selected: _appearance,
+                                idOf: (value) =>
+                                    'widget_appearance_${value.key}',
+                                labelOf: (value) => value.label(l),
+                                iconOf: (value) => switch (value) {
+                                  WidgetAppearance.system =>
+                                    Icons.brightness_auto,
+                                  WidgetAppearance.light =>
+                                    Icons.light_mode_outlined,
+                                  WidgetAppearance.dark =>
+                                    Icons.dark_mode_outlined,
+                                },
+                                onSelected: _saving
+                                    ? (_) {}
+                                    : (value) =>
+                                          setState(() => _appearance = value),
+                                semanticLabel: l.widgetAppearance,
+                                builder: (context, openMenu, menuOpen) =>
+                                    SettingsRow(
+                                      key: const Key('widget_appearance'),
+                                      icon: Icons.dark_mode_outlined,
+                                      title: l.widgetAppearance,
+                                      trailing: _appearance.label(l),
+                                      trailingIcon: Icons.expand_more,
+                                      onTap: _saving ? null : openMenu,
+                                    ),
+                              ),
+                              const Divider(height: 1),
+                              AnchoredMenuChoice<WidgetSurfaceStyle>(
+                                values: WidgetSurfaceStyle.values,
+                                selected: _surface,
+                                idOf: (value) => 'widget_surface_${value.key}',
+                                labelOf: (value) => value.label(l),
+                                onSelected: _saving
+                                    ? (_) {}
+                                    : (value) =>
+                                          setState(() => _surface = value),
+                                semanticLabel: l.widgetSurface,
+                                builder: (context, openMenu, menuOpen) =>
+                                    SettingsRow(
+                                      key: const Key('widget_surface'),
+                                      icon: Icons.wallpaper_outlined,
+                                      title: l.widgetSurface,
+                                      trailing: _surface.label(l),
+                                      trailingIcon: Icons.expand_more,
+                                      onTap: _saving ? null : openMenu,
+                                    ),
+                              ),
+                              const Divider(height: 1),
+                              AnchoredMenuChoice<WidgetOpacity>(
+                                values: WidgetOpacity.values,
+                                selected: _opacity,
+                                idOf: (value) =>
+                                    'widget_opacity_${value.value}',
+                                labelOf: (value) => value.label(l),
+                                onSelected: _saving
+                                    ? (_) {}
+                                    : (value) =>
+                                          setState(() => _opacity = value),
+                                semanticLabel: l.widgetOpacity,
+                                builder: (context, openMenu, menuOpen) =>
+                                    SettingsRow(
+                                      key: const Key('widget_opacity'),
+                                      icon: Icons.opacity,
+                                      title: l.widgetOpacity,
+                                      trailing: _opacity.label(l),
+                                      trailingIcon: Icons.expand_more,
+                                      onTap: _saving ? null : openMenu,
+                                    ),
+                              ),
+                              const Divider(height: 1),
+                              AnchoredMenuChoice<WidgetAccent>(
+                                values: WidgetAccent.values,
+                                selected: _accent,
+                                idOf: (value) => 'widget_accent_${value.key}',
+                                labelOf: (value) => value.label(l),
+                                onSelected: _saving
+                                    ? (_) {}
+                                    : (value) =>
+                                          setState(() => _accent = value),
+                                semanticLabel: l.widgetAccent,
+                                builder: (context, openMenu, menuOpen) =>
+                                    SettingsRow(
+                                      key: const Key('widget_accent'),
+                                      icon: Icons.palette_outlined,
+                                      title: l.widgetAccent,
+                                      trailing: _accent.label(l),
+                                      trailingIcon: Icons.expand_more,
+                                      onTap: _saving ? null : openMenu,
+                                    ),
+                              ),
+                              const Divider(height: 1),
+                              CompactSwitchRow(
+                                key: const Key('widget_hide_amounts'),
+                                icon: Icons.visibility_off_outlined,
+                                title: Text(l.widgetHideAmounts),
+                                subtitle: Text(l.widgetHideAmountsDesc),
+                                value: _hideAmounts,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _hideAmounts = value),
+                              ),
+                              if (session.template ==
+                                  WidgetTemplate.budget) ...<Widget>[
+                                const Divider(height: 1),
+                                AnchoredMenuChoice<WidgetBudgetMetric>(
+                                  values: WidgetBudgetMetric.values,
+                                  selected: _budgetMetric,
+                                  idOf: (value) => 'widget_budget_${value.key}',
+                                  labelOf: (value) => value.label(l),
+                                  onSelected: _saving
+                                      ? (_) {}
+                                      : (value) => setState(
+                                          () => _budgetMetric = value,
+                                        ),
+                                  semanticLabel: l.widgetBudgetMetric,
+                                  builder: (context, openMenu, menuOpen) =>
+                                      SettingsRow(
+                                        key: const Key('widget_budget_metric'),
+                                        icon: Icons.savings_outlined,
+                                        title: l.widgetBudgetMetric,
+                                        trailing: _budgetMetric.label(l),
+                                        trailingIcon: Icons.expand_more,
+                                        onTap: _saving ? null : openMenu,
+                                      ),
+                                ),
+                              ],
+                              if (session.template ==
+                                  WidgetTemplate.trend) ...<Widget>[
+                                const Divider(height: 1),
+                                AnchoredMenuChoice<WidgetTrendPeriod>(
+                                  values: WidgetTrendPeriod.values,
+                                  selected: _trendDays,
+                                  idOf: (value) => 'widget_trend_${value.days}',
+                                  labelOf: (value) => value.label(l),
+                                  onSelected: _saving
+                                      ? (_) {}
+                                      : (value) =>
+                                            setState(() => _trendDays = value),
+                                  semanticLabel: l.widgetTrendPeriod,
+                                  builder: (context, openMenu, menuOpen) =>
+                                      SettingsRow(
+                                        key: const Key('widget_trend_period'),
+                                        icon: Icons.date_range_outlined,
+                                        title: l.widgetTrendPeriod,
+                                        trailing: _trendDays.label(l),
+                                        trailingIcon: Icons.expand_more,
+                                        onTap: _saving ? null : openMenu,
+                                      ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (!_loading &&
+                    !_failed &&
+                    session != null &&
+                    session.books.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            key: const Key('widget_save'),
+                            onPressed: _saving || !_canSave(session)
+                                ? null
+                                : _save,
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : Text(l.widgetSaveConfig),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l.widgetConfigCancelHint,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const Key('widget_save'),
-                    onPressed: _saving || !_canSave(session) ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(),
-                          )
-                        : Text(l.widgetSaveConfig),
-                  ),
-                ],
               ],
             ),
           ),
@@ -390,31 +609,59 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
 class _WidgetDraftPreview extends StatelessWidget {
   const _WidgetDraftPreview({
     required this.template,
+    required this.widgetId,
+    required this.widthDp,
+    required this.heightDp,
     required this.bookId,
     required this.appearance,
+    required this.surface,
+    required this.opacity,
+    required this.accent,
+    required this.hideAmounts,
+    required this.trendDays,
+    required this.budgetMetric,
   });
 
   final WidgetTemplate template;
+  final int widgetId;
+  final int widthDp;
+  final int heightDp;
   final String bookId;
   final WidgetAppearance appearance;
+  final WidgetSurfaceStyle surface;
+  final WidgetOpacity opacity;
+  final WidgetAccent accent;
+  final bool hideAmounts;
+  final WidgetTrendPeriod trendDays;
+  final WidgetBudgetMetric budgetMetric;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width =
-            (template == WidgetTemplate.trend ? constraints.maxWidth : 180.0)
-                .floor()
-                .clamp(100, 560);
-        final height = template == WidgetTemplate.quickEntry ? 72 : 180;
+        // 按实例真实落格比例缩放，而不是固定 180×180。2×2 在手机上通常是
+        // 130×220dp 的高矩形，预览必须和桌面同比例才不会被误认为“大小不对”。
+        final maxWidth = template == WidgetTemplate.trend
+            ? constraints.maxWidth
+            : 180.0;
+        final width = maxWidth.floor().clamp(100, 560);
+        final ratio = heightDp / widthDp;
+        final height = (width * ratio).round().clamp(56, 400);
         return Center(
           child: NativeWidgetPreview(
             key: const Key('widget_draft_preview'),
             template: template.key,
+            widgetId: widgetId,
             width: width,
             height: height,
             bookId: bookId,
             appearance: appearance,
+            surface: surface.key,
+            opacity: opacity.value,
+            accent: accent.key,
+            hideAmounts: hideAmounts,
+            trendDays: trendDays.days,
+            budgetMetric: budgetMetric.key,
             sample: bookId.isEmpty,
             semanticLabel: AppLocalizations.of(context).widgetPreview,
           ),
@@ -427,9 +674,10 @@ class _WidgetDraftPreview extends StatelessWidget {
 /// 应用从未推送过账本（全新安装、还没打开过应用）时的兜底：给出去向，
 /// 而不是留下一个无法保存的空表单。
 class _EmptyLedgerNotice extends StatelessWidget {
-  const _EmptyLedgerNotice({required this.onOpenApp});
+  const _EmptyLedgerNotice({required this.onOpenApp, required this.onReload});
 
   final VoidCallback onOpenApp;
+  final VoidCallback onReload;
 
   @override
   Widget build(BuildContext context) {
@@ -444,6 +692,11 @@ class _EmptyLedgerNotice extends StatelessWidget {
           key: const Key('widget_open_app'),
           onPressed: onOpenApp,
           child: Text(l.widgetOpenApp),
+        ),
+        TextButton(
+          key: const Key('widget_reload_books'),
+          onPressed: onReload,
+          child: Text(l.widgetReloadBooks),
         ),
       ],
     );

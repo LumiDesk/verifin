@@ -224,11 +224,12 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 ## 族 11 — AI 对话查询 UI
 
 桌面小组件只提供四个固定模板，**模板与指标 1:1**（没有独立指标词表；桌面文案全部来自原生
-`strings.xml`）。词表、投影与刷新管线在 `lib/app/widgets/`，原生渲染在 `VeriFinWidget.kt`：
+`strings.xml`）。词表、投影与刷新管线在 `lib/app/widgets/`，原生渲染在
+`android/app/src/main/kotlin/top/talyra42/verifin/widget/` 的 RemoteViews 层：
 未配置的组件只显示一行「点击进入配置」（点击直接进 `WidgetConfigurationActivity`），
-已配置的按实例绑定的账本与外观渲染。应用内「桌面小组件」页与选择器预览都由同一套 Glance 组合
-渲染/导出，不维护第二套手绘样式。完整契约、状态机、预览三层与验收见
-[home-widgets.md](../dev/home-widgets.md)。
+已配置的按实例绑定的账本与外观渲染。应用内「桌面小组件」页、配置页预览与桌面共用同一套
+`res/layout/widget_<template>.xml` / `WidgetViews`，不维护第二套手绘样式。完整契约、状态机、
+预览三层与验收见 [home-widgets.md](../dev/home-widgets.md)。
 
 | 名称 | 类型 | 位置 | 用途 |
 |---|---|---|---|

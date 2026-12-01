@@ -135,6 +135,12 @@ void main() {
         ),
       ),
     );
+    expect(projection.trendVariants.keys, <int>[7, 30, 90]);
+    expect(projection.trendVariants[7]!.points, hasLength(7));
+    expect(projection.trendVariants[30]!.points, hasLength(30));
+    expect(projection.trendVariants[90]!.points, hasLength(90));
+    expect(projection.trendVariants[7]!.points!.last, points.last);
+    expect(projection.trendVariants[90]!.points!.last, points.last);
   });
 
   test('预算模板走预算口径：排除「不计入预算」并给出使用率', () {
@@ -158,6 +164,7 @@ void main() {
     );
     final budget = projection.templates[WidgetTemplate.budget]!;
     expect(budget.amount, _money(6300));
+    expect(budget.usedAmount, _money(3700));
     expect(budget.usage, closeTo(.37, 1e-9));
     expect(budget.points, isNull);
 
@@ -170,6 +177,7 @@ void main() {
       widgetMissingAmount,
     );
     expect(noBudget.templates[WidgetTemplate.budget]!.usage, isNull);
+    expect(noBudget.templates[WidgetTemplate.budget]!.usedAmount, isNull);
   });
 
   test('净资产曲线按期初余额 + 逐日生效日推进，已到账退款在到账日入账', () {

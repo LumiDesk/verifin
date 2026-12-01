@@ -35,12 +35,16 @@ class WidgetBookSnapshot {
 class WidgetTemplateProjection {
   const WidgetTemplateProjection({
     required this.amount,
+    this.usedAmount,
     this.usage,
     this.points,
   });
 
   /// 已按该账本口径格式化的金额；无法计算时是缺失占位符（`—`）。
   final String amount;
+
+  /// 预算已用金额；仅 budget 模板有预算时存在。
+  final String? usedAmount;
 
   /// 预算使用率（`0`–`1`），仅 `budget` 模板。
   final double? usage;
@@ -50,6 +54,7 @@ class WidgetTemplateProjection {
 
   Map<String, Object?> toJson() => <String, Object?>{
     'amount': amount,
+    if (usedAmount != null) 'usedAmount': usedAmount,
     if (usage != null) 'usage': usage,
     if (points != null) 'points': points,
   };
@@ -57,19 +62,26 @@ class WidgetTemplateProjection {
 
 /// 一个账本全部模板的投影结果，可直接编码进共享存储。
 class WidgetBookProjection {
-  const WidgetBookProjection({required this.dateKey, required this.templates});
+  const WidgetBookProjection({
+    required this.dateKey,
+    required this.templates,
+    required this.trendVariants,
+  });
 
   /// 投影日期（`yyyy-MM-dd`）：原生据此判断「今日支出」是否跨天过期。
   final String dateKey;
 
   final Map<WidgetTemplate, WidgetTemplateProjection> templates;
+
+  /// 趋势模板的 7/30/90 天变体；默认 [templates] 里的 trend 是 30 天。
+  final Map<int, WidgetTemplateProjection> trendVariants;
 }
 
 /// 无法计算时的占位符（与界面其它「缺失态」一致）。
 const String widgetMissingAmount = '—';
 
 /// 投影快照的结构版本；与原生 `widgetSnapshotVersion` 必须成对修改。
-const int widgetSnapshotVersion = 2;
+const int widgetSnapshotVersion = 4;
 
 String widgetDateKey(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-'
@@ -85,7 +97,7 @@ int _dayKey(DateTime value) =>
 ///
 /// 纯函数：所有口径复用 `ledger_math` / `currency_math` 的既有入口（预算取数走
 /// [budgetExpenseTotal]、退款与多币种换算走既有实现），不在这里重写领域语义。
-/// 窗口固定 [widgetChartDays] 个日历日并以 [now] 当天收尾。
+/// 净资产窗口固定 [widgetChartDays] 个日历日；趋势一次生成 7/30/90 天三份变体。
 ///
 /// 复杂度是 `O(交易数 + 账户数 × 天数)`：逐日支出/收入与账户余额增量都在一次遍历里
 /// 聚合，净资产曲线按「期初余额 + 逐日前缀和」推进，不再按账户重复扫描全部交易。
@@ -104,19 +116,40 @@ WidgetBookProjection buildWidgetBookProjection({
     for (var i = 0; i < widgetChartDays; i++) _dayKey(dates[i]): i,
   };
   final display = _amountDisplayFor(snapshot);
+  final baseCurrencyCode = snapshot.book.baseCurrencyCode;
   String format(int minorUnits) =>
       formatMoney(minorUnits, snapshot.book.baseCurrencyCode, display: display);
 
-  // 一次遍历得到逐日支出桶：曲线、窗口合计与「今日支出」都由它派生。
-  final expenseByDay = List<int>.filled(widgetChartDays, 0);
+  // 趋势支持 7/30/90 天；一次遍历得到 90 天桶，再切出三个窗口。
+  final trendDates = List<DateTime>.generate(
+    widgetTrendMaxDays,
+    (index) => addCalendarDays(today, index - (widgetTrendMaxDays - 1)),
+  );
+  final trendIndex = <int, int>{
+    for (var i = 0; i < widgetTrendMaxDays; i++) _dayKey(trendDates[i]): i,
+  };
+  final expenseByDay90 = List<int>.filled(widgetTrendMaxDays, 0);
   for (final entry in snapshot.entries) {
     if (entry.type != EntryType.expense) continue;
-    final index = dayIndex[_dayKey(entry.occurredAt)];
+    final index = trendIndex[_dayKey(entry.occurredAt)];
     if (index == null) continue;
-    expenseByDay[index] += statAmountForEntry(entry);
+    expenseByDay90[index] += statAmountForEntry(entry);
   }
-  final windowExpense = expenseByDay.fold<int>(0, (sum, v) => sum + v);
-  final todayExpense = expenseByDay.last;
+  WidgetTemplateProjection trendProjection(int days) {
+    final start = widgetTrendMaxDays - days;
+    final points = expenseByDay90.sublist(start);
+    return WidgetTemplateProjection(
+      amount: format(points.fold<int>(0, (sum, value) => sum + value)),
+      points: points
+          .map((value) => majorUnitsFromMinor(value, baseCurrencyCode))
+          .toList(growable: false),
+    );
+  }
+
+  final trend7 = trendProjection(7);
+  final trend30 = trendProjection(30);
+  final trend90 = trendProjection(90);
+  final todayExpense = expenseByDay90.last;
   final budgetSpent = budgetExpenseTotal(
     entriesInWindow(snapshot.entries, snapshot.budgetWindow),
   );
@@ -132,7 +165,6 @@ WidgetBookProjection buildWidgetBookProjection({
     (account) => account.includeInAssets && !account.hidden,
   );
   // 原生组件仍按主单位 double 画曲线；只在推送边界换算，账务计算保持整数。
-  final baseCurrencyCode = snapshot.book.baseCurrencyCode;
   final netWorthPoints = hasVisibleAccount
       ? netWorthSeries
             .map(
@@ -147,6 +179,11 @@ WidgetBookProjection buildWidgetBookProjection({
 
   return WidgetBookProjection(
     dateKey: widgetDateKey(now),
+    trendVariants: <int, WidgetTemplateProjection>{
+      7: trend7,
+      30: trend30,
+      90: trend90,
+    },
     templates: <WidgetTemplate, WidgetTemplateProjection>{
       WidgetTemplate.quickEntry: WidgetTemplateProjection(
         amount: format(todayExpense),
@@ -155,14 +192,10 @@ WidgetBookProjection buildWidgetBookProjection({
         amount: hasBudget
             ? format(snapshot.budget - budgetSpent)
             : widgetMissingAmount,
+        usedAmount: hasBudget ? format(budgetSpent) : null,
         usage: hasBudget ? budgetSpent / snapshot.budget : null,
       ),
-      WidgetTemplate.trend: WidgetTemplateProjection(
-        amount: format(windowExpense),
-        points: expenseByDay
-            .map((value) => majorUnitsFromMinor(value, baseCurrencyCode))
-            .toList(growable: false),
-      ),
+      WidgetTemplate.trend: trend30,
       WidgetTemplate.netWorth: WidgetTemplateProjection(
         amount: netWorthToday == null
             ? widgetMissingAmount
