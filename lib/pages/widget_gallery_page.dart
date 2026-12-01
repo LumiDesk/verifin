@@ -11,7 +11,7 @@ import '../l10n/app_localizations.dart';
 
 /// 「我的 → 桌面小组件」：只读模板画廊。
 ///
-/// 预览用原生渲染器绘制当前账本的真实数据（与桌面同一套 Glance 组合）。
+/// 预览用原生渲染器绘制当前账本的真实数据（与桌面同一套 RemoteViews）。
 /// 页面进入时推一次投影，让预览拿到最新数据；之后不再跟着界面变化重算。
 class WidgetGalleryPage extends StatefulWidget {
   const WidgetGalleryPage({super.key});
@@ -49,53 +49,56 @@ class _WidgetGalleryPageState extends State<WidgetGalleryPage> {
               const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final column = ((constraints.maxWidth - 12) / 2)
-                      .floor()
-                      .clamp(100, 280);
-                  final wide = column * 2 + 12;
+                  final wide = constraints.maxWidth;
+                  // 统一放大倍数：所有模板从真实卡片尺寸等比放大，文字/按钮不会
+                  // 像按列宽直接渲染那样显得过小，也不会出现格子外的透明边距。
+                  final scale = wide / WidgetTemplate.trend.defaultWidthDp;
+                  int widthFor(WidgetTemplate template) =>
+                      (template.defaultWidthDp * scale).round();
                   int heightFor(WidgetTemplate template, int width) =>
-                      (width *
-                              template.defaultHeightDp /
-                              template.defaultWidthDp)
-                          .round()
-                          .clamp(56, 400);
-                  Widget preview(WidgetTemplate template, int w) =>
-                      NativeWidgetPreview(
-                        key: ValueKey('widget_gallery_${template.key}'),
-                        template: template.key,
-                        width: w,
-                        height: heightFor(template, w),
-                        bookId: bookId,
-                        semanticLabel: template.name(l),
-                      );
+                      (width / template.aspectRatio).round().clamp(56, 400);
+                  Widget preview(WidgetTemplate template, int w) {
+                    final height = heightFor(template, w);
+                    final sourceWidth = template.defaultWidthDp;
+                    final sourceHeight = heightFor(template, sourceWidth);
+                    return SizedBox(
+                      key: ValueKey('widget_gallery_${template.key}'),
+                      width: w.toDouble(),
+                      height: height.toDouble(),
+                      child: FittedBox(
+                        fit: BoxFit.fill,
+                        child: NativeWidgetPreview(
+                          template: template.key,
+                          width: sourceWidth,
+                          height: sourceHeight,
+                          bookId: bookId,
+                          semanticLabel: template.name(l),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final cardWidth = widthFor(WidgetTemplate.quickEntry);
                   return Column(
                     children: <Widget>[
-                      // 按模板真实落格比例展示：2×2 是 130×220 的高矩形，
-                      // 不再是应用内自己猜的 1:1 方块。
-                      preview(WidgetTemplate.trend, wide),
+                      // 整宽的 4×2 在最上面；下面按真实卡片比例排布。
+                      preview(WidgetTemplate.trend, wide.round()),
                       const SizedBox(height: 12),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: <Widget>[
-                          preview(WidgetTemplate.quickEntry, column),
+                          preview(WidgetTemplate.quickEntry, cardWidth),
                           const SizedBox(width: 12),
-                          preview(WidgetTemplate.budget, column),
+                          preview(WidgetTemplate.budget, cardWidth),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          preview(WidgetTemplate.netWorth, column),
+                          preview(WidgetTemplate.netWorth, cardWidth),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: _HowToAddCard(
-                              height: heightFor(
-                                WidgetTemplate.netWorth,
-                                column,
-                              ),
-                            ),
-                          ),
+                          const Expanded(child: _HowToAddCard()),
                         ],
                       ),
                     ],
@@ -112,47 +115,33 @@ class _WidgetGalleryPageState extends State<WidgetGalleryPage> {
 
 /// 收纳添加与配置说明的卡片，同时填补末行右侧的空位。
 class _HowToAddCard extends StatelessWidget {
-  const _HowToAddCard({required this.height});
-
-  final int height;
+  const _HowToAddCard();
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return SizedBox(
-      height: height.toDouble(),
-      child: VeriCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              l.widgetGalleryShort,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l.widgetHowToAddDesc,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l.widgetConfigureHint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    return VeriCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            l.widgetGalleryShort,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l.widgetHowToAddDesc,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            l.widgetConfigureHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
     );
   }

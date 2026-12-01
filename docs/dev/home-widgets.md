@@ -150,9 +150,11 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 | 选择器预览 | API 35 以下 | 四个模板统一使用**只含可见卡片**的 `previewImage` PNG（2×1/4×2=2:1、2×2=1:1）；不画 Launcher 格子外的透明边距，避免旧选择器容器裁切 |
 
 - 三层样例都不读用户账目；样例金额/环/曲线是固定值，避免选择器里全是 `0` 看起来像坏掉。
-- 应用内「我的 → 桌面小组件」页通过 `renderWidgetPreview` 请求原生把**真实 RemoteViews**渲染成位图，
-  按模板真实比例展示；配置页传入 `widgetId`，原生用 `AppWidgetManager.getAppWidgetOptions` 的
-  真实宽高渲染，因此预览与保存后的桌面同比例、同布局。
+- 应用内「我的 → 桌面小组件」页通过 `renderWidgetPreview` 请求原生把**真实 RemoteViews**渲染成位图：
+  先按模板真实卡片尺寸（2×1=130×65、2×2=130×130、4×2=276×138dp）渲染，再统一等比放大到画廊列宽。
+  不直接按列宽渲染，避免固定 11sp/48dp 等尺寸在放大后的卡片里显得过小；也不展示格子外的透明边距。
+  配置页传入 `widgetId`，原生用 `AppWidgetManager.getAppWidgetOptions` 的真实宽高渲染，因此预览与
+  保存后的桌面同比例、同布局。
 - 16 张选择器 PNG 只渲染可见卡片本身（不包含格子透明边距），由真机渲染器产出：`dart run scripts/widget_previews.dart [<device-id>]`（需要一台已授权设备；多设备时显式指定）。
   改组件视觉后必须重跑，PNG 是构建产物，见 [known-limitations.md](known-limitations.md) L10。
 - API 35 以下的选择器 PNG 按系统语言限定符选图，应用内单独切换语言时，实际桌面跟随应用语言，

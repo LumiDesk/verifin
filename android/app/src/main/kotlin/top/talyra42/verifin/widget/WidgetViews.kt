@@ -41,7 +41,7 @@ object WidgetViews {
         }
         val views = RemoteViews(context.packageName, layoutFor(template))
         applyBackdrop(views, theme)
-        applyAspectCard(views, context, template, size)
+        applyAspectCard(views, context, template, size, setContentPadding = true)
         views.setTextColor(R.id.widget_label, theme.muted)
         views.setTextColor(R.id.widget_amount, theme.text)
         val localized = WidgetStorage.localized(context, WidgetStorage.prefs(context))
@@ -179,7 +179,7 @@ object WidgetViews {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_message)
         applyBackdrop(views, theme)
-        applyAspectCard(views, context, template, size)
+        applyAspectCard(views, context, template, size, setContentPadding = false)
         views.setTextViewText(R.id.widget_message, display.label)
         views.setTextColor(R.id.widget_message, theme.muted)
         if (template == WidgetTemplate.QUICK_ENTRY) {
@@ -210,6 +210,7 @@ object WidgetViews {
         context: Context,
         template: WidgetTemplate,
         host: WidgetSize,
+        setContentPadding: Boolean,
     ) {
         val card = aspectCardSize(host, template.aspectRatio)
         val density = context.resources.displayMetrics.density
@@ -226,13 +227,20 @@ object WidgetViews {
             horizontal,
             vertical,
         )
-        val innerDp = when (template) {
-            WidgetTemplate.QUICK_ENTRY -> 4
-            WidgetTemplate.BUDGET, WidgetTemplate.NET_WORTH -> 10
-            WidgetTemplate.TREND -> 14
+        if (!setContentPadding) return
+        when (template) {
+            // 快速记账的横向留白由 XML 决定（12/8dp），只由短卡片高度约束纵向；
+            // 不能用统一 4dp 覆盖，否则左右会贴边。
+            WidgetTemplate.QUICK_ENTRY -> Unit
+            WidgetTemplate.BUDGET, WidgetTemplate.NET_WORTH -> {
+                val inner = WidgetGraphics.px(10, density)
+                views.setViewPadding(R.id.widget_content, inner, inner, inner, inner)
+            }
+            WidgetTemplate.TREND -> {
+                val inner = WidgetGraphics.px(14, density)
+                views.setViewPadding(R.id.widget_content, inner, inner, inner, inner)
+            }
         }
-        val inner = WidgetGraphics.px(innerDp, density)
-        views.setViewPadding(R.id.widget_content, inner, inner, inner, inner)
     }
 
     private fun aspectCardSize(host: WidgetSize, ratio: Float): WidgetSize {

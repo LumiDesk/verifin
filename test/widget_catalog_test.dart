@@ -39,6 +39,13 @@ void main() {
     expect(WidgetAppearance.fromKey('sepia'), WidgetAppearance.system);
   });
 
+  test('四个模板的可见卡片比例固定为 2:1 / 1:1', () {
+    expect(WidgetTemplate.quickEntry.aspectRatio, 2);
+    expect(WidgetTemplate.trend.aspectRatio, 2);
+    expect(WidgetTemplate.budget.aspectRatio, 1);
+    expect(WidgetTemplate.netWorth.aspectRatio, 1);
+  });
+
   test('净资产曲线固定 30 天，趋势最大范围 90 天', () {
     expect(widgetChartDays, 30);
     expect(widgetTrendMaxDays, 90);
