@@ -135,6 +135,11 @@ class WidgetUpdateReceiver : BroadcastReceiver() {
                 WidgetUpdater.updateAll(context)
                 WidgetScheduler.scheduleNextMidnight(context)
             }
+            Intent.ACTION_CONFIGURATION_CHANGED -> {
+                // 深浅色 / 字体缩放 / 语言变化不一定会让 Launcher 主动 onUpdate；
+                // 用系统配置广播重渲染，避免 appearance=system 的实例停在旧主题。
+                WidgetUpdater.updateAll(context)
+            }
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" ->
                 WidgetScheduler.scheduleNextMidnight(context)
         }

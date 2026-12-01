@@ -44,6 +44,8 @@
   一个 558 行的 Glance 文件。
 - 旧 Android 的 `previewImage` 仍是构建产物，改视觉要跑 `scripts/widget_previews.dart`。
 - 固定尺寸是产品边界，不提供 resize / 应用内添加管理。跨月时预算进入同步提示，趋势/净资产用「截至日期」标注旧快照（见 known-limitations L21）。
+- API 35 首次添加时 `readWidgetLocale` 可能返回空串，配置页需把空串当 null，避免 `Locale('')` 断言红屏；配置页 resumed 时重读空账本。
+- API 35 实测 Launcher 不保证在系统深浅色变化时主动 `onUpdate`，因此 `WidgetUpdateReceiver` 监听 `CONFIGURATION_CHANGED` 重渲染。
 
 ## 验证
 

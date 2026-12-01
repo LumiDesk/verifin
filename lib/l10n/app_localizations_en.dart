@@ -4194,6 +4194,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Canceling won\'t add a widget or save changes';
 
   @override
+  String get widgetReloadBooks => 'Reload books';
+
+  @override
   String get widgetSurface => 'Background';
 
   @override

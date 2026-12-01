@@ -94,9 +94,13 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 
 配置页要求选择账本（必选），可选外观（跟随系统/浅色/深色）、背景、不透明度、强调色和隐藏金额；
 顶部预览按实例真实尺寸实时反映这些选择，底部保存按钮固定可见。应用从未打开过、还没有推送账本时，
-页面给出去向（打开应用）而不是空表单；用户需要在主应用完成初始化后重新添加组件。
+页面给出去向（打开应用）和「重新读取账本」而不是空表单；回到配置页会自动重读。
 启用应用锁时先验证 PIN/图案，验证前不读取账本名称或真实预览，原生窗口设置 `FLAG_SECURE`。
 配置页的独立引擎初始化有界（偏好 5 秒、语言 3 秒超时），失败时 fail closed。
+
+首次添加时如果应用还没推送过账本，配置页显示「打开应用」和「重新读取账本」；从主应用
+回到配置页时会自动重读，不需要取消重加。API 35 的新引擎在 locale 尚未写入时按系统语言启动，
+不会再构造空 `Locale` 触发 Flutter 断言红屏。
 
 ## 尺寸与布局
 
@@ -135,6 +139,8 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 - 午夜：`WidgetScheduler` 用 `AlarmManager.setAndAllowWhileIdle` 在下一个本地 0:00 触发
   `WidgetUpdateReceiver`，刷新后重排；开机/应用更新由同一 Receiver 重排。快照日期与今天不符时，
   「今日支出」在渲染层直接显示 `0`。
+- 系统深浅色、字体缩放等配置变化也会触发 `WidgetUpdateReceiver` 的全量刷新，`appearance=system`
+  的实例不会停在旧主题；这是 API 35 实测发现的现象（Launcher 不保证主动 `onUpdate`）。
 
 ## 预览（三层）
 
@@ -174,3 +180,5 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 11. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
 12. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
 13. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。
+14. API 35 首次添加且尚未打开应用时：配置页不红屏，显示打开应用/重新读取；创建账本返回后可直接保存；取消不会新增。
+15. 系统切换深浅色或字体缩放后，`system` 外观的组件无需打开应用即可重渲染。

@@ -1604,6 +1604,7 @@
   "widgetOpenApp": "Open app",
   "widgetPreview": "Preview",
   "widgetConfigCancelHint": "Canceling won't add a widget or save changes",
+  "widgetReloadBooks": "Reload books",
   "widgetSurface": "Background",
   "widgetSurfaceDefault": "Default",
   "widgetSurfaceSoft": "Soft",

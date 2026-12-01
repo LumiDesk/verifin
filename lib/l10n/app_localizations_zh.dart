@@ -4078,6 +4078,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetConfigCancelHint => '取消不会添加组件，也不会保存修改';
 
   @override
+  String get widgetReloadBooks => '重新读取账本';
+
+  @override
   String get widgetSurface => '背景';
 
   @override

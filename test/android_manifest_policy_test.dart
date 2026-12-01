@@ -44,6 +44,7 @@ void main() {
 
     expect(manifest, contains('android:name=".WidgetConfigurationActivity"'));
     expect(manifest, contains('.widget.WidgetUpdateReceiver'));
+    expect(manifest, contains('android.intent.action.CONFIGURATION_CHANGED'));
     expect(manifest, isNot(contains('HomeWidgetScheduledUpdateReceiver')));
     expect(manifest, contains('android:name=".QuickEntryWidgetProvider"'));
     expect(manifest, contains('android:name=".BudgetWidgetProvider"'));

@@ -60,9 +60,10 @@ Future<void> runWidgetConfiguration() async {
   String? locale;
   try {
     // 语言只是显示偏好：拿不到就跟随系统，不阻塞配置页。
-    locale = await AppWidgetBridge.readWidgetLocale().timeout(
+    final value = await AppWidgetBridge.readWidgetLocale().timeout(
       const Duration(seconds: 3),
     );
+    locale = value == null || value.trim().isEmpty ? null : value.trim();
   } on Object catch (error, stackTrace) {
     logger?.error(
       'Widget configuration locale unavailable',
@@ -148,23 +149,27 @@ class _WidgetConfigurationAppState extends State<WidgetConfigurationApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    locale: widget.locale == null
+  Widget build(BuildContext context) {
+    final rawLocale = widget.locale?.trim();
+    final language = rawLocale == null || rawLocale.isEmpty
         ? null
-        : Locale(widget.locale!.split('_').first),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: buildVeriFinTheme(Brightness.light),
-    darkTheme: buildVeriFinTheme(Brightness.dark),
-    themeMode: ThemeMode.system,
-    builder: (context, child) =>
-        VeriFeedbackHost(controller: _feedback, child: child!),
-    home: _WidgetConfigurationLockGate(
-      appLock: widget.appLock,
-      child: WidgetConfigurationPage(logger: widget.logger),
-    ),
-  );
+        : rawLocale.split('_').first;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: language == null ? null : Locale(language),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: buildVeriFinTheme(Brightness.light),
+      darkTheme: buildVeriFinTheme(Brightness.dark),
+      themeMode: ThemeMode.system,
+      builder: (context, child) =>
+          VeriFeedbackHost(controller: _feedback, child: child!),
+      home: _WidgetConfigurationLockGate(
+        appLock: widget.appLock,
+        child: WidgetConfigurationPage(logger: widget.logger),
+      ),
+    );
+  }
 }
 
 class _WidgetConfigurationLockGate extends StatefulWidget {
@@ -207,7 +212,8 @@ class WidgetConfigurationPage extends StatefulWidget {
       _WidgetConfigurationPageState();
 }
 
-class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
+class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
+    with WidgetsBindingObserver {
   WidgetSetupSession? _session;
   String _bookId = '';
   WidgetAppearance _appearance = WidgetAppearance.fallback;
@@ -222,7 +228,24 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _saving) return;
+    // 首次添加时配置页可能比主应用更早启动，账本列表还是空的。用户点「打开应用」
+    // 创建完账本返回后，必须自动重读，否则只能取消重加。
+    if (_failed || (_session?.books.isEmpty ?? true)) {
+      unawaited(_load());
+    }
   }
 
   Future<void> _load() async {
@@ -231,6 +254,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
       if (!mounted) return;
       setState(() {
         _session = session;
+        _failed = false;
         _bookId = session.config?.bookId ?? '';
         _appearance = session.config?.appearance ?? WidgetAppearance.fallback;
         _surface = session.config?.surface ?? WidgetSurfaceStyle.defaultSurface;
@@ -335,6 +359,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
                       else if (session.books.isEmpty)
                         _EmptyLedgerNotice(
                           onOpenApp: () => unawaited(AppWidgetBridge.openApp()),
+                          onReload: () => unawaited(_load()),
                         )
                       else ...<Widget>[
                         _WidgetDraftPreview(
@@ -649,9 +674,10 @@ class _WidgetDraftPreview extends StatelessWidget {
 /// 应用从未推送过账本（全新安装、还没打开过应用）时的兜底：给出去向，
 /// 而不是留下一个无法保存的空表单。
 class _EmptyLedgerNotice extends StatelessWidget {
-  const _EmptyLedgerNotice({required this.onOpenApp});
+  const _EmptyLedgerNotice({required this.onOpenApp, required this.onReload});
 
   final VoidCallback onOpenApp;
+  final VoidCallback onReload;
 
   @override
   Widget build(BuildContext context) {
@@ -666,6 +692,11 @@ class _EmptyLedgerNotice extends StatelessWidget {
           key: const Key('widget_open_app'),
           onPressed: onOpenApp,
           child: Text(l.widgetOpenApp),
+        ),
+        TextButton(
+          key: const Key('widget_reload_books'),
+          onPressed: onReload,
+          child: Text(l.widgetReloadBooks),
         ),
       ],
     );

@@ -2714,6 +2714,7 @@
   "widgetOpenApp": "打开应用",
   "widgetPreview": "预览",
   "widgetConfigCancelHint": "取消不会添加组件，也不会保存修改",
+  "widgetReloadBooks": "重新读取账本",
   "widgetSurface": "背景",
   "widgetSurfaceDefault": "默认",
   "widgetSurfaceSoft": "柔和",

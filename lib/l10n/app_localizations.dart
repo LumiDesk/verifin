@@ -7490,6 +7490,12 @@ abstract class AppLocalizations {
   /// **'取消不会添加组件，也不会保存修改'**
   String get widgetConfigCancelHint;
 
+  /// No description provided for @widgetReloadBooks.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新读取账本'**
+  String get widgetReloadBooks;
+
   /// No description provided for @widgetSurface.
   ///
   /// In zh, this message translates to:

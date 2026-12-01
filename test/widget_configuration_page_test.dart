@@ -22,6 +22,7 @@ void main() {
 
   void mockChannels({
     String books = booksJson,
+    String? booksAfterRetry,
     String? config,
     String template = 'net_worth',
   }) {
@@ -45,7 +46,9 @@ void main() {
               };
             case 'readWidgetBooks':
               bookReads += 1;
-              return books;
+              return bookReads > 1 && booksAfterRetry != null
+                  ? booksAfterRetry
+                  : books;
             case 'readWidgetConfig':
               return stored;
             case 'writeWidgetConfig':
@@ -81,6 +84,14 @@ void main() {
       tester.widget<NativeWidgetPreview>(
         find.byKey(const Key('widget_draft_preview')),
       );
+
+  testWidgets('语言偏好为空时按系统语言启动，不触发 Locale 断言', (tester) async {
+    mockChannels();
+    await tester.pumpWidget(const WidgetConfigurationApp(locale: ''));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(WidgetConfigurationPage), findsOneWidget);
+  });
 
   testWidgets('未选账本时保存禁用，外观默认跟随系统且预览走样例态', (tester) async {
     mockChannels();
@@ -189,6 +200,32 @@ void main() {
     expect(config['budgetMetric'], 'used');
   });
 
+  testWidgets('首次添加时账本为空，重读或回到前台后自动解锁配置', (tester) async {
+    mockChannels(books: '[]', booksAfterRetry: booksJson);
+    await pumpPage(tester);
+
+    expect(find.byKey(const Key('widget_open_app')), findsOneWidget);
+    expect(find.byKey(const Key('widget_save')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('widget_reload_books')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_book')), findsOneWidget);
+    expect(find.byKey(const Key('widget_save')), findsOneWidget);
+    expect(bookReads, 2);
+  });
+
+  testWidgets('首次添加后从主应用回到配置页会重新读取账本', (tester) async {
+    mockChannels(books: '[]', booksAfterRetry: booksJson);
+    await pumpPage(tester);
+    expect(find.byKey(const Key('widget_open_app')), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_book')), findsOneWidget);
+    expect(bookReads, 2);
+  });
+
   testWidgets('趋势模板可选 7/30/90 天并随保存写入', (tester) async {
     mockChannels(template: 'trend');
     await pumpPage(tester);
@@ -228,6 +265,23 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('widget_hide_amounts')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('360dp + 2 倍字体下配置页不溢出', (tester) async {
+    mockChannels();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpPage(tester);
+
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
