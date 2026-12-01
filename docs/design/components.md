@@ -102,7 +102,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | 名称 | 类型 | 位置 | 用途 / 关键点 |
 |---|---|---|---|
 | `showCategoryPickerSheet` | Sheet 函数 | `sheets.dart` | **多级分类选择弹窗**（展开/收起层级树，**按 支出/收入/转账 分区并各带类型标题**，图标按 `colorForType` 上色，区内保持列表顺序）；`allLabel` 非空加「全部」→ 返回 `categoryPickerAll`；`topLevelLabel` 加「移到顶级」→ 返回 `categoryPickerTopLevel`（「全部」「移到顶级」用中性主题色）。**选分类一律用它**，不要裸包 `showModalBottomSheet` |
-| `pickEntryCategoryFilter` / `pickEntryTagFilter` | 函数 | `entry_filter_pickers.dart` | 交易明细与账户报告共用的分类/标签筛选入口：分类走 `showCategoryPickerSheet`（含「全部分类」），标签走 `showOptionSheet`（只列具体标签 +「全部标签」）。返回具体 id、`entryFilterAll` 哨兵或 `null`（取消）；调用方 await 后自行 `mounted` 守卫。 |
+| `pickEntryCategoryFilter` / `pickEntryTagFilter` | 函数 | `entry_filter_pickers.dart` | 分类筛选为交易明细与账户报告共用（`showCategoryPickerSheet` 含「全部分类」）；标签筛选供账户报告（`showOptionSheet` 只列具体标签 +「全部标签」），交易明细保留自己的「无标签 / 有标签」快捷项。返回具体 id、`entryFilterAll` 哨兵或 `null`（取消）；调用方 await 后自行 `mounted` 守卫。 |
 | `CategoryPickerSheet` | Widget | `entry_sheets.dart` | 上面 helper 的内部 widget（一般经 `showCategoryPickerSheet`）；`categoryPickerAll` / `categoryPickerTopLevel` 哨兵常量在此 |
 | `showCategoryIconPickerSheet` | Sheet 函数 | `sheets.dart` | 分类图标（内置网格 + emoji 快选 + 自由输入） |
 | `categoryById` / `categoryByIdFrom` / `categoriesFor` | 纯函数 | `model_lookup.dart` | 取分类 / 按类型过滤 |
