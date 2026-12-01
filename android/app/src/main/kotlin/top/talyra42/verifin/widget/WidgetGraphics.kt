@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.Base64
@@ -118,8 +120,12 @@ object WidgetGraphics {
         val scaledHeight = max(1, (source.height * scale).roundToInt())
         val scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
         if (scaled !== source) source.recycle()
-        val output = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+        // 背景图是 JPEG（没有 alpha），圆角只能靠「画布上未绘制的像素保持透明」实现。
+        // 必须用带 alpha 的 ARGB_8888：RGB_565 的未绘制区域是不透明的纯黑，桌面上
+        // 就表现为四个黑角。4 字节/像素仍在 RemoteViews 的位图尺寸预算内。
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
+        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         canvas.drawRoundRect(
             RectF(0f, 0f, width.toFloat(), height.toFloat()),
             radiusPx,

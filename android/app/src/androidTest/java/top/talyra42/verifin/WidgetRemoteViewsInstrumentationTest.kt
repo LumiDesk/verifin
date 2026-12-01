@@ -3,10 +3,16 @@ package top.talyra42.verifin
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.util.Base64
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -123,6 +129,66 @@ class WidgetRemoteViewsInstrumentationTest {
             assertEquals("隐藏金额没有生效", "••••", amount.text.toString())
             val chart = view.findViewById<android.widget.ImageView>(R.id.widget_chart)
             assertEquals("隐藏金额时图表应隐藏", View.GONE, chart.visibility)
+        }
+    }
+
+    /**
+     * 实例背景图是 JPEG（无 alpha），圆角必须由「未绘制像素保持透明」产生。
+     * 这里从 WidgetViews 的最终 drawable 上取像素：四角 alpha=0、中心 alpha=255。
+     * 曾用 RGB_565 承载这张位图，四角会变成不透明纯黑。
+     */
+    @Test
+    fun backgroundImageKeepsRoundedCornersTransparent() {
+        val source = Bitmap.createBitmap(240, 120, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawColor(Color.rgb(56, 110, 219))
+        val jpeg = ByteArrayOutputStream().use { output ->
+            source.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            output.toByteArray()
+        }
+        source.recycle()
+        val dataUrl =
+            "data:image/jpeg;base64," + Base64.encodeToString(jpeg, Base64.NO_WRAP)
+        val display = WidgetDisplay(
+            state = WidgetContentState.READY,
+            label = "Net worth",
+            amount = "52,300.00",
+            points = listOf(1f, 2f, 3f),
+            dark = false,
+        )
+        val density = context.resources.displayMetrics.density
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = WidgetViews.build(
+                context,
+                WidgetTemplate.NET_WORTH,
+                display,
+                WidgetSize(130, 130),
+                WidgetInstanceConfig(bookId = "book-x", backgroundImage = dataUrl),
+            ).apply(context, FrameLayout(context))
+            val w = (130 * density).toInt()
+            val h = (130 * density).toInt()
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+            )
+            view.layout(0, 0, w, h)
+            val backdrop = view.findViewById<android.widget.ImageView>(R.id.widget_backdrop)
+            val bitmap = (backdrop.drawable as BitmapDrawable).bitmap
+            assertEquals(Bitmap.Config.ARGB_8888, bitmap.config)
+            assertEquals(
+                "背景图左上角必须透明",
+                0,
+                Color.alpha(bitmap.getPixel(0, 0)),
+            )
+            assertEquals(
+                "背景图右上角必须透明",
+                0,
+                Color.alpha(bitmap.getPixel(bitmap.width - 1, 0)),
+            )
+            assertEquals(
+                "背景图中心必须不透明",
+                255,
+                Color.alpha(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)),
+            )
         }
     }
 
