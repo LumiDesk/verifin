@@ -2,6 +2,8 @@
 
 **结论**：把 `AccountReportPage` 从「当前余额全时段 / 收支全时段 / 趋势本月 / 最近交易全时段」四套口径，改成「一个时间范围 + 一组筛选驱动整页」：时间范围沿用交易明细的 8 档筛选与左右步进；余额、期初/期末、余额趋势按账户币种，收入/支出/结余、收支图表、分类构成、最近交易按账本本位币并受分类/标签筛选；最近交易加「查看更多」，带当前账户、时间范围和筛选进入交易明细。新增期初/期末/净变化、收支对比柱状图、支出构成环图。不改 SQLite、备份格式、交易写入语义、AI 与 Android 原生层。
 
+**落地（2026-12-01）**：报告页在 `lib/pages/account_report_page.dart`；`TransactionPeriodBar` 在 `lib/pages/transaction_filter_widgets.dart`；`CategoryCompositionCard` 在 `lib/pages/report_widgets.dart`；`SectionHeaderAction` 在 `lib/app/common_widgets_scaffold.dart`；`accountBalanceWindowSeries` 在 `lib/app/series_math.dart`；`initialTagId` 已加到 `TransactionsPage`。默认本月、最近交易 6 条按确认执行。
+
 ---
 
 ## 1. 背景与问题
@@ -300,7 +302,7 @@ bool transactionPeriodCanStepForward(
   DateTime? now,
 });
 int elapsedDaysInWindow(DateWindow window, {DateTime? now});
-DateWindow? allTimeWindowFor(Iterable<LedgerEntry> entries, {DateTime? now});
+DateWindow allTimeWindowFor(Iterable<LedgerEntry> entries, {DateTime? now});
 ```
 
 约束：
