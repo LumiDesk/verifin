@@ -173,18 +173,14 @@ Future<void> _selectTag(WidgetTester tester, String label) async {
 void main() {
   useTestDatabases();
 
-  testWidgets('默认本月：收支、期初期末与最近交易都只看本月，当前余额保持全量', (tester) async {
+  testWidgets('默认本月：收支、期初期末与最近交易都只看本月', (tester) async {
     await _pumpReport(tester);
 
     expect(_metric(tester, 'account_report_opening_balance'), '700');
     expect(_metric(tester, 'account_report_closing_balance'), '1000');
     expect(_metric(tester, 'account_report_net_change'), '+300');
-    expect(
-      tester
-          .widget<Text>(find.byKey(const Key('account_report_current_balance')))
-          .data,
-      '1000',
-    );
+    expect(find.text('当前余额'), findsNothing);
+    expect(find.textContaining('期末变化'), findsNothing);
     expect(_metric(tester, 'account_report_income'), '500');
     expect(_metric(tester, 'account_report_expense'), '200');
     expect(_metric(tester, 'account_report_net'), '+300');
@@ -408,5 +404,17 @@ void main() {
       find.byKey(const Key('account_report_balance_trend')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('全部时间胶囊保持自然宽度，不会被拉满整行', (tester) async {
+    await _pumpReport(tester);
+    await _selectPeriod(tester, 'all');
+
+    final pill = find.descendant(
+      of: find.byKey(const Key('account_report_period_filter')),
+      matching: find.byType(FilterPill),
+    );
+    expect(pill, findsOneWidget);
+    expect(tester.getSize(pill).width, lessThan(220));
   });
 }

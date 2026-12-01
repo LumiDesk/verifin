@@ -12,7 +12,6 @@ import '../app/common_widgets.dart';
 import '../app/currency_math.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
-import '../app/money.dart';
 import '../app/report_analysis.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_controller.dart';
@@ -64,8 +63,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
                 showBack: true,
               ),
               const SizedBox(height: 8),
-              _buildPeriodBar(context),
-              const SizedBox(height: 10),
               _buildFilters(context, controller, data),
               const SizedBox(height: 10),
               if (data.isEmptyAccount) ...<Widget>[
@@ -164,6 +161,7 @@ class _AccountReportPageState extends State<AccountReportPage> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
+        _buildPeriodBar(context),
         FilterPill(
           key: const Key('account_report_category_filter'),
           label: category?.label ?? l10n.categoryAll,
@@ -191,18 +189,12 @@ class _AccountReportPageState extends State<AccountReportPage> {
 
   Widget _buildBalanceCard(BuildContext context, _AccountReportData data) {
     final l10n = AppLocalizations.of(context);
-    final account = data.account;
-    final code = account.currencyCode;
-    final base = VeriFinScope.of(context).activeBook.baseCurrencyCode;
+    final code = data.account.currencyCode;
     final muted = Theme.of(
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.56);
     final netChange =
         data.balanceSeries.closingBalance - data.balanceSeries.openingBalance;
-    final notes = <String>[
-      if (code != base) l10n.accountReportBalanceInCurrency(code),
-      l10n.accountReportBalanceChangeNote,
-    ].join(' · ');
 
     return VeriCard(
       key: const Key('account_report_balance_card'),
@@ -212,24 +204,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
           SectionTitle(
             title: l10n.accountReportBalanceTitle,
             trailing: _periodLabel(l10n),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            l10n.currentBalance,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: muted),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            formatUserMoney(data.currentBalance, code),
-            key: const Key('account_report_current_balance'),
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-              color: data.currentBalance < 0
-                  ? veriSemantic(context, veriExpense)
-                  : Theme.of(context).colorScheme.primary,
-              fontWeight: FontWeight.w800,
-            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -259,24 +233,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            notes,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: muted),
-          ),
-          if (data.hasFilter) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(
-              l10n.accountReportBalanceFilterNote,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.72),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -332,19 +288,10 @@ class _AccountReportPageState extends State<AccountReportPage> {
     final l10n = AppLocalizations.of(context);
     final controller = VeriFinScope.of(context);
     final base = controller.activeBook.baseCurrencyCode;
-    final code = data.account.currencyCode;
     final summary = data.summary;
     final muted = Theme.of(
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.56);
-    final caption = <String>[
-      l10n.accountReportFlowCount(summary.entryCount),
-      if (data.dailyAverage != null)
-        '${l10n.accountReportAverageDailyExpense} ${formatUserMoney(data.dailyAverage!, base)}',
-      if (data.largestExpense != null)
-        '${l10n.accountReportLargestExpense} ${formatUserMoney(data.largestExpense!, base)}',
-      if (code != base) l10n.accountReportFlowInCurrency(base),
-    ].join(' · ');
 
     return VeriCard(
       key: const Key('account_report_flow_card'),
@@ -388,13 +335,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
                     : veriSemantic(context, veriExpense),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            caption,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: muted),
           ),
         ],
       ),
@@ -515,6 +455,8 @@ class _AccountReportPageState extends State<AccountReportPage> {
               key: const Key('account_report_view_all'),
               title: l10n.panelRecentLabel,
               trailing: l10n.viewMore,
+              // 中文字形视觉中心比箭头低约 1dp；向上微调后与首页数字观感一致。
+              trailingOffsetY: -1,
               onTap: () => _openAllEntries(data),
             ),
           const SizedBox(height: 6),
@@ -685,27 +627,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
       window: window,
       monthly: monthlyBalance,
     );
-    final elapsedDays = elapsedDaysInWindow(window, now: today);
-    // 期间内若已有晚于今天的交易，分子包含尚未发生的支出，除以已过天数会
-    // 得到一个虚高的「日均」；这种情况直接不显示，而不是给用户一个错数。
-    final hasFutureFlow = flowEntries.any(
-      (entry) => dateOnly(entry.occurredAt).isAfter(today),
-    );
-    final dailyAverage =
-        elapsedDays > 0 && summary.expense > 0 && !hasFutureFlow
-        ? proratedMinorUnits(summary.expense, 1, elapsedDays)
-        : null;
-    int? largestExpense;
-    for (final entry in flowEntries) {
-      if (entry.type != EntryType.expense) {
-        continue;
-      }
-      final amount = entry.netBaseAmount;
-      if (amount > 0 && (largestExpense == null || amount > largestExpense)) {
-        largestExpense = amount;
-      }
-    }
-
     final range = ReportRange.custom(window.start, window.end);
     final incomeTrend = reportTrend(flowEntries, range, EntryType.income);
     final expenseTrend = reportTrend(flowEntries, range, EntryType.expense);
@@ -723,9 +644,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
       recentEntries: recentEntries,
       summary: summary,
       balanceSeries: balanceSeries,
-      currentBalance: controller.accountBalance(account),
-      dailyAverage: dailyAverage,
-      largestExpense: largestExpense,
       incomeTrend: incomeTrend,
       expenseTrend: expenseTrend,
       balanceValues: balanceSeries.values
@@ -754,9 +672,6 @@ class _AccountReportData {
     required this.recentEntries,
     required this.summary,
     required this.balanceSeries,
-    required this.currentBalance,
-    required this.dailyAverage,
-    required this.largestExpense,
     required this.incomeTrend,
     required this.expenseTrend,
     required this.balanceValues,
@@ -775,9 +690,6 @@ class _AccountReportData {
   final List<LedgerEntry> recentEntries;
   final ReportSummary summary;
   final AccountBalanceWindowSeries balanceSeries;
-  final int currentBalance;
-  final int? dailyAverage;
-  final int? largestExpense;
   final ReportTrend incomeTrend;
   final ReportTrend expenseTrend;
   final List<double> balanceValues;

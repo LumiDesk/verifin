@@ -909,37 +909,9 @@
   "accountReportOpeningBalance": "期初余额",
   "accountReportClosingBalance": "期末余额",
   "accountReportNetChange": "净变化",
-  "accountReportBalanceChangeNote": "期末变化含转账、退款到账与手续费",
-  "accountReportBalanceInCurrency": "余额按 {currency} 计",
-  "@accountReportBalanceInCurrency": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
-      }
-    }
-  },
   "accountReportFlowTitle": "收支概览",
-  "accountReportFlowInCurrency": "收支按 {currency} 计",
-  "@accountReportFlowInCurrency": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
-      }
-    }
-  },
-  "accountReportFlowCount": "{count} 笔收支",
-  "@accountReportFlowCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "accountReportAverageDailyExpense": "日均支出",
-  "accountReportLargestExpense": "最大单笔",
   "accountReportNoEntriesInPeriod": "该时间段没有交易",
   "accountReportNoMatchDesc": "换一个分类或标签再试。",
-  "accountReportBalanceFilterNote": "分类、标签筛选不影响余额",
   "accountReportFlowChartTitle": "收支对比",
   "accountReportCategoryTitle": "支出构成",
   "viewMore": "查看更多",

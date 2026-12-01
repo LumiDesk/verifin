@@ -609,8 +609,6 @@ void main() {
     expect(find.textContaining('10 \$'), findsWidgets);
     // 新页面先展示余额与余额趋势，这里用加高视口让收支卡一起构建。
     expect(find.textContaining('72 ¥'), findsWidgets);
-    expect(find.textContaining('余额按 USD 计'), findsOneWidget);
-    expect(find.textContaining('收支按 CNY 计'), findsOneWidget);
   });
 
   testWidgets('shows empty state on account groups page', (

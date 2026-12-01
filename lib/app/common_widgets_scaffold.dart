@@ -419,12 +419,17 @@ class SectionHeaderAction extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.trailing,
+    this.trailingOffsetY = 0,
   });
 
   final String title;
 
   /// 右侧附注（如本期合计或「查看更多」）；为空时只显示箭头。
   final String? trailing;
+
+  /// 右侧文字的纵向微调（逻辑像素）。中文字形视觉中心比数字低约 1dp，
+  /// 需要和 24dp 圆形箭头严格对齐时传负值；默认不偏移，首页数字保持原样。
+  final double trailingOffsetY;
 
   final VoidCallback? onTap;
 
@@ -452,12 +457,15 @@ class SectionHeaderAction extends StatelessWidget {
                 ),
               ),
               if (trailingText != null && trailingText.isNotEmpty) ...<Widget>[
-                Text(
-                  trailingText,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.52),
+                Transform.translate(
+                  offset: Offset(0, trailingOffsetY),
+                  child: Text(
+                    trailingText,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.52),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),

@@ -628,3 +628,15 @@ TransactionsPage(
 - **布局**：360dp、393×852、大字号 2.0、浅/深色无 overflow、无异常；三种空态文案正确。
 - **质量门禁**：`dart format .`、`flutter analyze`、`flutter test` 全绿；`docs/design/components.md`、`docs/design/ui-guidelines.md`、`docs/product/product.md`、`docs/product/acceptance-checklist.md`、`CHANGELOG.md` 同步。
 - **范围**：未改 SQLite schema、备份格式、AI 工具、Android 原生层；未新增依赖；UI 截图/录屏随交付说明提供。
+
+---
+
+## 13. 验收调整（2026-12-01）
+
+用户验收后按实际观感调整（结论以当前源码与 `docs/design/ui-guidelines.md` 为准）：
+
+- 余额卡移除「当前余额」大数字和底部小字（转账/退款说明、筛选说明）；当前余额仍只在账户详情页展示。
+- 收支概览移除底部「N 笔收支 / 日均支出 / 最大单笔」小字，只保留收入/支出/结余与各自笔数。
+- 时间范围与分类/标签筛选合并到同一个 `Wrap`，空间不足自动换行；修复 `AnchoredMenuChoice` 作为 ListView 直接子项被拉满导致锚点菜单偏右、「全部时间」胶囊占满整行的问题。
+- 「查看更多」通过 `SectionHeaderAction.trailingOffsetY: -1` 与箭头光学对齐；首页数字保持默认 0。
+

@@ -1314,42 +1314,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountReportNetChange => 'Net change';
 
   @override
-  String get accountReportBalanceChangeNote =>
-      'Period change includes transfers, settled refunds, and fees';
-
-  @override
-  String accountReportBalanceInCurrency(String currency) {
-    return 'Balances in $currency';
-  }
-
-  @override
   String get accountReportFlowTitle => 'Income & expense';
-
-  @override
-  String accountReportFlowInCurrency(String currency) {
-    return 'Income and expense in $currency';
-  }
-
-  @override
-  String accountReportFlowCount(int count) {
-    return '$count income/expense entries';
-  }
-
-  @override
-  String get accountReportAverageDailyExpense => 'Average daily expense';
-
-  @override
-  String get accountReportLargestExpense => 'Largest expense';
 
   @override
   String get accountReportNoEntriesInPeriod => 'No transactions in this period';
 
   @override
   String get accountReportNoMatchDesc => 'Try a different category or tag.';
-
-  @override
-  String get accountReportBalanceFilterNote =>
-      'Category and tag filters don\'t affect the balance';
 
   @override
   String get accountReportFlowChartTitle => 'Income vs expense';

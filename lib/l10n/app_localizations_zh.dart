@@ -1284,40 +1284,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountReportNetChange => '净变化';
 
   @override
-  String get accountReportBalanceChangeNote => '期末变化含转账、退款到账与手续费';
-
-  @override
-  String accountReportBalanceInCurrency(String currency) {
-    return '余额按 $currency 计';
-  }
-
-  @override
   String get accountReportFlowTitle => '收支概览';
-
-  @override
-  String accountReportFlowInCurrency(String currency) {
-    return '收支按 $currency 计';
-  }
-
-  @override
-  String accountReportFlowCount(int count) {
-    return '$count 笔收支';
-  }
-
-  @override
-  String get accountReportAverageDailyExpense => '日均支出';
-
-  @override
-  String get accountReportLargestExpense => '最大单笔';
 
   @override
   String get accountReportNoEntriesInPeriod => '该时间段没有交易';
 
   @override
   String get accountReportNoMatchDesc => '换一个分类或标签再试。';
-
-  @override
-  String get accountReportBalanceFilterNote => '分类、标签筛选不影响余额';
 
   @override
   String get accountReportFlowChartTitle => '收支对比';
