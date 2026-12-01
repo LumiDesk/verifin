@@ -154,7 +154,6 @@ void main() {
       'appearance': 'dark',
       'surface': 'default',
       'opacity': 85,
-      'accent': 'royal',
       'hideAmounts': true,
       'trendDays': 30,
       'budgetMetric': 'remaining',
@@ -162,6 +161,26 @@ void main() {
     });
     expect(calls, contains('app:refreshWidgetInstance'));
     expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  testWidgets('旧实例的背板材质在重新配置时保留，预览与保存结果一致', (tester) async {
+    // v1.23.2 之后 surface 不再出现在配置页，但旧实例仍按它渲染。
+    mockChannels(
+      config:
+          '{"v":1,"bookId":"book-1","appearance":"dark","surface":"soft","opacity":85}',
+    );
+    await pumpPage(tester);
+
+    expect(saveEnabled(tester), isTrue);
+    expect(draftPreview(tester).surface, 'soft');
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['surface'], 'soft');
+    expect(config.containsKey('accent'), isFalse);
   });
 
   testWidgets('预算模板可选剩余/已用并同步预览', (tester) async {

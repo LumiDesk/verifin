@@ -125,7 +125,6 @@ void main() {
       appearance: WidgetAppearance.dark,
       surface: WidgetSurfaceStyle.soft,
       opacity: 85,
-      accent: WidgetAccent.mint,
       hideAmounts: true,
       trendDays: WidgetTrendPeriod.days7,
       budgetMetric: WidgetBudgetMetric.used,
@@ -134,16 +133,17 @@ void main() {
     final decoded = WidgetInstanceConfig.decode(config.encode())!;
     expect(decoded.surface, WidgetSurfaceStyle.soft);
     expect(decoded.opacity, 85);
-    expect(decoded.accent, WidgetAccent.mint);
     expect(decoded.hideAmounts, isTrue);
     expect(decoded.trendDays, WidgetTrendPeriod.days7);
     expect(decoded.budgetMetric, WidgetBudgetMetric.used);
     expect(decoded.backgroundImage, 'data:image/jpeg;base64,AAAA');
 
-    final legacy = WidgetInstanceConfig.decode('{"bookId":"book-1"}')!;
+    // 已移除的 accent 键留在旧配置里时必须被忽略，不能因此把整个实例判成未配置。
+    final legacy = WidgetInstanceConfig.decode(
+      '{"bookId":"book-1","accent":"mint"}',
+    )!;
     expect(legacy.surface, WidgetSurfaceStyle.defaultSurface);
     expect(legacy.opacity, 100);
-    expect(legacy.accent, WidgetAccent.royal);
     expect(legacy.hideAmounts, isFalse);
     expect(legacy.trendDays, WidgetTrendPeriod.days30);
     expect(legacy.budgetMetric, WidgetBudgetMetric.remaining);

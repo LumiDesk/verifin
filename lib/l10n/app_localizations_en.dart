@@ -4209,25 +4209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetBackgroundImageClear => 'Remove background image';
 
   @override
-  String get widgetSurfaceDefault => 'Default';
-
-  @override
-  String get widgetSurfaceSoft => 'Soft';
-
-  @override
   String get widgetOpacity => 'Opacity';
-
-  @override
-  String get widgetAccentRoyal => 'Royal blue';
-
-  @override
-  String get widgetAccentMint => 'Mint';
-
-  @override
-  String get widgetAccentAmber => 'Amber';
-
-  @override
-  String get widgetAccentIndigo => 'Indigo';
 
   @override
   String get widgetHideAmounts => 'Hide amounts';

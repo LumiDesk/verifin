@@ -106,7 +106,7 @@ enum class WidgetAppearance(val key: String) {
     }
 }
 
-/** 旧实例背景字段；配置页不再开放，统一回退 default。 */
+/** 旧实例的背板材质；配置页不再开放，重新配置时必须原样保留。 */
 enum class WidgetSurfaceStyle(val key: String) {
     DEFAULT("default"),
     SOFT("soft");
@@ -117,25 +117,6 @@ enum class WidgetSurfaceStyle(val key: String) {
     }
 }
 
-/** 旧实例强调色字段；配置页不再开放，运行时固定品牌蓝。 */
-enum class WidgetAccent(val key: String) {
-    ROYAL("royal"),
-    MINT("mint"),
-    AMBER("amber"),
-    INDIGO("indigo");
-
-    companion object {
-        fun fromKey(key: String?): WidgetAccent =
-            entries.firstOrNull { it.key == key } ?: ROYAL
-    }
-}
-
-/**
- * 一个桌面实例的配置。
- *
- * `v` 为后续样式、指标和尺寸配置预留；旧版 `{bookId, appearance}` 没有新字段时按默认值
- * 读取。未知字段一律忽略，避免旧代码看到新配置时整体失效。
- */
 /** 预算实例显示「剩余」还是「已用」。 */
 enum class WidgetBudgetMetric(val key: String) {
     REMAINING("remaining"),
@@ -147,12 +128,17 @@ enum class WidgetBudgetMetric(val key: String) {
     }
 }
 
+/**
+ * 一个桌面实例的配置。
+ *
+ * `v` 为后续样式、指标和尺寸配置预留；旧版 `{bookId, appearance}` 没有新字段时按默认值
+ * 读取。未知字段一律忽略，避免旧代码看到新配置时整体失效。
+ */
 data class WidgetInstanceConfig(
     val bookId: String = "",
     val appearance: WidgetAppearance = WidgetAppearance.SYSTEM,
     val surface: WidgetSurfaceStyle = WidgetSurfaceStyle.DEFAULT,
     val opacity: Int = 100,
-    val accent: WidgetAccent = WidgetAccent.ROYAL,
     val hideAmounts: Boolean = false,
     val trendDays: Int = 30,
     val budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
@@ -166,7 +152,6 @@ data class WidgetInstanceConfig(
         .put("appearance", appearance.key)
         .put("surface", surface.key)
         .put("opacity", opacity.coerceIn(0, 100))
-        .put("accent", accent.key)
         .put("hideAmounts", hideAmounts)
         .put("trendDays", trendDays)
         .put("budgetMetric", budgetMetric.key)
@@ -187,7 +172,6 @@ data class WidgetInstanceConfig(
                     appearance = WidgetAppearance.fromKey(json.optString("appearance")),
                     surface = WidgetSurfaceStyle.fromKey(json.optString("surface")),
                     opacity = json.optInt("opacity", 100).coerceIn(0, 100),
-                    accent = WidgetAccent.fromKey(json.optString("accent")),
                     hideAmounts = json.optBoolean("hideAmounts", false),
                     trendDays = json.optInt("trendDays", 30)
                         .takeIf { it == 7 || it == 30 || it == 90 } ?: 30,

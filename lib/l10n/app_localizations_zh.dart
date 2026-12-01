@@ -4093,25 +4093,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetBackgroundImageClear => '移除背景图';
 
   @override
-  String get widgetSurfaceDefault => '默认';
-
-  @override
-  String get widgetSurfaceSoft => '柔和';
-
-  @override
   String get widgetOpacity => '不透明度';
-
-  @override
-  String get widgetAccentRoyal => '皇家蓝';
-
-  @override
-  String get widgetAccentMint => '薄荷';
-
-  @override
-  String get widgetAccentAmber => '琥珀';
-
-  @override
-  String get widgetAccentIndigo => '靛蓝';
 
   @override
   String get widgetHideAmounts => '隐藏金额';

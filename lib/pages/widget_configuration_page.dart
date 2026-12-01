@@ -287,9 +287,8 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
         WidgetInstanceConfig(
           bookId: _bookId,
           appearance: _appearance,
-          surface: WidgetSurfaceStyle.defaultSurface,
+          surface: _preservedSurface,
           opacity: _opacity,
-          accent: WidgetAccent.royal,
           hideAmounts: _hideAmounts,
           backgroundImage: _backgroundImage,
           trendDays: _trendDays,
@@ -317,6 +316,11 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
   /// 账本必选：没有可选账本、或用户还没选账本时都不允许保存。
   bool _canSave(WidgetSetupSession session) =>
       session.books.isNotEmpty && session.books.containsKey(_bookId);
+
+  /// 背板材质已不在配置页开放（v1.23.2 起）；旧实例重新配置时沿用原值，
+  /// 否则用户只想换个账本，桌面外观却被悄悄改回默认。
+  WidgetSurfaceStyle get _preservedSurface =>
+      _session?.config?.surface ?? WidgetSurfaceStyle.defaultSurface;
 
   Future<void> _pickBackgroundImage(WidgetSetupSession session) async {
     final l = AppLocalizations.of(context);
@@ -398,6 +402,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
                           heightDp: session.heightDp,
                           bookId: _bookId,
                           appearance: _appearance,
+                          surface: _preservedSurface,
                           opacity: _opacity,
                           hideAmounts: _hideAmounts,
                           backgroundImage: _backgroundImage,
@@ -635,6 +640,7 @@ class _WidgetDraftPreview extends StatelessWidget {
     required this.heightDp,
     required this.bookId,
     required this.appearance,
+    required this.surface,
     required this.opacity,
     required this.hideAmounts,
     required this.backgroundImage,
@@ -648,6 +654,7 @@ class _WidgetDraftPreview extends StatelessWidget {
   final int heightDp;
   final String bookId;
   final WidgetAppearance appearance;
+  final WidgetSurfaceStyle surface;
   final int opacity;
   final bool hideAmounts;
   final String backgroundImage;
@@ -674,9 +681,8 @@ class _WidgetDraftPreview extends StatelessWidget {
           height: height,
           bookId: bookId,
           appearance: appearance,
-          surface: WidgetSurfaceStyle.defaultSurface.key,
+          surface: surface.key,
           opacity: opacity,
-          accent: WidgetAccent.royal.key,
           hideAmounts: hideAmounts,
           backgroundImage: backgroundImage,
           trendDays: trendDays.days,

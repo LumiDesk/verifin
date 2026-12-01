@@ -9,7 +9,7 @@ const String widgetBooksKey = 'verifin.widget.books';
 const String widgetLocaleKey = 'verifin.widget.locale';
 const String widgetConfigPrefix = 'verifin.widget.config.';
 
-/// 单个桌面实例的配置：账本必选；外观、背景、不透明度、强调色与隐藏金额可选。
+/// 单个桌面实例的配置：账本必选；外观、背景、不透明度与隐藏金额可选。
 ///
 /// `v` 为后续样式/指标配置预留；旧版没有该字段时按 v1 读取。配置按 Android
 /// `appWidgetId` 隔离，删除实例时由原生 Receiver 清理，不进备份。
@@ -19,7 +19,6 @@ class WidgetInstanceConfig {
     required this.appearance,
     this.surface = WidgetSurfaceStyle.defaultSurface,
     this.opacity = 100,
-    this.accent = WidgetAccent.royal,
     this.hideAmounts = false,
     this.trendDays = WidgetTrendPeriod.days30,
     this.budgetMetric = WidgetBudgetMetric.remaining,
@@ -30,11 +29,12 @@ class WidgetInstanceConfig {
 
   final String bookId;
   final WidgetAppearance appearance;
+
+  /// 旧实例的背板材质；配置页已不开放，重新配置时必须原样保留。
   final WidgetSurfaceStyle surface;
 
   /// 背景不透明度百分比（0–100）。
   final int opacity;
-  final WidgetAccent accent;
   final bool hideAmounts;
   final WidgetTrendPeriod trendDays;
   final WidgetBudgetMetric budgetMetric;
@@ -57,7 +57,6 @@ class WidgetInstanceConfig {
             : WidgetAppearance.fallback,
         surface: WidgetSurfaceStyle.fromKey(decoded['surface'] as String?),
         opacity: ((decoded['opacity'] as int?) ?? 100).clamp(0, 100),
-        accent: WidgetAccent.fromKey(decoded['accent'] as String?),
         hideAmounts: decoded['hideAmounts'] == true,
         trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
         budgetMetric: WidgetBudgetMetric.fromKey(
@@ -77,7 +76,6 @@ class WidgetInstanceConfig {
     'appearance': appearance.key,
     'surface': surface.key,
     'opacity': opacity,
-    'accent': accent.key,
     'hideAmounts': hideAmounts,
     'trendDays': trendDays.days,
     'budgetMetric': budgetMetric.key,
