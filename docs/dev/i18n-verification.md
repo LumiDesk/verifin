@@ -42,7 +42,7 @@
 
 这些是**无界面上下文**的文案，专门写了按语言偏好解析的通道，需重点验证：
 
-1. **桌面小组件**：语言切到 English 后（语言偏好变化会触发一次投影推送），组件正文的指标行应随所选指标变为 Spent today / Spent this week / Spent this month / Last 7 days / Last 30 days / Last 90 days / This week / This month / Budget remaining / Budget used / Net worth / Total assets / Total liabilities（中文为「今日支出」「本周支出」「本月支出」「近 7 日支出」…「剩余预算」「已用预算」「净资产」「总资产」「总负债」）；系统选择器里的模板名应变成 Quick entry / Budget progress / Cash flow trend / Net worth；配置页的指标选项文案同样跟随应用语言。桌面文案来自原生 `strings.xml`，由投影推送携带的应用语言解析，不跟随系统语言。
+1. **桌面小组件**：语言切到 English 后（语言偏好变化会触发一次投影推送），组件正文的指标行应随所选指标变为 Spent today / Spent this week / Spent this month / Last 7 days / Last 30 days / Last 90 days / Budget remaining / Budget used / Net worth / Total assets / Total liabilities（中文为「今日支出」「本周支出」「本月支出」「近 7 日支出」「近 30 日支出」「近 90 日支出」「剩余预算」「已用预算」「净资产」「总资产」「总负债」）；系统选择器里的模板名应变成 Quick entry / Budget progress / Cash flow trend / Net worth。配置页的指标选项使用短文案 Today / This week / This month / Last 7 days / Last 30 days / Last 90 days / Remaining budget / Budget used / Net worth / Total assets / Total liabilities（中文「今日」「本周」「本月」「近 7 日」「近 30 日」「近 90 日」「剩余预算」「已用预算」「净资产」「总资产」「总负债」），同样跟随应用语言。桌面文案来自原生 `strings.xml`，由投影推送携带的应用语言解析，不跟随系统语言。
 2. **记账提醒通知**：English 下设置每日提醒，到点后通知标题 / 内容应为英文（Daily reminder / Don't forget to record today's spending!）。
 3. **生物解锁系统弹窗**：English 下触发生物解锁，系统弹窗的标题、取消按钮等应为英文（中文模式下应全中文，无中英混杂）。
 4. **首启动播种**：卸载重装（或初始化数据），系统语言为英文时完成引导 → 默认账本应为 "Daily Ledger"、分类为 Dining / Transport…；系统语言中文时应为「日常账本 / 餐饮…」。
