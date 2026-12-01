@@ -55,18 +55,14 @@ data class WidgetTheme(
                 WidgetSurfaceStyle.DEFAULT -> if (dark) 0xFF1A1F27.toInt() else 0xFFFFFFFF.toInt()
                 WidgetSurfaceStyle.SOFT -> if (dark) 0xFF232A35.toInt() else 0xFFF3F5F8.toInt()
             }
-            val accent = when (config.accent) {
-                WidgetAccent.ROYAL -> 0xFF346EDB.toInt()
-                WidgetAccent.MINT -> 0xFF12B8A6.toInt()
-                WidgetAccent.AMBER -> 0xFFD97706.toInt()
-                WidgetAccent.INDIGO -> 0xFF4F46E5.toInt()
-            }
+            // 强调色不再开放；旧配置也统一品牌蓝。
+            val accent = 0xFF346EDB.toInt()
             val base = if (dark) darkTheme else light
             return base.copy(
                 surface = surface,
                 accent = accent,
                 chartFill = withAlpha(accent, if (dark) 0.25f else 0.13f),
-                opacity = config.opacity.fraction,
+                opacity = config.opacity.coerceIn(0, 100) / 100f,
             )
         }
 

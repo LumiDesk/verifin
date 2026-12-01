@@ -24,7 +24,6 @@ import top.talyra42.verifin.widget.WidgetAccent
 import top.talyra42.verifin.widget.WidgetBudgetMetric
 import top.talyra42.verifin.widget.WidgetDisplay
 import top.talyra42.verifin.widget.WidgetInstanceConfig
-import top.talyra42.verifin.widget.WidgetOpacity
 import top.talyra42.verifin.widget.WidgetSurfaceStyle
 import top.talyra42.verifin.widget.WidgetPreviewRenderer
 import top.talyra42.verifin.widget.WidgetSize
@@ -99,7 +98,7 @@ class WidgetRemoteViewsInstrumentationTest {
         val config = WidgetInstanceConfig(
             bookId = "book-x",
             surface = WidgetSurfaceStyle.SOFT,
-            opacity = WidgetOpacity.VEIL,
+            opacity = 70,
             accent = WidgetAccent.MINT,
             hideAmounts = true,
         )

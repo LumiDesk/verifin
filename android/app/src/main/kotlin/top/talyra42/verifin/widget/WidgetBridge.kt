@@ -79,13 +79,14 @@ class WidgetBridge(
                         bookId = call.argument<String>("bookId").orEmpty(),
                         appearance = WidgetAppearance.fromKey(call.argument<String>("appearance")),
                         surface = WidgetSurfaceStyle.fromKey(call.argument<String>("surface")),
-                        opacity = WidgetOpacity.fromValue(call.argument<Int>("opacity")),
+                        opacity = (call.argument<Int>("opacity") ?: 100).coerceIn(0, 100),
                         accent = WidgetAccent.fromKey(call.argument<String>("accent")),
                         hideAmounts = call.argument<Boolean>("hideAmounts") ?: false,
                         trendDays = call.argument<Int>("trendDays") ?: 30,
                         budgetMetric = WidgetBudgetMetric.fromKey(
                             call.argument<String>("budgetMetric"),
                         ),
+                        backgroundImage = call.argument<String>("backgroundImage").orEmpty(),
                     )
                     result.success(
                         WidgetPreviewRenderer.png(

@@ -7496,11 +7496,29 @@ abstract class AppLocalizations {
   /// **'重新读取账本'**
   String get widgetReloadBooks;
 
-  /// No description provided for @widgetSurface.
+  /// No description provided for @widgetBackgroundImage.
   ///
   /// In zh, this message translates to:
-  /// **'背景'**
-  String get widgetSurface;
+  /// **'背景图片'**
+  String get widgetBackgroundImage;
+
+  /// No description provided for @widgetBackgroundImageNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选择'**
+  String get widgetBackgroundImageNone;
+
+  /// No description provided for @widgetBackgroundImageSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选择'**
+  String get widgetBackgroundImageSet;
+
+  /// No description provided for @widgetBackgroundImageClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除背景图'**
+  String get widgetBackgroundImageClear;
 
   /// No description provided for @widgetSurfaceDefault.
   ///
@@ -7519,30 +7537,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'不透明度'**
   String get widgetOpacity;
-
-  /// No description provided for @widgetOpacityFull.
-  ///
-  /// In zh, this message translates to:
-  /// **'100%'**
-  String get widgetOpacityFull;
-
-  /// No description provided for @widgetOpacityLight.
-  ///
-  /// In zh, this message translates to:
-  /// **'85%'**
-  String get widgetOpacityLight;
-
-  /// No description provided for @widgetOpacityVeil.
-  ///
-  /// In zh, this message translates to:
-  /// **'70%'**
-  String get widgetOpacityVeil;
-
-  /// No description provided for @widgetAccent.
-  ///
-  /// In zh, this message translates to:
-  /// **'强调色'**
-  String get widgetAccent;
 
   /// No description provided for @widgetAccentRoyal.
   ///

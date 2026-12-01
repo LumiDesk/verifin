@@ -4081,7 +4081,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetReloadBooks => '重新读取账本';
 
   @override
-  String get widgetSurface => '背景';
+  String get widgetBackgroundImage => '背景图片';
+
+  @override
+  String get widgetBackgroundImageNone => '未选择';
+
+  @override
+  String get widgetBackgroundImageSet => '已选择';
+
+  @override
+  String get widgetBackgroundImageClear => '移除背景图';
 
   @override
   String get widgetSurfaceDefault => '默认';
@@ -4091,18 +4100,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetOpacity => '不透明度';
-
-  @override
-  String get widgetOpacityFull => '100%';
-
-  @override
-  String get widgetOpacityLight => '85%';
-
-  @override
-  String get widgetOpacityVeil => '70%';
-
-  @override
-  String get widgetAccent => '强调色';
 
   @override
   String get widgetAccentRoyal => '皇家蓝';

@@ -124,23 +124,25 @@ void main() {
       bookId: 'book-1',
       appearance: WidgetAppearance.dark,
       surface: WidgetSurfaceStyle.soft,
-      opacity: WidgetOpacity.light,
+      opacity: 85,
       accent: WidgetAccent.mint,
       hideAmounts: true,
       trendDays: WidgetTrendPeriod.days7,
       budgetMetric: WidgetBudgetMetric.used,
+      backgroundImage: 'data:image/jpeg;base64,AAAA',
     );
     final decoded = WidgetInstanceConfig.decode(config.encode())!;
     expect(decoded.surface, WidgetSurfaceStyle.soft);
-    expect(decoded.opacity, WidgetOpacity.light);
+    expect(decoded.opacity, 85);
     expect(decoded.accent, WidgetAccent.mint);
     expect(decoded.hideAmounts, isTrue);
     expect(decoded.trendDays, WidgetTrendPeriod.days7);
     expect(decoded.budgetMetric, WidgetBudgetMetric.used);
+    expect(decoded.backgroundImage, 'data:image/jpeg;base64,AAAA');
 
     final legacy = WidgetInstanceConfig.decode('{"bookId":"book-1"}')!;
     expect(legacy.surface, WidgetSurfaceStyle.defaultSurface);
-    expect(legacy.opacity, WidgetOpacity.full);
+    expect(legacy.opacity, 100);
     expect(legacy.accent, WidgetAccent.royal);
     expect(legacy.hideAmounts, isFalse);
     expect(legacy.trendDays, WidgetTrendPeriod.days30);

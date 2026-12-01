@@ -18,11 +18,12 @@ class WidgetInstanceConfig {
     required this.bookId,
     required this.appearance,
     this.surface = WidgetSurfaceStyle.defaultSurface,
-    this.opacity = WidgetOpacity.full,
+    this.opacity = 100,
     this.accent = WidgetAccent.royal,
     this.hideAmounts = false,
     this.trendDays = WidgetTrendPeriod.days30,
     this.budgetMetric = WidgetBudgetMetric.remaining,
+    this.backgroundImage = '',
   });
 
   static const int schemaVersion = 1;
@@ -30,11 +31,16 @@ class WidgetInstanceConfig {
   final String bookId;
   final WidgetAppearance appearance;
   final WidgetSurfaceStyle surface;
-  final WidgetOpacity opacity;
+
+  /// 背景不透明度百分比（0–100）。
+  final int opacity;
   final WidgetAccent accent;
   final bool hideAmounts;
   final WidgetTrendPeriod trendDays;
   final WidgetBudgetMetric budgetMetric;
+
+  /// 已裁剪的实例背景图 data URL；空串表示使用 surface 纯色。
+  final String backgroundImage;
 
   static WidgetInstanceConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -50,13 +56,14 @@ class WidgetInstanceConfig {
             ? WidgetAppearance.fromKey(appearance)
             : WidgetAppearance.fallback,
         surface: WidgetSurfaceStyle.fromKey(decoded['surface'] as String?),
-        opacity: WidgetOpacity.fromValue(decoded['opacity'] as int?),
+        opacity: ((decoded['opacity'] as int?) ?? 100).clamp(0, 100),
         accent: WidgetAccent.fromKey(decoded['accent'] as String?),
         hideAmounts: decoded['hideAmounts'] == true,
         trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
         budgetMetric: WidgetBudgetMetric.fromKey(
           decoded['budgetMetric'] as String?,
         ),
+        backgroundImage: decoded['backgroundImage'] as String? ?? '',
       );
     } on Object {
       // 共享存储可能被旧版本/手工修改成任意形状；解析失败一律当作未配置。
@@ -69,11 +76,12 @@ class WidgetInstanceConfig {
     'bookId': bookId,
     'appearance': appearance.key,
     'surface': surface.key,
-    'opacity': opacity.value,
+    'opacity': opacity,
     'accent': accent.key,
     'hideAmounts': hideAmounts,
     'trendDays': trendDays.days,
     'budgetMetric': budgetMetric.key,
+    'backgroundImage': backgroundImage,
   });
 }
 

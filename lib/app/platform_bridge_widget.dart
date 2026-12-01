@@ -164,6 +164,7 @@ class AppWidgetBridge {
     bool hideAmounts = false,
     int trendDays = 30,
     String budgetMetric = 'remaining',
+    String backgroundImage = '',
     bool sample = false,
   }) async {
     try {
@@ -175,6 +176,13 @@ class AppWidgetBridge {
             'widgetId': widgetId,
             'bookId': bookId,
             'appearance': appearance,
+            'surface': surface,
+            'opacity': opacity,
+            'accent': accent,
+            'hideAmounts': hideAmounts,
+            'trendDays': trendDays,
+            'budgetMetric': budgetMetric,
+            'backgroundImage': backgroundImage,
             'sample': sample,
           });
     } on MissingPluginException {
