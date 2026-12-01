@@ -151,6 +151,7 @@ debug 支持 hot reload；最终图形/图片识账/插件行为必须另外用 
 - 提交前 format、analyze、全量测试及发布外观专项；数据库相关改动跑 ffi 持久化/迁移矩阵。
 - 正式 APK/AAB 只由授权后的 CI 发布生成。本地 APK 是诊断证据，不作为正式交付。
 - GitHub 自分发 APK 由 CI 校验：原生库只能包含 `arm64-v8a`，且 `versionCode` 必须与 `pubspec.yaml` 的 build number 一致；ABI 拆分不得恢复默认的 versionCode 偏移，否则 GitHub / Play 渠道间无法正常覆盖升级。
+- Google Play 上架使用 CI 预发布中的 AAB 上传 Play Console；商店版本由 Play 负责更新，应用内不提供「检查更新」入口。两个渠道使用同一签名，可直接覆盖安装；若未来更改签名配置，需重新确认跨渠道升级。
 - CI 成功后下载同签名、更高 versionCode APK 覆盖安装，保留账目；用户验收后才提升 Latest。
 - 应用内「检查更新」只识别正式版；预发布版本请在 Releases 页面手动下载。发布后核对 releases 列表中的版本与 APK 元数据。
   用户要求自行通过应用内检查更新升级时，只把用户带到对应的 Release 页面，不代替用户下载或安装。

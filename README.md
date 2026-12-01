@@ -6,13 +6,14 @@
 
 **完全免费 · 本地优先的 Android 记账应用**
 
-[官网](https://verifin.talyra42.top/) · [下载最新版](https://github.com/LumiDesk/verifin/releases) · [Community](https://t.me/verifin_app) · [产品文档](docs/product/product.md) · [问题反馈](https://github.com/LumiDesk/verifin/issues)
+[官网](https://verifin.talyra42.top/) · [Google Play](https://play.google.com/store/apps/details?id=top.talyra42.verifin) · [GitHub Releases](https://github.com/LumiDesk/verifin/releases) · [Community](https://t.me/verifin_app) · [产品文档](docs/product/product.md) · [问题反馈](https://github.com/LumiDesk/verifin/issues)
 
 [![官网](https://img.shields.io/badge/官网-verifin.talyra42.top-346edb?style=flat-square)](https://verifin.talyra42.top/)
+[![Google Play](https://img.shields.io/badge/Google%20Play-已上架-34A853?style=flat-square&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=top.talyra42.verifin)
 [![Release](https://img.shields.io/github/v/release/LumiDesk/verifin?style=flat-square&label=版本&color=346edb)](https://github.com/LumiDesk/verifin/releases)
 [![Telegram](https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/verifin_app)
 [![Stars](https://img.shields.io/github/stars/LumiDesk/verifin?style=flat-square&label=Stars&color=f59e0b)](https://github.com/LumiDesk/verifin/stargazers)
-[![Downloads](https://img.shields.io/github/downloads/LumiDesk/verifin/total?style=flat-square&label=下载&color=3498db)](https://github.com/LumiDesk/verifin/releases)
+[![Downloads](https://img.shields.io/github/downloads/LumiDesk/verifin/total?style=flat-square&label=GitHub%20下载&color=3498db)](https://github.com/LumiDesk/verifin/releases)
 [![Issues](https://img.shields.io/github/issues/LumiDesk/verifin?style=flat-square&label=Issues&color=64748b)](https://github.com/LumiDesk/verifin/issues)
 [![License](https://img.shields.io/badge/许可证-GPL--3.0--or--later-16a34a?style=flat-square)](LICENSE)
 
@@ -74,9 +75,12 @@ Veri Fin 是一款仅面向 Android 的个人记账应用。没有账号、没�
 
 ## 下载
 
-可以从 [官网](https://verifin.talyra42.top/) 或 [GitHub Releases](https://github.com/LumiDesk/verifin/releases) 下载 Android 安装包。GitHub 分发版提供 `arm64-v8a` APK。
+Veri Fin 已上架 Google Play，也可以从官网或 GitHub Releases 获取安装包：
 
-升级前请先在应用内导出备份，直接覆盖安装，不要卸载应用或清除应用数据。
+- **[Google Play](https://play.google.com/store/apps/details?id=top.talyra42.verifin)**：推荐大多数用户使用，由商店按设备架构分发并自动更新；应用内隐藏「检查更新」入口。
+- **[GitHub Releases](https://github.com/LumiDesk/verifin/releases)** / **[官网](https://verifin.talyra42.top/)**：GitHub 分发版提供 `arm64-v8a` APK；应用内「检查更新」只查询 GitHub 正式版并跳转对应 Release 页面，不下载、不安装 APK。
+
+两个渠道使用同一个 `applicationId` 和同一签名，账目数据都只保存在设备本地。升级或切换渠道时可直接覆盖安装，**不要卸载旧版本或清除应用数据**；换机、重装或切换渠道前，仍建议先在「数据管理」导出备份。
 
 ## 开发
 

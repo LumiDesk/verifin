@@ -106,6 +106,16 @@ gh release edit vX.Y.Z --prerelease=false --latest
 同时把发布说明里仅适用于预发布的那行（`⚠️ 预发布（待验证）…`）删掉并提交，
 避免下次复制模板时带上。
 
+### Google Play 同步上架（需要授权）
+
+Google Play 使用同一次 CI 构建的 AAB：
+
+1. 从预发布资产下载 `verifin-vX.Y.Z-*.aab`。
+2. 在 Play Console 创建对应版本，按商店要求填写「What's new」，提交审核。
+3. 确认版本号与 GitHub 渠道一致；Play 更新由商店负责，应用内不提供「检查更新」入口。
+
+上传、送审与发布都是对外动作，只有用户明确授权后才能执行。
+
 未提升的旧预发布：
 
 ```bash
@@ -136,7 +146,8 @@ gh run list --workflow telegram-release.yml --limit 1
 3. CI 结论；修过什么。
 4. 验收清单执行情况。
 5. Telegram 公告状态（成功 / 手动补发 / 失败原因）。
-6. 遗留风险 / 需要用户决定的事。
+6. Google Play 上传/审核状态（如本次同步上架）。
+7. 遗留风险 / 需要用户决定的事。
 
 ## Never
 
