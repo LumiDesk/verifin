@@ -290,7 +290,7 @@ void main() {
     expect(find.byType(VeriDonutChart), findsOneWidget);
   });
 
-  testWidgets('无交易期间显示期间空态，但余额卡仍显示', (tester) async {
+  testWidgets('无交易期间显示期间空态，但顶部汇总卡仍显示', (tester) async {
     await _pumpReport(tester);
 
     await tester.tap(find.byTooltip('上一段'));
@@ -304,7 +304,7 @@ void main() {
     expect(find.byKey(const Key('account_report_view_all')), findsNothing);
   });
 
-  testWidgets('账户从无交易时只保留余额卡和一个空态', (tester) async {
+  testWidgets('账户从无交易时只保留汇总卡和一个空态', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(393, 1400);
     addTearDown(tester.view.reset);
@@ -333,7 +333,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byKey(const Key('account_report_balance_card')),
+      find.byKey(const Key('account_report_summary_card')),
       findsOneWidget,
     );
     expect(find.text('该账户还没有交易记录。'), findsOneWidget);
@@ -397,7 +397,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(
-      find.byKey(const Key('account_report_balance_card')),
+      find.byKey(const Key('account_report_summary_card')),
       findsOneWidget,
     );
     expect(

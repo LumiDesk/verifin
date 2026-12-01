@@ -66,7 +66,7 @@ class _AccountReportPageState extends State<AccountReportPage> {
               _buildFilters(context, controller, data),
               const SizedBox(height: 10),
               if (data.isEmptyAccount) ...<Widget>[
-                _buildBalanceCard(context, data),
+                _buildSummaryCard(context, data),
                 const SizedBox(height: 10),
                 VeriCard(
                   child: EmptyState(
@@ -76,11 +76,9 @@ class _AccountReportPageState extends State<AccountReportPage> {
                   ),
                 ),
               ] else ...<Widget>[
-                // 余额与收支概览放在最上方、去掉各自标题行：两张无标题卡相邻，
-                // 避免标题与下方数字之间产生割裂感；期初/收入等指标自带标签。
-                _buildBalanceCard(context, data),
-                const SizedBox(height: 10),
-                _buildFlowCard(context, data),
+                // 顶部汇总卡：余额三指标 + 收支三指标合成一个 3×2 宫格，
+                // 不再分两张无标题卡；指标标签本身已经说明口径。
+                _buildSummaryCard(context, data),
                 const SizedBox(height: 10),
                 _buildBalanceTrendCard(context, data),
                 if (data.hasFlow) ...<Widget>[
@@ -189,9 +187,12 @@ class _AccountReportPageState extends State<AccountReportPage> {
     );
   }
 
-  Widget _buildBalanceCard(BuildContext context, _AccountReportData data) {
+  Widget _buildSummaryCard(BuildContext context, _AccountReportData data) {
     final l10n = AppLocalizations.of(context);
-    final code = data.account.currencyCode;
+    final controller = VeriFinScope.of(context);
+    final accountCode = data.account.currencyCode;
+    final base = controller.activeBook.baseCurrencyCode;
+    final summary = data.summary;
     final muted = Theme.of(
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.56);
@@ -199,9 +200,8 @@ class _AccountReportPageState extends State<AccountReportPage> {
         data.balanceSeries.closingBalance - data.balanceSeries.openingBalance;
 
     return VeriCard(
-      key: const Key('account_report_balance_card'),
+      key: const Key('account_report_summary_card'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,22 +209,64 @@ class _AccountReportPageState extends State<AccountReportPage> {
               SummaryMetric(
                 key: const Key('account_report_opening_balance'),
                 label: l10n.accountReportOpeningBalance,
-                value: formatUserMoney(data.balanceSeries.openingBalance, code),
+                value: formatUserMoney(
+                  data.balanceSeries.openingBalance,
+                  accountCode,
+                ),
                 color: Theme.of(context).colorScheme.onSurface,
               ),
               SummaryMetric(
                 key: const Key('account_report_closing_balance'),
                 label: l10n.accountReportClosingBalance,
-                value: formatUserMoney(data.balanceSeries.closingBalance, code),
+                value: formatUserMoney(
+                  data.balanceSeries.closingBalance,
+                  accountCode,
+                ),
                 color: Theme.of(context).colorScheme.onSurface,
               ),
               SummaryMetric(
                 key: const Key('account_report_net_change'),
                 label: l10n.accountReportNetChange,
-                value: formatSignedUserMoney(netChange, code),
+                value: formatSignedUserMoney(netChange, accountCode),
                 color: isZeroAmount(netChange)
                     ? muted
                     : netChange > 0
+                    ? veriSemantic(context, veriIncome)
+                    : veriSemantic(context, veriExpense),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SummaryMetric(
+                key: const Key('account_report_income'),
+                label: l10n.entryTypeIncome,
+                value: formatUserMoney(summary.income, base),
+                color: isZeroAmount(summary.income)
+                    ? muted
+                    : veriSemantic(context, veriIncome),
+                detail: l10n.entriesCount(summary.incomeCount),
+              ),
+              SummaryMetric(
+                key: const Key('account_report_expense'),
+                label: l10n.entryTypeExpense,
+                value: formatUserMoney(summary.expense, base),
+                color: isZeroAmount(summary.expense)
+                    ? muted
+                    : veriSemantic(context, veriExpense),
+                detail: l10n.entriesCount(summary.expenseCount),
+              ),
+              SummaryMetric(
+                key: const Key('account_report_net'),
+                label: l10n.netLabel,
+                value: formatSignedUserMoney(summary.net, base),
+                color: isZeroAmount(summary.net)
+                    ? Theme.of(context).colorScheme.onSurface
+                    : summary.net > 0
                     ? veriSemantic(context, veriIncome)
                     : veriSemantic(context, veriExpense),
               ),
@@ -275,58 +317,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
                 );
               },
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFlowCard(BuildContext context, _AccountReportData data) {
-    final l10n = AppLocalizations.of(context);
-    final controller = VeriFinScope.of(context);
-    final base = controller.activeBook.baseCurrencyCode;
-    final summary = data.summary;
-    final muted = Theme.of(
-      context,
-    ).colorScheme.onSurface.withValues(alpha: 0.56);
-
-    return VeriCard(
-      key: const Key('account_report_flow_card'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              SummaryMetric(
-                key: const Key('account_report_income'),
-                label: l10n.entryTypeIncome,
-                value: formatUserMoney(summary.income, base),
-                color: isZeroAmount(summary.income)
-                    ? muted
-                    : veriSemantic(context, veriIncome),
-                detail: l10n.entriesCount(summary.incomeCount),
-              ),
-              SummaryMetric(
-                key: const Key('account_report_expense'),
-                label: l10n.entryTypeExpense,
-                value: formatUserMoney(summary.expense, base),
-                color: isZeroAmount(summary.expense)
-                    ? muted
-                    : veriSemantic(context, veriExpense),
-                detail: l10n.entriesCount(summary.expenseCount),
-              ),
-              SummaryMetric(
-                key: const Key('account_report_net'),
-                label: l10n.netLabel,
-                value: formatSignedUserMoney(summary.net, base),
-                color: isZeroAmount(summary.net)
-                    ? Theme.of(context).colorScheme.onSurface
-                    : summary.net > 0
-                    ? veriSemantic(context, veriIncome)
-                    : veriSemantic(context, veriExpense),
-              ),
-            ],
           ),
         ],
       ),

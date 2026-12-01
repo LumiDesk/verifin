@@ -607,7 +607,7 @@ void main() {
 
     expect(find.textContaining('单位：'), findsNothing);
     expect(find.textContaining('10 \$'), findsWidgets);
-    // 新页面先展示余额与余额趋势，这里用加高视口让收支卡一起构建。
+    // 顶部 3×2 汇总卡同时展示账户币种余额与本位币收支，用加高视口保证整卡构建。
     expect(find.textContaining('72 ¥'), findsWidgets);
   });
 
