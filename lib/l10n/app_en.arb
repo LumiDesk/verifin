@@ -455,6 +455,44 @@
   "pickStatementDay": "Choose statement day",
   "accountNoteEditTitle": "Edit account note",
   "accountReportTitle": "Account report",
+  "accountReportBalanceTitle": "Balance",
+  "accountReportOpeningBalance": "Opening balance",
+  "accountReportClosingBalance": "Closing balance",
+  "accountReportNetChange": "Net change",
+  "accountReportBalanceChangeNote": "Period change includes transfers, settled refunds, and fees",
+  "accountReportBalanceInCurrency": "Balances in {currency}",
+  "@accountReportBalanceInCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReportFlowTitle": "Income & expense",
+  "accountReportFlowInCurrency": "Income and expense in {currency}",
+  "@accountReportFlowInCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "accountReportFlowCount": "{count} income/expense entries",
+  "@accountReportFlowCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountReportAverageDailyExpense": "Average daily expense",
+  "accountReportLargestExpense": "Largest expense",
+  "accountReportNoEntriesInPeriod": "No transactions in this period",
+  "accountReportNoMatchDesc": "Try a different category or tag.",
+  "accountReportBalanceFilterNote": "Category and tag filters don't affect the balance",
+  "accountReportFlowChartTitle": "Income vs expense",
+  "accountReportCategoryTitle": "Expense breakdown",
+  "viewMore": "View all",
   "thisMonth": "This month",
   "dueToday": "due today",
   "dueInDays": "{days} days left",

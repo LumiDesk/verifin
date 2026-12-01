@@ -2468,6 +2468,108 @@ abstract class AppLocalizations {
   /// **'账户报告'**
   String get accountReportTitle;
 
+  /// No description provided for @accountReportBalanceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'余额'**
+  String get accountReportBalanceTitle;
+
+  /// No description provided for @accountReportOpeningBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'期初余额'**
+  String get accountReportOpeningBalance;
+
+  /// No description provided for @accountReportClosingBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'期末余额'**
+  String get accountReportClosingBalance;
+
+  /// No description provided for @accountReportNetChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'净变化'**
+  String get accountReportNetChange;
+
+  /// No description provided for @accountReportBalanceChangeNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'期末变化含转账、退款到账与手续费'**
+  String get accountReportBalanceChangeNote;
+
+  /// No description provided for @accountReportBalanceInCurrency.
+  ///
+  /// In zh, this message translates to:
+  /// **'余额按 {currency} 计'**
+  String accountReportBalanceInCurrency(String currency);
+
+  /// No description provided for @accountReportFlowTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收支概览'**
+  String get accountReportFlowTitle;
+
+  /// No description provided for @accountReportFlowInCurrency.
+  ///
+  /// In zh, this message translates to:
+  /// **'收支按 {currency} 计'**
+  String accountReportFlowInCurrency(String currency);
+
+  /// No description provided for @accountReportFlowCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 笔收支'**
+  String accountReportFlowCount(int count);
+
+  /// No description provided for @accountReportAverageDailyExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'日均支出'**
+  String get accountReportAverageDailyExpense;
+
+  /// No description provided for @accountReportLargestExpense.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大单笔'**
+  String get accountReportLargestExpense;
+
+  /// No description provided for @accountReportNoEntriesInPeriod.
+  ///
+  /// In zh, this message translates to:
+  /// **'该时间段没有交易'**
+  String get accountReportNoEntriesInPeriod;
+
+  /// No description provided for @accountReportNoMatchDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一个分类或标签再试。'**
+  String get accountReportNoMatchDesc;
+
+  /// No description provided for @accountReportBalanceFilterNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'分类、标签筛选不影响余额'**
+  String get accountReportBalanceFilterNote;
+
+  /// No description provided for @accountReportFlowChartTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收支对比'**
+  String get accountReportFlowChartTitle;
+
+  /// No description provided for @accountReportCategoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'支出构成'**
+  String get accountReportCategoryTitle;
+
+  /// No description provided for @viewMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看更多'**
+  String get viewMore;
+
   /// No description provided for @thisMonth.
   ///
   /// In zh, this message translates to:

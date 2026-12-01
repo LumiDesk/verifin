@@ -1272,6 +1272,63 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountReportTitle => '账户报告';
 
   @override
+  String get accountReportBalanceTitle => '余额';
+
+  @override
+  String get accountReportOpeningBalance => '期初余额';
+
+  @override
+  String get accountReportClosingBalance => '期末余额';
+
+  @override
+  String get accountReportNetChange => '净变化';
+
+  @override
+  String get accountReportBalanceChangeNote => '期末变化含转账、退款到账与手续费';
+
+  @override
+  String accountReportBalanceInCurrency(String currency) {
+    return '余额按 $currency 计';
+  }
+
+  @override
+  String get accountReportFlowTitle => '收支概览';
+
+  @override
+  String accountReportFlowInCurrency(String currency) {
+    return '收支按 $currency 计';
+  }
+
+  @override
+  String accountReportFlowCount(int count) {
+    return '$count 笔收支';
+  }
+
+  @override
+  String get accountReportAverageDailyExpense => '日均支出';
+
+  @override
+  String get accountReportLargestExpense => '最大单笔';
+
+  @override
+  String get accountReportNoEntriesInPeriod => '该时间段没有交易';
+
+  @override
+  String get accountReportNoMatchDesc => '换一个分类或标签再试。';
+
+  @override
+  String get accountReportBalanceFilterNote => '分类、标签筛选不影响余额';
+
+  @override
+  String get accountReportFlowChartTitle => '收支对比';
+
+  @override
+  String get accountReportCategoryTitle => '支出构成';
+
+  @override
+  String get viewMore => '查看更多';
+
+  @override
   String get thisMonth => '本月';
 
   @override

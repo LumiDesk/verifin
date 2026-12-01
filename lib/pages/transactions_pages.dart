@@ -128,6 +128,7 @@ class TransactionsPage extends StatefulWidget {
     this.initialDate,
     this.accountId,
     this.initialCategoryId,
+    this.initialTagId,
     this.initialTimeFilter,
     this.initialPeriodAnchor,
     this.title,
@@ -136,6 +137,9 @@ class TransactionsPage extends StatefulWidget {
   final DateTime? initialDate;
   final String? accountId;
   final String? initialCategoryId;
+
+  /// 进入页面时预置的具体标签 id；「无标签 / 有标签」快捷项只在本页选择。
+  final String? initialTagId;
 
   /// 进入页面时的时间档与锚点。看板排行等入口下钻时必须带上，否则看到的是全部历史。
   /// 与 [initialDate]（按天视图）互斥，同时给时以按天视图为准。
@@ -202,6 +206,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     super.initState();
     _selectedAccountId = widget.accountId;
     _selectedCategoryId = widget.initialCategoryId;
+    _selectedTagId = widget.initialTagId;
     // 按天视图（日历/首页日期行进入）优先；否则采用调用方给的期间。
     if (!_dateMode) {
       _timeFilter = widget.initialTimeFilter ?? TransactionTimeFilter.all;

@@ -561,6 +561,9 @@ void main() {
   });
 
   testWidgets('账户报告页在多币种下不在页头声明单一单位', (WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 1600);
+    addTearDown(tester.view.reset);
     final controller = await makeController();
     final bookId = controller.activeBook.id;
     final account = Account(
@@ -604,6 +607,7 @@ void main() {
 
     expect(find.textContaining('单位：'), findsNothing);
     expect(find.textContaining('10 \$'), findsWidgets);
+    // 新页面先展示余额与余额趋势，这里用加高视口让收支卡一起构建。
     expect(find.textContaining('72 ¥'), findsWidgets);
   });
 
