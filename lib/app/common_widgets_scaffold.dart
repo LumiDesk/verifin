@@ -409,6 +409,97 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// 区块标题 + 右侧动作的组合：整行可点，右端固定一个圆形箭头。
+///
+/// 首页「最近交易」用它展示本期合计并进入交易明细；账户报告用它展示
+/// 「查看更多」。右侧文案可选，没有文案时只保留箭头。
+class SectionHeaderAction extends StatelessWidget {
+  const SectionHeaderAction({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.trailing,
+    this.trailingOffsetY = 0,
+  });
+
+  final String title;
+
+  /// 右侧附注（如本期合计或「查看更多」）；为空时只显示箭头。
+  final String? trailing;
+
+  /// 右侧文字的纵向微调（逻辑像素）。中文字形视觉中心比数字低约 1dp，
+  /// 需要和 24dp 圆形箭头严格对齐时传负值；默认不偏移，首页数字保持原样。
+  final double trailingOffsetY;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final trailingText = trailing;
+    return Semantics(
+      button: onTap != null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(veriRadiusSm),
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (trailingText != null && trailingText.isNotEmpty) ...<Widget>[
+                Transform.translate(
+                  offset: Offset(0, trailingOffsetY),
+                  child: Text(
+                    trailingText,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.52),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              const SectionHeaderCircleArrow(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SectionHeaderCircleArrow extends StatelessWidget {
+  const SectionHeaderCircleArrow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Icon(
+        Icons.chevron_right,
+        size: 17,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,

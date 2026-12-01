@@ -2468,6 +2468,54 @@ abstract class AppLocalizations {
   /// **'账户报告'**
   String get accountReportTitle;
 
+  /// No description provided for @accountReportOpeningBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'期初余额'**
+  String get accountReportOpeningBalance;
+
+  /// No description provided for @accountReportClosingBalance.
+  ///
+  /// In zh, this message translates to:
+  /// **'期末余额'**
+  String get accountReportClosingBalance;
+
+  /// No description provided for @accountReportNetChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'净变化'**
+  String get accountReportNetChange;
+
+  /// No description provided for @accountReportNoEntriesInPeriod.
+  ///
+  /// In zh, this message translates to:
+  /// **'该时间段没有交易'**
+  String get accountReportNoEntriesInPeriod;
+
+  /// No description provided for @accountReportNoMatchDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一个分类或标签再试。'**
+  String get accountReportNoMatchDesc;
+
+  /// No description provided for @accountReportFlowChartTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收支对比'**
+  String get accountReportFlowChartTitle;
+
+  /// No description provided for @accountReportCategoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'支出构成'**
+  String get accountReportCategoryTitle;
+
+  /// No description provided for @viewMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看更多'**
+  String get viewMore;
+
   /// No description provided for @thisMonth.
   ///
   /// In zh, this message translates to:

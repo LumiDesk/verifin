@@ -23,10 +23,13 @@ import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
+import 'account_report_page.dart';
 import 'credit_repayment_sheet.dart';
 import 'entry_detail_page.dart';
 import 'sheets.dart';
 import 'transactions_pages.dart';
+
+export 'account_report_page.dart';
 
 const double assetCoverAspectRatio = 1200 / 760;
 
@@ -1013,173 +1016,6 @@ class _MiniSegmentedToggle extends StatelessWidget {
       compact: true,
       labelOf: (selected) => selected ? rightLabel : leftLabel,
       onChanged: onChanged,
-    );
-  }
-}
-
-class AccountReportPage extends StatelessWidget {
-  const AccountReportPage({super.key, required this.account});
-
-  final Account account;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = VeriFinScope.of(context);
-    final currentAccount = controller.accounts.firstWhere(
-      (item) => item.id == account.id,
-      orElse: () => account,
-    );
-    final entries = controller.entries
-        .where((entry) => entryTouchesAccount(entry, currentAccount.id))
-        .toList();
-    final expense = sumByType(entries, EntryType.expense);
-    final income = sumByType(entries, EntryType.income);
-    final balance = controller.accountBalance(currentAccount);
-    final reportBalanceValues = accountBalanceSeries(currentAccount, entries);
-
-    return Scaffold(
-      body: SafeArea(
-        child: VeriPage(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
-            children: <Widget>[
-              VeriHeader(
-                title: AppLocalizations.of(context).accountReportTitle,
-                subtitle: currentAccount.name,
-                showBack: true,
-              ),
-              const SizedBox(height: 10),
-              VeriCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 16,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    SummaryMetric(
-                      label: AppLocalizations.of(context).currentBalance,
-                      value: formatUserMoney(
-                        balance,
-                        currentAccount.currencyCode,
-                      ),
-                      color: balance < 0
-                          ? veriSemantic(context, veriExpense)
-                          : Theme.of(context).colorScheme.primary,
-                    ),
-                    SummaryMetric(
-                      label: AppLocalizations.of(context).entryTypeIncome,
-                      value: formatUserMoney(
-                        income,
-                        controller.activeBook.baseCurrencyCode,
-                      ),
-                      color: veriSemantic(context, veriIncome),
-                    ),
-                    SummaryMetric(
-                      label: AppLocalizations.of(context).entryTypeExpense,
-                      value: formatSignedUserMoney(
-                        -expense,
-                        controller.activeBook.baseCurrencyCode,
-                      ),
-                      color: isZeroAmount(expense)
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.48)
-                          : veriSemantic(context, veriExpense),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              VeriCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SectionTitle(
-                      title: AppLocalizations.of(context).balanceTrend,
-                      trailing: AppLocalizations.of(context).thisMonth,
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 156,
-                      child: InteractiveTrendChart(
-                        color: Theme.of(context).colorScheme.primary,
-                        values: reportBalanceValues
-                            .map((value) => value.toDouble())
-                            .toList(growable: false),
-                        xLabels: monthAxisLabels(DateTime.now()),
-                        yLabels: balanceAxisLabels(
-                          reportBalanceValues,
-                          AppLocalizations.of(context),
-                          currencyCode: currentAccount.currencyCode,
-                        ),
-                        labelColor: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.50),
-                        tooltipOf: (index) => ChartTooltip(
-                          title: AppLocalizations.of(context).dateMonthDay(
-                            DateTime(
-                              DateTime.now().year,
-                              DateTime.now().month,
-                              index + 1,
-                            ),
-                          ),
-                          lines: <ChartTooltipLine>[
-                            ChartTooltipLine(
-                              text: AppLocalizations.of(context).balanceAmount(
-                                formatUserMoney(
-                                  reportBalanceValues[index],
-                                  currentAccount.currencyCode,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              VeriCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SectionTitle(
-                      title: AppLocalizations.of(context).panelRecentLabel,
-                      trailing: null,
-                    ),
-                    const SizedBox(height: 6),
-                    if (entries.isEmpty)
-                      EmptyState(
-                        icon: Icons.receipt_long_outlined,
-                        title: AppLocalizations.of(context).noEntriesTitle,
-                        description: AppLocalizations.of(
-                          context,
-                        ).accountNoEntriesDesc,
-                      )
-                    else
-                      ...entries
-                          .where((e) => e.type != EntryType.refund)
-                          .take(6)
-                          .map(
-                            (entry) => TransactionTile(
-                              entry,
-                              accounts: controller.accounts,
-                              categories: controller.categories,
-                              tags: controller.tags,
-                              showDate: true,
-                              baseCurrencyCode:
-                                  controller.activeBook.baseCurrencyCode,
-                              onTap: () => openEntryDetail(context, entry),
-                            ),
-                          ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

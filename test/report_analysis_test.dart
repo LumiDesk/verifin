@@ -439,4 +439,53 @@ void main() {
       expect(trend.values[1], 8000);
     });
   });
+
+  group('sparseTrendLabels', () {
+    ReportTrend trendOf(int count) {
+      return ReportTrend(
+        granularity: ReportTrendGranularity.daily,
+        points: <ReportTrendPoint>[
+          for (var i = 0; i < count; i += 1)
+            ReportTrendPoint(
+              date: DateTime(2026, 1, 1 + i),
+              value: i,
+              label: 'l$i',
+            ),
+        ],
+      );
+    }
+
+    test('短序列全部显示', () {
+      expect(sparseTrendLabels(trendOf(3)), <String>['l0', 'l1', 'l2']);
+    });
+
+    test('长序列按间隔留空并保留首尾', () {
+      expect(sparseTrendLabels(trendOf(20)), <String>[
+        'l0',
+        '',
+        '',
+        'l3',
+        '',
+        '',
+        'l6',
+        '',
+        '',
+        'l9',
+        '',
+        '',
+        'l12',
+        '',
+        '',
+        'l15',
+        '',
+        '',
+        'l18',
+        'l19',
+      ]);
+    });
+
+    test('空序列返回空列表', () {
+      expect(sparseTrendLabels(trendOf(0)), isEmpty);
+    });
+  });
 }

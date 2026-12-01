@@ -491,6 +491,28 @@ ReportTrend _monthlyTrend(
   );
 }
 
+/// 趋势图的稀疏横轴标签：点数超过 [maxLabels] 时按固定间隔留空，首尾保留。
+///
+/// `reportTrend` 已经为每个数据点生成了短标签；这里只决定哪些位置显示，
+/// 避免 90 天的柱图或 60 个月的趋势把坐标轴挤成一团。
+List<String> sparseTrendLabels(ReportTrend trend, {int maxLabels = 7}) {
+  assert(maxLabels > 0);
+  final points = trend.points;
+  if (points.isEmpty) {
+    return const <String>[];
+  }
+  final step = points.length <= maxLabels
+      ? 1
+      : (points.length / maxLabels).ceil();
+  return <String>[
+    for (var i = 0; i < points.length; i += 1)
+      if (i == 0 || i == points.length - 1 || i % step == 0)
+        points[i].label
+      else
+        '',
+  ];
+}
+
 int _dayKey(int year, int month, int day) => (year * 100 + month) * 100 + day;
 
 int _monthKey(int year, int month) => year * 100 + month;

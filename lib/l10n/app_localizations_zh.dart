@@ -1272,6 +1272,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountReportTitle => '账户报告';
 
   @override
+  String get accountReportOpeningBalance => '期初余额';
+
+  @override
+  String get accountReportClosingBalance => '期末余额';
+
+  @override
+  String get accountReportNetChange => '净变化';
+
+  @override
+  String get accountReportNoEntriesInPeriod => '该时间段没有交易';
+
+  @override
+  String get accountReportNoMatchDesc => '换一个分类或标签再试。';
+
+  @override
+  String get accountReportFlowChartTitle => '收支对比';
+
+  @override
+  String get accountReportCategoryTitle => '支出构成';
+
+  @override
+  String get viewMore => '查看更多';
+
+  @override
   String get thisMonth => '本月';
 
   @override

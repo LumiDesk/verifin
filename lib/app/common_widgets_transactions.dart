@@ -290,7 +290,16 @@ class TransactionTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: <Widget>[
-                        Text(stamp, style: subStyle),
+                        // 大字号 + 窄屏时日期/时间本身也可能超出行宽；用 Flexible
+                        // 让副行整体省略，而不是把右侧金额挤出屏幕。
+                        Flexible(
+                          child: Text(
+                            stamp,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: subStyle,
+                          ),
+                        ),
                         if (entry.note.isNotEmpty) ...<Widget>[
                           Text(' · ', style: subStyle),
                           Flexible(
