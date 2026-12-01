@@ -2468,12 +2468,6 @@ abstract class AppLocalizations {
   /// **'账户报告'**
   String get accountReportTitle;
 
-  /// No description provided for @accountReportBalanceTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'余额'**
-  String get accountReportBalanceTitle;
-
   /// No description provided for @accountReportOpeningBalance.
   ///
   /// In zh, this message translates to:
@@ -2491,12 +2485,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'净变化'**
   String get accountReportNetChange;
-
-  /// No description provided for @accountReportFlowTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'收支概览'**
-  String get accountReportFlowTitle;
 
   /// No description provided for @accountReportNoEntriesInPeriod.
   ///

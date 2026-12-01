@@ -1272,9 +1272,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountReportTitle => '账户报告';
 
   @override
-  String get accountReportBalanceTitle => '余额';
-
-  @override
   String get accountReportOpeningBalance => '期初余额';
 
   @override
@@ -1282,9 +1279,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountReportNetChange => '净变化';
-
-  @override
-  String get accountReportFlowTitle => '收支概览';
 
   @override
   String get accountReportNoEntriesInPeriod => '该时间段没有交易';

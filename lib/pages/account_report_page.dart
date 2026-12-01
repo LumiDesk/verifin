@@ -76,11 +76,13 @@ class _AccountReportPageState extends State<AccountReportPage> {
                   ),
                 ),
               ] else ...<Widget>[
+                // 余额与收支概览放在最上方、去掉各自标题行：两张无标题卡相邻，
+                // 避免标题与下方数字之间产生割裂感；期初/收入等指标自带标签。
                 _buildBalanceCard(context, data),
                 const SizedBox(height: 10),
-                _buildBalanceTrendCard(context, data),
-                const SizedBox(height: 10),
                 _buildFlowCard(context, data),
+                const SizedBox(height: 10),
+                _buildBalanceTrendCard(context, data),
                 if (data.hasFlow) ...<Widget>[
                   const SizedBox(height: 10),
                   _buildFlowChartCard(context, data),
@@ -201,11 +203,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SectionTitle(
-            title: l10n.accountReportBalanceTitle,
-            trailing: _periodLabel(l10n),
-          ),
-          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -298,11 +295,6 @@ class _AccountReportPageState extends State<AccountReportPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SectionTitle(
-            title: l10n.accountReportFlowTitle,
-            trailing: _periodLabel(l10n),
-          ),
-          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[

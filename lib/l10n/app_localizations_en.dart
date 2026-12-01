@@ -1302,9 +1302,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountReportTitle => 'Account report';
 
   @override
-  String get accountReportBalanceTitle => 'Balance';
-
-  @override
   String get accountReportOpeningBalance => 'Opening balance';
 
   @override
@@ -1312,9 +1309,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountReportNetChange => 'Net change';
-
-  @override
-  String get accountReportFlowTitle => 'Income & expense';
 
   @override
   String get accountReportNoEntriesInPeriod => 'No transactions in this period';
