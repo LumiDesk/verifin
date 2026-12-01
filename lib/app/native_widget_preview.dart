@@ -114,6 +114,7 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
             key: ValueKey('native_widget_preview_${widget.template}'),
             width: widget.width.toDouble(),
             height: widget.height.toDouble(),
+            filterQuality: FilterQuality.high,
             excludeFromSemantics: true,
           );
         },

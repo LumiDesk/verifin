@@ -39,6 +39,15 @@ void main() {
     });
   });
 
+  test('快速记账左右内边距保持 12/8dp', () {
+    final xml = File(
+      'android/app/src/main/res/layout/widget_quick_entry.xml',
+    ).readAsStringSync();
+    expect(xml, contains('android:paddingStart="12dp"'));
+    expect(xml, contains('android:paddingEnd="8dp"'));
+    expect(xml, contains('android:layout_marginStart="8dp"'));
+  });
+
   test('模板与状态布局都提供可着色背板', () {
     for (final layout in <String>[
       'widget_quick_entry',

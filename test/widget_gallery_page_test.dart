@@ -42,7 +42,7 @@ void main() {
   }
 
   for (final size in const <Size>[Size(393, 852), Size(360, 800)]) {
-    testWidgets('模板画廊 $size 按 4×2 → 2×1/2×2 → 2×2 排布且不溢出', (tester) async {
+    testWidgets('模板画廊 $size 按卡片比例排布且不溢出', (tester) async {
       await pumpGallery(tester, size);
 
       expect(tester.takeException(), isNull);
@@ -68,14 +68,35 @@ void main() {
       final netWorth = tester.getTopLeft(
         find.byKey(const ValueKey<String>('widget_gallery_net_worth')),
       );
-      // 整宽的 4×2 在最上面，之后才是两列，末行不会在中间留下空洞。
+      // 趋势整宽；快速记账与预算同一行，快速卡片较矮、垂直居中；
+      // 净资产在下一行左侧，右侧是说明卡。
       expect(trend.dy, lessThan(quick.dy));
-      expect(quick.dy, budget.dy);
       expect(quick.dx, lessThan(budget.dx));
+      final quickCenter = tester.getCenter(
+        find.byKey(const ValueKey<String>('widget_gallery_quick_entry')),
+      );
+      final budgetCenter = tester.getCenter(
+        find.byKey(const ValueKey<String>('widget_gallery_budget')),
+      );
+      expect(quickCenter.dy, closeTo(budgetCenter.dy, 1));
       expect(netWorth.dy, greaterThan(budget.dy));
       expect(netWorth.dx, quick.dx);
 
-      // 说明卡与净资产预览同排，右侧不再空一格。
+      // 画廊展示可见卡片比例，不展示 Launcher 格子外的透明边距。
+      for (final entry in <String, double>{
+        'widget_gallery_trend': 2,
+        'widget_gallery_quick_entry': 2,
+        'widget_gallery_budget': 1,
+        'widget_gallery_net_worth': 1,
+      }.entries) {
+        final size = tester.getSize(find.byKey(ValueKey<String>(entry.key)));
+        expect(
+          size.width / size.height,
+          closeTo(entry.value, 0.02),
+          reason: entry.key,
+        );
+      }
+
       expect(find.textContaining('长按桌面空白处'), findsOneWidget);
     });
   }

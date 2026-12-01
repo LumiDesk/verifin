@@ -10,16 +10,17 @@ import '../../l10n/app_localizations.dart';
 /// **不存在独立的指标词表**——桌面上显示的指标文案由原生 `strings.xml` 提供，
 /// 应用内名称由 [name] 提供，两者由 `test/widget_string_parity_test.dart` 强制一致。
 enum WidgetTemplate {
-  quickEntry('quick_entry', 'QuickEntryWidgetProvider', 130, 102),
-  budget('budget', 'BudgetWidgetProvider', 130, 220),
-  trend('trend', 'TrendWidgetProvider', 276, 220),
-  netWorth('net_worth', 'NetWorthWidgetProvider', 130, 220);
+  quickEntry('quick_entry', 'QuickEntryWidgetProvider', 130, 102, 2),
+  budget('budget', 'BudgetWidgetProvider', 130, 220, 1),
+  trend('trend', 'TrendWidgetProvider', 276, 220, 2),
+  netWorth('net_worth', 'NetWorthWidgetProvider', 130, 220, 1);
 
   const WidgetTemplate(
     this.key,
     this.providerClassName,
     this.defaultWidthDp,
     this.defaultHeightDp,
+    this.aspectRatio,
   );
 
   /// 线上契约键（Dart 与原生共用的字符串标识）。
@@ -31,6 +32,9 @@ enum WidgetTemplate {
   /// 典型手机网格上的默认落格尺寸（dp）。用于没有实例 options 时的预览兜底。
   final int defaultWidthDp;
   final int defaultHeightDp;
+
+  /// 可见卡片的宽高比；预览展示卡片本身，不展示 Launcher 格子外的透明边距。
+  final double aspectRatio;
 
   /// 完整 Android 组件名；Provider 类名是桌面实例的发布契约。
   String get providerComponent => 'top.talyra42.verifin.$providerClassName';
