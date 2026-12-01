@@ -4197,7 +4197,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetReloadBooks => 'Reload books';
 
   @override
-  String get widgetSurface => 'Background';
+  String get widgetBackgroundImage => 'Background image';
+
+  @override
+  String get widgetBackgroundImageNone => 'Not set';
+
+  @override
+  String get widgetBackgroundImageSet => 'Selected';
+
+  @override
+  String get widgetBackgroundImageClear => 'Remove background image';
 
   @override
   String get widgetSurfaceDefault => 'Default';
@@ -4207,18 +4216,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetOpacity => 'Opacity';
-
-  @override
-  String get widgetOpacityFull => '100%';
-
-  @override
-  String get widgetOpacityLight => '85%';
-
-  @override
-  String get widgetOpacityVeil => '70%';
-
-  @override
-  String get widgetAccent => 'Accent';
 
   @override
   String get widgetAccentRoyal => 'Royal blue';

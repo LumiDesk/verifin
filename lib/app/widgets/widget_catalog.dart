@@ -111,30 +111,6 @@ enum WidgetSurfaceStyle {
   };
 }
 
-/// 实例不透明度。低于 70% 会让深色壁纸上的文字对比度不可控，不再提供。
-enum WidgetOpacity {
-  full(100),
-  light(85),
-  veil(70);
-
-  const WidgetOpacity(this.value);
-
-  final int value;
-
-  static WidgetOpacity fromValue(int? value) {
-    for (final opacity in values) {
-      if (opacity.value == value) return opacity;
-    }
-    return full;
-  }
-
-  String label(AppLocalizations l10n) => switch (this) {
-    WidgetOpacity.full => l10n.widgetOpacityFull,
-    WidgetOpacity.light => l10n.widgetOpacityLight,
-    WidgetOpacity.veil => l10n.widgetOpacityVeil,
-  };
-}
-
 /// 强调色只影响环、曲线和快速记账按钮，不改变文字主色。
 enum WidgetAccent {
   royal('royal'),

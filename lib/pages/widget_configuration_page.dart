@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/app_theme.dart';
+import '../app/avatar_picker.dart';
+import '../app/image_cropper.dart';
 import '../app/app_lock.dart';
 import '../app/common_widgets.dart';
 import '../app/feedback.dart';
@@ -217,9 +219,8 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
   WidgetSetupSession? _session;
   String _bookId = '';
   WidgetAppearance _appearance = WidgetAppearance.fallback;
-  WidgetSurfaceStyle _surface = WidgetSurfaceStyle.defaultSurface;
-  WidgetOpacity _opacity = WidgetOpacity.full;
-  WidgetAccent _accent = WidgetAccent.royal;
+  int _opacity = 100;
+  String _backgroundImage = '';
   bool _hideAmounts = false;
   WidgetTrendPeriod _trendDays = WidgetTrendPeriod.days30;
   WidgetBudgetMetric _budgetMetric = WidgetBudgetMetric.remaining;
@@ -257,9 +258,8 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
         _failed = false;
         _bookId = session.config?.bookId ?? '';
         _appearance = session.config?.appearance ?? WidgetAppearance.fallback;
-        _surface = session.config?.surface ?? WidgetSurfaceStyle.defaultSurface;
-        _opacity = session.config?.opacity ?? WidgetOpacity.full;
-        _accent = session.config?.accent ?? WidgetAccent.royal;
+        _opacity = session.config?.opacity ?? 100;
+        _backgroundImage = session.config?.backgroundImage ?? '';
         _hideAmounts = session.config?.hideAmounts ?? false;
         _trendDays = session.config?.trendDays ?? WidgetTrendPeriod.days30;
         _loading = false;
@@ -287,10 +287,11 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
         WidgetInstanceConfig(
           bookId: _bookId,
           appearance: _appearance,
-          surface: _surface,
+          surface: WidgetSurfaceStyle.defaultSurface,
           opacity: _opacity,
-          accent: _accent,
+          accent: WidgetAccent.royal,
           hideAmounts: _hideAmounts,
+          backgroundImage: _backgroundImage,
           trendDays: _trendDays,
           budgetMetric: _budgetMetric,
         ),
@@ -316,6 +317,34 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
   /// 账本必选：没有可选账本、或用户还没选账本时都不允许保存。
   bool _canSave(WidgetSetupSession session) =>
       session.books.isNotEmpty && session.books.containsKey(_bookId);
+
+  Future<void> _pickBackgroundImage(WidgetSetupSession session) async {
+    final l = AppLocalizations.of(context);
+    final rawImage = await pickRawImageDataUrl();
+    if (rawImage == null || !mounted) return;
+    final crop = await showImageCropper(
+      context: context,
+      imageDataUrl: rawImage,
+      title: l.coverCropTitle,
+      aspectRatio: session.template.aspectRatio,
+    );
+    if (crop == null || !mounted) return;
+    final dataUrl = await runWithLoadingDialog<String?>(
+      context: context,
+      message: l.coverGenerating,
+      task: () => cropImageDataUrl(
+        sourceDataUrl: rawImage,
+        targetWidth: 1200,
+        targetHeight: (1200 / session.template.aspectRatio).round(),
+        zoom: crop.zoom,
+        offsetX: crop.offsetX,
+        offsetY: crop.offsetY,
+      ),
+    );
+    if (dataUrl != null && dataUrl.isNotEmpty && mounted) {
+      setState(() => _backgroundImage = dataUrl);
+    }
+  }
 
   Future<void> _pickBook(WidgetSetupSession session) async {
     final selected = await showOptionSheet<String>(
@@ -369,10 +398,9 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
                           heightDp: session.heightDp,
                           bookId: _bookId,
                           appearance: _appearance,
-                          surface: _surface,
                           opacity: _opacity,
-                          accent: _accent,
                           hideAmounts: _hideAmounts,
+                          backgroundImage: _backgroundImage,
                           trendDays: _trendDays,
                           budgetMetric: _budgetMetric,
                         ),
@@ -426,68 +454,61 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
                                     ),
                               ),
                               const Divider(height: 1),
-                              AnchoredMenuChoice<WidgetSurfaceStyle>(
-                                values: WidgetSurfaceStyle.values,
-                                selected: _surface,
-                                idOf: (value) => 'widget_surface_${value.key}',
-                                labelOf: (value) => value.label(l),
-                                onSelected: _saving
-                                    ? (_) {}
-                                    : (value) =>
-                                          setState(() => _surface = value),
-                                semanticLabel: l.widgetSurface,
-                                builder: (context, openMenu, menuOpen) =>
-                                    SettingsRow(
-                                      key: const Key('widget_surface'),
-                                      icon: Icons.wallpaper_outlined,
-                                      title: l.widgetSurface,
-                                      trailing: _surface.label(l),
-                                      trailingIcon: Icons.expand_more,
-                                      onTap: _saving ? null : openMenu,
-                                    ),
+                              SettingsRow(
+                                key: const Key('widget_background_image'),
+                                icon: Icons.image_outlined,
+                                title: l.widgetBackgroundImage,
+                                trailing: _backgroundImage.isEmpty
+                                    ? l.widgetBackgroundImageNone
+                                    : l.widgetBackgroundImageSet,
+                                trailingIcon: Icons.chevron_right,
+                                onTap: _saving
+                                    ? null
+                                    : () => _pickBackgroundImage(session),
                               ),
+                              if (_backgroundImage.isNotEmpty) ...<Widget>[
+                                const Divider(height: 1),
+                                SettingsRow(
+                                  key: const Key(
+                                    'widget_background_image_clear',
+                                  ),
+                                  icon: Icons.hide_image_outlined,
+                                  title: l.widgetBackgroundImageClear,
+                                  trailing: '',
+                                  onTap: _saving
+                                      ? null
+                                      : () => setState(
+                                          () => _backgroundImage = '',
+                                        ),
+                                ),
+                              ],
                               const Divider(height: 1),
-                              AnchoredMenuChoice<WidgetOpacity>(
-                                values: WidgetOpacity.values,
-                                selected: _opacity,
-                                idOf: (value) =>
-                                    'widget_opacity_${value.value}',
-                                labelOf: (value) => value.label(l),
-                                onSelected: _saving
-                                    ? (_) {}
-                                    : (value) =>
-                                          setState(() => _opacity = value),
-                                semanticLabel: l.widgetOpacity,
-                                builder: (context, openMenu, menuOpen) =>
-                                    SettingsRow(
-                                      key: const Key('widget_opacity'),
-                                      icon: Icons.opacity,
-                                      title: l.widgetOpacity,
-                                      trailing: _opacity.label(l),
-                                      trailingIcon: Icons.expand_more,
-                                      onTap: _saving ? null : openMenu,
-                                    ),
+                              SettingsRow(
+                                key: const Key('widget_opacity'),
+                                icon: Icons.opacity,
+                                title: l.widgetOpacity,
+                                trailing: '$_opacity%',
                               ),
-                              const Divider(height: 1),
-                              AnchoredMenuChoice<WidgetAccent>(
-                                values: WidgetAccent.values,
-                                selected: _accent,
-                                idOf: (value) => 'widget_accent_${value.key}',
-                                labelOf: (value) => value.label(l),
-                                onSelected: _saving
-                                    ? (_) {}
-                                    : (value) =>
-                                          setState(() => _accent = value),
-                                semanticLabel: l.widgetAccent,
-                                builder: (context, openMenu, menuOpen) =>
-                                    SettingsRow(
-                                      key: const Key('widget_accent'),
-                                      icon: Icons.palette_outlined,
-                                      title: l.widgetAccent,
-                                      trailing: _accent.label(l),
-                                      trailingIcon: Icons.expand_more,
-                                      onTap: _saving ? null : openMenu,
-                                    ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  0,
+                                  14,
+                                  6,
+                                ),
+                                child: Slider(
+                                  key: const Key('widget_opacity_slider'),
+                                  value: _opacity.toDouble(),
+                                  min: 0,
+                                  max: 100,
+                                  divisions: 20,
+                                  label: '$_opacity%',
+                                  onChanged: _saving
+                                      ? null
+                                      : (value) => setState(
+                                          () => _opacity = value.round(),
+                                        ),
+                                ),
                               ),
                               const Divider(height: 1),
                               CompactSwitchRow(
@@ -614,10 +635,9 @@ class _WidgetDraftPreview extends StatelessWidget {
     required this.heightDp,
     required this.bookId,
     required this.appearance,
-    required this.surface,
     required this.opacity,
-    required this.accent,
     required this.hideAmounts,
+    required this.backgroundImage,
     required this.trendDays,
     required this.budgetMetric,
   });
@@ -628,10 +648,9 @@ class _WidgetDraftPreview extends StatelessWidget {
   final int heightDp;
   final String bookId;
   final WidgetAppearance appearance;
-  final WidgetSurfaceStyle surface;
-  final WidgetOpacity opacity;
-  final WidgetAccent accent;
+  final int opacity;
   final bool hideAmounts;
+  final String backgroundImage;
   final WidgetTrendPeriod trendDays;
   final WidgetBudgetMetric budgetMetric;
 
@@ -647,23 +666,47 @@ class _WidgetDraftPreview extends StatelessWidget {
         final width = maxWidth.floor().clamp(100, 560);
         final ratio = heightDp / widthDp;
         final height = (width * ratio).round().clamp(56, 400);
-        return Center(
-          child: NativeWidgetPreview(
-            key: const Key('widget_draft_preview'),
-            template: template.key,
-            widgetId: widgetId,
-            width: width,
-            height: height,
-            bookId: bookId,
-            appearance: appearance,
-            surface: surface.key,
-            opacity: opacity.value,
-            accent: accent.key,
-            hideAmounts: hideAmounts,
-            trendDays: trendDays.days,
-            budgetMetric: budgetMetric.key,
-            sample: bookId.isEmpty,
-            semanticLabel: AppLocalizations.of(context).widgetPreview,
+        final preview = NativeWidgetPreview(
+          key: const Key('widget_draft_preview'),
+          template: template.key,
+          widgetId: widgetId,
+          width: width,
+          height: height,
+          bookId: bookId,
+          appearance: appearance,
+          surface: WidgetSurfaceStyle.defaultSurface.key,
+          opacity: opacity,
+          accent: WidgetAccent.royal.key,
+          hideAmounts: hideAmounts,
+          backgroundImage: backgroundImage,
+          trendDays: trendDays.days,
+          budgetMetric: budgetMetric.key,
+          sample: bookId.isEmpty,
+          semanticLabel: AppLocalizations.of(context).widgetPreview,
+        );
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            width: constraints.maxWidth,
+            height: height + 36,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                // 内置示例背景：不弹权限、不放按钮，直接展示组件在图片上的透明度。
+                Image.asset(
+                  'assets/widgets/widget_preview_background.jpg',
+                  fit: BoxFit.cover,
+                  cacheWidth: 1440,
+                  excludeFromSemantics: true,
+                ),
+                ColoredBox(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.scrim.withValues(alpha: 0.16),
+                ),
+                Center(child: preview),
+              ],
+            ),
           ),
         );
       },

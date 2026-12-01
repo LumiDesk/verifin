@@ -40,7 +40,7 @@ object WidgetViews {
             return buildMessage(context, display, theme, config, widgetId, size, template)
         }
         val views = RemoteViews(context.packageName, layoutFor(template))
-        applyBackdrop(views, theme)
+        applyBackdrop(views, context, theme, config, template, size)
         applyAspectCard(views, context, template, size, setContentPadding = true)
         views.setTextColor(R.id.widget_label, theme.muted)
         views.setTextColor(R.id.widget_amount, theme.text)
@@ -178,7 +178,7 @@ object WidgetViews {
         template: WidgetTemplate,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_message)
-        applyBackdrop(views, theme)
+        applyBackdrop(views, context, theme, config, template, size)
         applyAspectCard(views, context, template, size, setContentPadding = false)
         views.setTextViewText(R.id.widget_message, display.label)
         views.setTextColor(R.id.widget_message, theme.muted)
@@ -259,34 +259,48 @@ object WidgetViews {
         }
     }
 
-    private fun applyBackdrop(views: RemoteViews, theme: WidgetTheme) {
-        views.setImageViewResource(
-            R.id.widget_backdrop,
-            if (theme.dark) R.drawable.widget_card_dark else R.drawable.widget_card_light,
-        )
-        // 形状是白色/深色底，颜色过滤负责实例背景色，alpha 只作用于背板。
-        views.setInt(R.id.widget_backdrop, "setColorFilter", theme.surface)
-        views.setInt(
-            R.id.widget_backdrop,
-            "setImageAlpha",
-            (theme.opacity.coerceIn(0.6f, 1f) * 255f).toInt(),
-        )
-        // 描边单独一层，避免被背板的 setColorFilter 一起染色。
+    private fun applyBackdrop(
+        views: RemoteViews,
+        context: Context,
+        theme: WidgetTheme,
+        config: WidgetInstanceConfig,
+        template: WidgetTemplate,
+        host: WidgetSize,
+    ) {
+        val alpha = (theme.opacity.coerceIn(0f, 1f) * 255f).toInt()
+        val card = aspectCardSize(host, template.aspectRatio)
+        val density = context.resources.displayMetrics.density
+        val image = if (config.backgroundImage.isNotEmpty()) {
+            WidgetGraphics.background(
+                dataUrl = config.backgroundImage,
+                widthPx = WidgetGraphics.px(card.widthDp, density),
+                heightPx = WidgetGraphics.px(card.heightDp, density),
+                radiusPx = WidgetGraphics.px(16, density).toFloat(),
+            )
+        } else {
+            null
+        }
+        if (image != null) {
+            views.setImageViewBitmap(R.id.widget_backdrop, image)
+            views.setInt(
+                R.id.widget_backdrop,
+                "setColorFilter",
+                withAlpha(theme.surface, if (theme.dark) 0.22f else 0.16f),
+            )
+        } else {
+            views.setImageViewResource(
+                R.id.widget_backdrop,
+                if (theme.dark) R.drawable.widget_card_dark else R.drawable.widget_card_light,
+            )
+            views.setInt(R.id.widget_backdrop, "setColorFilter", theme.surface)
+        }
+        views.setInt(R.id.widget_backdrop, "setImageAlpha", alpha)
         views.setImageViewResource(R.id.widget_backdrop_border, R.drawable.widget_card_border)
         views.setInt(R.id.widget_backdrop_border, "setColorFilter", theme.border)
-        views.setInt(
-            R.id.widget_backdrop_border,
-            "setImageAlpha",
-            (theme.opacity.coerceIn(0.6f, 1f) * 255f).toInt(),
-        )
+        views.setInt(R.id.widget_backdrop_border, "setImageAlpha", alpha)
     }
 
-    private fun quickActionFor(accent: WidgetAccent): Int = when (accent) {
-        WidgetAccent.ROYAL -> R.drawable.widget_quick_action
-        WidgetAccent.MINT -> R.drawable.widget_quick_action_mint
-        WidgetAccent.AMBER -> R.drawable.widget_quick_action_amber
-        WidgetAccent.INDIGO -> R.drawable.widget_quick_action_indigo
-    }
+    private fun quickActionFor(accent: WidgetAccent): Int = R.drawable.widget_quick_action
 
     private fun amountTextSizeSp(
         template: WidgetTemplate,

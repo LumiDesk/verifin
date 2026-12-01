@@ -117,20 +117,6 @@ enum class WidgetSurfaceStyle(val key: String) {
     }
 }
 
-/** 实例不透明度；低于 70% 时文字对比度不可控。 */
-enum class WidgetOpacity(val value: Int) {
-    FULL(100),
-    LIGHT(85),
-    VEIL(70);
-
-    val fraction: Float get() = value / 100f
-
-    companion object {
-        fun fromValue(value: Int?): WidgetOpacity =
-            entries.firstOrNull { it.value == value } ?: FULL
-    }
-}
-
 /** 强调色只影响环、曲线和快速记账按钮。 */
 enum class WidgetAccent(val key: String) {
     ROYAL("royal"),
@@ -165,11 +151,12 @@ data class WidgetInstanceConfig(
     val bookId: String = "",
     val appearance: WidgetAppearance = WidgetAppearance.SYSTEM,
     val surface: WidgetSurfaceStyle = WidgetSurfaceStyle.DEFAULT,
-    val opacity: WidgetOpacity = WidgetOpacity.FULL,
+    val opacity: Int = 100,
     val accent: WidgetAccent = WidgetAccent.ROYAL,
     val hideAmounts: Boolean = false,
     val trendDays: Int = 30,
     val budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
+    val backgroundImage: String = "",
 ) {
     val isConfigured: Boolean get() = bookId.isNotBlank()
 
@@ -178,11 +165,12 @@ data class WidgetInstanceConfig(
         .put("bookId", bookId)
         .put("appearance", appearance.key)
         .put("surface", surface.key)
-        .put("opacity", opacity.value)
+        .put("opacity", opacity.coerceIn(0, 100))
         .put("accent", accent.key)
         .put("hideAmounts", hideAmounts)
         .put("trendDays", trendDays)
         .put("budgetMetric", budgetMetric.key)
+        .put("backgroundImage", backgroundImage)
         .toString()
 
     companion object {
@@ -198,7 +186,7 @@ data class WidgetInstanceConfig(
                     bookId = bookId,
                     appearance = WidgetAppearance.fromKey(json.optString("appearance")),
                     surface = WidgetSurfaceStyle.fromKey(json.optString("surface")),
-                    opacity = WidgetOpacity.fromValue(json.optInt("opacity", 100)),
+                    opacity = json.optInt("opacity", 100).coerceIn(0, 100),
                     accent = WidgetAccent.fromKey(json.optString("accent")),
                     hideAmounts = json.optBoolean("hideAmounts", false),
                     trendDays = json.optInt("trendDays", 30)
@@ -206,6 +194,7 @@ data class WidgetInstanceConfig(
                     budgetMetric = WidgetBudgetMetric.fromKey(
                         json.optString("budgetMetric"),
                     ),
+                    backgroundImage = json.optString("backgroundImage").orEmpty(),
                 )
             } catch (error: Exception) {
                 android.util.Log.w("VeriFinWidgets", "Invalid instance configuration", error)

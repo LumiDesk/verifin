@@ -1,10 +1,14 @@
 package top.talyra42.verifin.widget
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
+import android.util.Base64
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -94,4 +98,37 @@ object WidgetGraphics {
 
     /** 曲线/环的像素尺寸换算；组件宿主给的 dp 先乘 density。 */
     fun px(dp: Int, density: Float): Int = max(1, (dp * density).roundToInt())
+
+    /** 实例背景 data URL -> 卡片大小的圆角位图；失败返回 null。 */
+    fun background(dataUrl: String, widthPx: Int, heightPx: Int, radiusPx: Float): Bitmap? {
+        if (dataUrl.isEmpty()) return null
+        val comma = dataUrl.indexOf(',')
+        if (comma < 0) return null
+        val bytes = try {
+            Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        if (source.width <= 0 || source.height <= 0) return null
+        val width = widthPx.coerceIn(1, 2400)
+        val height = heightPx.coerceIn(1, 1200)
+        val scale = max(width.toFloat() / source.width, height.toFloat() / source.height)
+        val scaledWidth = max(1, (source.width * scale).roundToInt())
+        val scaledHeight = max(1, (source.height * scale).roundToInt())
+        val scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
+        if (scaled !== source) source.recycle()
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+        val canvas = Canvas(output)
+        canvas.drawRoundRect(
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            radiusPx,
+            radiusPx,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            },
+        )
+        scaled.recycle()
+        return output
+    }
 }

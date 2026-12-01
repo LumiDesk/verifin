@@ -127,26 +127,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(draftPreview(tester).appearance, WidgetAppearance.dark);
 
-    await tester.ensureVisible(find.byKey(const Key('widget_surface')));
-    await tester.tap(find.byKey(const Key('widget_surface')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('柔和').last);
-    await tester.pumpAndSettle();
-    expect(draftPreview(tester).surface, 'soft');
+    expect(find.byKey(const Key('widget_surface')), findsNothing);
+    expect(find.byKey(const Key('widget_accent')), findsNothing);
+    expect(find.byKey(const Key('widget_background_image')), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('widget_opacity')));
-    await tester.tap(find.byKey(const Key('widget_opacity')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('85%').last);
+    await tester.ensureVisible(find.byKey(const Key('widget_opacity_slider')));
+    tester
+        .widget<Slider>(find.byKey(const Key('widget_opacity_slider')))
+        .onChanged!(85);
     await tester.pumpAndSettle();
     expect(draftPreview(tester).opacity, 85);
-
-    await tester.ensureVisible(find.byKey(const Key('widget_accent')));
-    await tester.tap(find.byKey(const Key('widget_accent')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('薄荷').last);
-    await tester.pumpAndSettle();
-    expect(draftPreview(tester).accent, 'mint');
 
     await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
     await tester.tap(find.byKey(const Key('widget_hide_amounts')));
@@ -162,12 +152,13 @@ void main() {
       'v': 1,
       'bookId': 'book-2',
       'appearance': 'dark',
-      'surface': 'soft',
+      'surface': 'default',
       'opacity': 85,
-      'accent': 'mint',
+      'accent': 'royal',
       'hideAmounts': true,
       'trendDays': 30,
       'budgetMetric': 'remaining',
+      'backgroundImage': '',
     });
     expect(calls, contains('app:refreshWidgetInstance'));
     expect(calls, contains('app:finishWidgetConfiguration'));

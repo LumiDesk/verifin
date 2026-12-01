@@ -23,6 +23,7 @@ class NativeWidgetPreview extends StatefulWidget {
     this.hideAmounts = false,
     this.trendDays = 30,
     this.budgetMetric = 'remaining',
+    this.backgroundImage = '',
     this.sample = false,
     required this.semanticLabel,
   });
@@ -38,6 +39,7 @@ class NativeWidgetPreview extends StatefulWidget {
   final bool hideAmounts;
   final int trendDays;
   final String budgetMetric;
+  final String backgroundImage;
   final bool sample;
   final String semanticLabel;
   @override
@@ -45,7 +47,10 @@ class NativeWidgetPreview extends StatefulWidget {
 }
 
 class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
-  late Future<Uint8List?> _image;
+  Uint8List? _bytes;
+  Object? _error;
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -67,27 +72,40 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         oldWidget.hideAmounts != widget.hideAmounts ||
         oldWidget.trendDays != widget.trendDays ||
         oldWidget.budgetMetric != widget.budgetMetric ||
+        oldWidget.backgroundImage != widget.backgroundImage ||
         oldWidget.sample != widget.sample) {
       _load();
     }
   }
 
-  void _load() {
-    _image = AppWidgetBridge.renderPreview(
-      template: widget.template,
-      widthDp: widget.width,
-      heightDp: widget.height,
-      widgetId: widget.widgetId,
-      bookId: widget.bookId,
-      appearance: widget.appearance.key,
-      surface: widget.surface,
-      opacity: widget.opacity,
-      accent: widget.accent,
-      hideAmounts: widget.hideAmounts,
-      trendDays: widget.trendDays,
-      budgetMetric: widget.budgetMetric,
-      sample: widget.sample,
-    );
+  Future<void> _load() async {
+    final generation = ++_generation;
+    try {
+      final bytes = await AppWidgetBridge.renderPreview(
+        template: widget.template,
+        widthDp: widget.width,
+        heightDp: widget.height,
+        widgetId: widget.widgetId,
+        bookId: widget.bookId,
+        appearance: widget.appearance.key,
+        surface: widget.surface,
+        opacity: widget.opacity,
+        accent: widget.accent,
+        hideAmounts: widget.hideAmounts,
+        trendDays: widget.trendDays,
+        budgetMetric: widget.budgetMetric,
+        backgroundImage: widget.backgroundImage,
+        sample: widget.sample,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _bytes = bytes;
+        _error = bytes == null ? StateError('preview unavailable') : null;
+      });
+    } on Object catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _error = error);
+    }
   }
 
   @override
@@ -97,28 +115,21 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
     child: Semantics(
       label: widget.semanticLabel,
       image: true,
-      child: FutureBuilder<Uint8List?>(
-        future: _image,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final bytes = snapshot.data;
-          if (snapshot.hasError || bytes == null) {
-            return Center(
+      child: _bytes != null
+          ? Image.memory(
+              _bytes!,
+              key: ValueKey('native_widget_preview_${widget.template}'),
+              width: widget.width.toDouble(),
+              height: widget.height.toDouble(),
+              filterQuality: FilterQuality.high,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+            )
+          : _error != null
+          ? Center(
               child: Text(AppLocalizations.of(context).widgetPreviewFailed),
-            );
-          }
-          return Image.memory(
-            bytes,
-            key: ValueKey('native_widget_preview_${widget.template}'),
-            width: widget.width.toDouble(),
-            height: widget.height.toDouble(),
-            filterQuality: FilterQuality.high,
-            excludeFromSemantics: true,
-          );
-        },
-      ),
+            )
+          : const Center(child: CircularProgressIndicator()),
     ),
   );
 }

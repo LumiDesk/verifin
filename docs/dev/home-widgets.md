@@ -59,7 +59,7 @@ Provider 类名是**发布契约**：Android 用组件名识别桌面实例。�
 | `verifin.widget.snapshots` | `{"version":4,"<bookId>":{"date":"yyyy-MM-dd","quick_entry":{"amount":"…"},"budget":{"amount":"…","usedAmount":"…","usage":0.37},"trend":{"amount":"…","points":[…30 点]},"trend_7":{…},"trend_30":{…},"trend_90":{…},"net_worth":{"amount":"…","points":[…30 点]}}}` |
 | `verifin.widget.books` | `[{"id","name"}]`，配置页选择账本用 |
 | `verifin.widget.locale` | 应用语言，原生按它解析桌面文案（不与系统语言混用） |
-| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default/soft","opacity":100,"accent":"royal/mint/amber/indigo","hideAmounts":false,"trendDays":30,"budgetMetric":"remaining/used"}` |
+| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default","opacity":100,"accent":"royal","hideAmounts":false,"backgroundImage":"data:image/jpeg;base64,…","trendDays":30,"budgetMetric":"remaining/used"}` |
 
 - `amount` 是 Dart 按**该实例所属账本**的单位口径格式化好的字符串（单币种 +「隐藏单位」时不含单位）；
   无法计算（缺汇率、未设预算）时为缺失占位符 `—`。
@@ -92,8 +92,9 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
    `RESULT_OK` 并 finish；
 3. 用户返回/取消、配置引擎失败或没有可用账本时保持 `RESULT_CANCELED`，宿主不会添加这个组件。
 
-配置页要求选择账本（必选），可选外观（跟随系统/浅色/深色）、背景、不透明度、强调色和隐藏金额；
-顶部预览按实例真实尺寸实时反映这些选择，底部保存按钮固定可见。应用从未打开过、还没有推送账本时，
+配置页要求选择账本（必选），可选外观（跟随系统/浅色/深色）、背景图片、0–100 不透明度、趋势范围/预算口径和隐藏金额；
+顶部预览按实例真实尺寸实时反映这些选择，底部保存按钮固定可见。预览区用内置示例背景图，不再读取壁纸或申请权限。
+应用从未打开过、还没有推送账本时，
 页面给出去向（打开应用）和「重新读取账本」而不是空表单；回到配置页会自动重读。
 启用应用锁时先验证 PIN/图案，验证前不读取账本名称或真实预览，原生窗口设置 `FLAG_SECURE`。
 配置页的独立引擎初始化有界（偏好 5 秒、语言 3 秒超时），失败时 fail closed。
@@ -111,6 +112,7 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
   尺寸变化只来自 Launcher 的网格/屏幕差异；组件内部按可见卡片比例居中，不按 resize 断点重排。
 - `res/layout/widget_<template>.xml` 是**唯一布局来源**：实际 RemoteViews 直接使用它；默认文本/图形是固定样例，Provider 在运行时覆盖为真实值。
 - 浅色/深色由 `WidgetTheme` 显式设色；布局默认值通过 `values-night/widget_colors.xml` 适配选择器预览。
+- 实例背景图在 `WidgetGraphics.background` 中按卡片像素解码、裁剪和圆角化；透明度只作用于背板/背景图。
 - 快速记账在 API 26+ 用 `autoSizeTextType` 自动缩放，API 24–25 由 `WidgetViews` 按金额长度设置字号兜底。
 
 ## 刷新管线
@@ -174,7 +176,7 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 3. 四个模板仍占 Launcher 分配的格子，但可见卡片按名字比例（2×1/4×2=2:1、2×2=1:1）居中；不含金额/图表裁切。
 4. 强停 Flutter 应用后桌面仍显示快照；跨天后今日支出显示 `0`。
 5. 两个实例选择不同账本/外观/背景/透明度/强调色互不串数据；配置里的账本被删除时回到「点击进入配置」。
-6. 调整背景、不透明度、强调色和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
+6. 调整背景图片、0–100 不透明度和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
 7. 趋势模板切换 7/30/90 天后，配置页预览与桌面的指标行、金额和曲线点数一起变化。
 8. 预算模板切换剩余/已用后，指标行和金额一起变化，使用率环不变。
 9. 跨月且快照未更新时，预算显示「打开应用更新预算」；趋势/净资产指标行追加「截至 MM-DD」，不伪装成当天数据。
