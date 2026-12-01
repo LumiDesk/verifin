@@ -18,18 +18,11 @@ void main() {
           const MethodChannel('verifin/app'),
           (call) async => null,
         );
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('home_widget'),
-          (call) async => null,
-        );
   }
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('verifin/app'), null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('home_widget'), null);
   });
 
   Future<void> pumpGallery(WidgetTester tester, Size size) async {

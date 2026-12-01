@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 组件预览布局的默认色（仅 Android 12–14 没有生成预览时使用）。
+     实际组件由 RemoteViews 在运行时按实例外观显式设色，不依赖这些资源。 -->
+<resources>
+    <color name="widget_preview_surface">#FFFFFFFF</color>
+    <color name="widget_preview_stroke">#FFE5E7EB</color>
+    <color name="widget_preview_text">#FF111827</color>
+    <color name="widget_preview_muted">#FF6B7280</color>
+    <color name="widget_preview_accent">#FF346EDB</color>
+    <color name="widget_preview_track">#FFE5E7EB</color>
+    <color name="widget_preview_chart_fill">#20346EDB</color>
+</resources>

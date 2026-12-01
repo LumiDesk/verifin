@@ -1,60 +1,74 @@
 # 桌面小组件
 
 Veri Fin 提供四个固定模板的 Android 桌面小组件：快速记账（`quick_entry`）、预算进度（`budget`）、
-收支趋势（`trend`）、净资产（`net_worth`）。渲染走 `home_widget` 插件的 Jetpack Glance Provider，
-桌面进程不需要启动 Flutter。
+收支趋势（`trend`）、净资产（`net_worth`）。渲染完全走原生 `RemoteViews` + `AppWidgetProvider`，
+桌面进程不需要启动 Flutter；也没有 Jetpack Glance、Compose 或 `home_widget` 依赖。
 
 **模板与指标是 1:1 的**：一个模板恰好展示一个指标、一种呈现方式，因此本项目没有独立的指标词表。
 桌面上出现的文字（模板名、指标行、状态行）全部来自
 `android/app/src/main/res/values*/strings.xml`，Flutter 只推送数字。
 
-| 模板 key | Provider | 选择器/应用内名称 | 桌面指标行 | 尺寸 | 呈现 |
-| --- | --- | --- | --- | --- | --- |
-| `quick_entry` | `QuickEntryWidgetProvider` | 快速记账 | 今日支出 | 2×1 | 指标行 + 金额 + 记一笔按钮 |
-| `budget` | `BudgetWidgetProvider` | 预算进度 | 剩余预算 | 2×2 | 指标行 + 金额 + 使用率环 |
-| `trend` | `TrendWidgetProvider` | 收支趋势 | 近 30 日支出 | 4×2 | 指标行 + 金额 + 30 点曲线 |
-| `net_worth` | `NetWorthWidgetProvider` | 净资产 | 净资产 | 2×2 | 指标行 + 金额 + 30 点曲线 |
+| 模板 key | Provider | 选择器/应用内名称 | 桌面指标行 | targetCell | 典型可用尺寸 | 可见卡片比例 | 呈现 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `quick_entry` | `QuickEntryWidgetProvider` | 快速记账 | 今日支出 | 2×1 | 130×102dp | 2:1 | 指标行 + 金额 + 记一笔按钮 |
+| `budget` | `BudgetWidgetProvider` | 预算进度 | 剩余预算 | 2×2 | 130×220dp | 1:1 | 指标行 + 金额 + 使用率环 |
+| `trend` | `TrendWidgetProvider` | 收支趋势 | 近 30 日支出 | 4×2 | 276×220dp | 2:1 | 指标行 + 金额 + 30 点曲线 |
+| `net_worth` | `NetWorthWidgetProvider` | 净资产 | 净资产 | 2×2 | 130×220dp | 1:1 | 指标行 + 金额 + 30 点曲线 |
+
+“典型可用尺寸”按官方 Pixel 4 竖屏网格估算（`73n-16 × 118m-16`）。手机桌面的格子宽高不同，
+2 列×2 行在 Pixel 4 上约 130×220dp，在 Pixel 2（API 28 Launcher3）上实测约 124×160dp。
+**所有模板的可见卡片都强制为名字对应的比例**：2×1 和 4×2 为 2:1，2×2 为 1:1。
+组件仍占满 Launcher 分配的格子，但 `WidgetViews` 用 `setViewPadding` 把背板和内容收成
+目标比例并居中，多余宽度/高度留透明边距；用户看到的是约定形状，不再被 Launcher 的
+矩形网格拉成瘦高或扁宽条。选择器与桌面都使用同一套比例；API 35+ 用生成的 RemoteViews，
+API 35 以下用按同一比例导出的 `previewImage` PNG。
 
 模板名同时存在于 Android `strings.xml`（选择器要用的原生资源）与 `lib/l10n/app_*.arb`
-（应用内宫格与说明），由 `test/widget_string_parity_test.dart` 强制一致；该测试同时保证
-原生资源里没有死文案。
+（应用内宫格与说明），由 `test/widget_string_parity_test.dart` 强制一致。
 
 ## 实现结构
 
-- `lib/app/widgets/widget_catalog.dart`：唯一词表（模板 key、Provider 类名、外观枚举、应用内名称）。
+Dart 侧只负责“取数、格式化、算投影、决定何时发布”，原生只负责“读共享状态、画 RemoteViews”：
+
+- `lib/app/widgets/widget_catalog.dart`：唯一词表（模板 key、Provider 类名、默认尺寸、外观枚举、应用内名称）。
 - `lib/app/widgets/widget_projection.dart`：纯函数投影与快照编码、快照结构版本 `widgetSnapshotVersion`。
 - `lib/app/widgets/widget_refresh_coordinator.dart`：刷新时机（数据变化防抖、启动/回前台立即推送、切后台冲刷）。
-- `lib/app/widgets/widget_service.dart`：投影发布管线（失效信号、三道闸门、串行写入与排程）。
+- `lib/app/widgets/widget_service.dart`：投影发布管线（失效信号、三道闸门、串行写入与刷新）。
 - `lib/app/widgets/widget_instance_config.dart`：实例配置与配置会话（读账本列表、保存并校验）。
 - `lib/app/native_widget_preview.dart` + `lib/app/platform_bridge_widget.dart`：应用内预览与通道。
-- 原生：`VeriFinWidget.kt`（Store、三态、渲染、图形、Provider）、`WidgetPreviewBridge.kt`
-  （预览渲染、实例计数、打开应用）、`WidgetConfigurationActivity.kt`、`QuickWidgetContent.kt`
-  （快速记账横条的 RemoteViews 叶子，TextView 自动缩放、保留完整金额）。
+- 原生 `android/app/src/main/kotlin/top/talyra42/verifin/widget/`：
+  - `WidgetContract.kt`：模板/外观/配置/展示模型与共享键；`SNAPSHOT_VERSION`。
+  - `WidgetStorage.kt`：SharedPreferences 读写、三态解析、样例数据；沿用旧 `HomeWidgetPreferences`
+    文件名和键名，升级后已有实例配置与快照可直接读取。
+  - `WidgetTheme.kt`：浅/深色令牌与尺寸；后续实例级背景/强调色/透明度从这里扩展。
+  - `WidgetGraphics.kt`：按实际像素尺寸绘制预算环与迷你曲线。
+  - `WidgetViews.kt`：四个模板的 RemoteViews 构建、点击 PendingIntent、文本/图形绑定。
+  - `WidgetProviders.kt` + 根包 `VeriFinWidgetProviders.kt`：Provider 基类与四个**类名稳定**的 Provider。
+  - `WidgetUpdater.kt`：全量/单实例刷新、尺寸读取、午夜闹钟与开机/升级 Receiver。
+  - `WidgetPreview.kt`：真实 RemoteViews 渲染成位图（应用内预览）与 API 35 generated preview 发布。
+  - `WidgetBridge.kt`：`verifin/app` 通道上的共享状态、刷新、配置会话、预览与完成回调。
+- `WidgetConfigurationActivity.kt`：独立 Flutter 引擎的配置页，不构造 Controller、不读写账本数据库。
 
-启用应用锁时，独立 `WidgetConfigurationActivity` 先读取设备 KV 中的锁配置并显示同一套
-PIN/图案验证页，验证前不加载账本列表或真实预览；原生窗口同时设置 `FLAG_SECURE`。配置损坏时
-按锁定处理，可通过「打开 Veri Fin」回主应用处理。
+Provider 类名是**发布契约**：Android 用组件名识别桌面实例。四个类必须保留在
+`top.talyra42.verifin` 根包，不能随源码搬进 `widget/` 子包，否则升级会丢掉用户已添加的组件。
 
-配置页的独立引擎**初始化必须有界**：偏好读取 5 秒、语言读取 3 秒超时；读不到偏好时显示一个
-可关闭的失败页（fail closed，不绕过应用锁展示账本名称或预览），而不是停在空白窗口。这个引擎的
-框架错误写入独立键 `verifin.logs.widget_config.v1`（与主引擎的 `verifin.logs.v1` 分开，避免两个
-引擎整表覆盖），主引擎下次启动时合并并去重、清掉该键。「恢复应用」时 `MainActivity` 只在
-`savedInstanceState == null` 才登记组件快捷记账/分享/磁贴 Intent，避免重放已经消费过的入口。
+## 数据契约（设备本地、不进备份）
 
-## 数据契约（home_widget 共享存储，设备本地、不进备份）
-
-| key | 内容 |
+| key（`HomeWidgetPreferences`） | 内容 |
 | --- | --- |
 | `verifin.widget.snapshots` | `{"version":2,"<bookId>":{"date":"yyyy-MM-dd","quick_entry":{"amount":"…"},"budget":{"amount":"…","usage":0.37},"trend":{"amount":"…","points":[…30 点]},"net_worth":{"amount":"…","points":[…30 点]}}}` |
 | `verifin.widget.books` | `[{"id","name"}]`，配置页选择账本用 |
 | `verifin.widget.locale` | 应用语言，原生按它解析桌面文案（不与系统语言混用） |
-| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"bookId":"…","appearance":"system/light/dark"}` |
+| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default/soft","opacity":100,"accent":"royal/mint/amber/indigo","hideAmounts":false}` |
 
-- `amount` 是 Dart 按**该实例所属账本**的单位口径格式化好的字符串（单币种 + 「隐藏单位」时不含单位）；
+- `amount` 是 Dart 按**该实例所属账本**的单位口径格式化好的字符串（单币种 +「隐藏单位」时不含单位）；
   无法计算（缺汇率、未设预算）时为缺失占位符 `—`。
 - `points` 固定 30 个日历日、以投影当天收尾；有缺失点时整个 `points` 不下发（不画半张图）。
-- Dart 的 `widgetSnapshotVersion` 与 Kotlin 的 `SNAPSHOT_VERSION` 必须成对修改，
+- `v` 为后续样式/指标配置预留；旧版 `{bookId, appearance}` 无 `v` 时按 v1 读取，缺失的样式字段
+  回退默认值（默认背景、100% 不透明、皇家蓝、显示金额）。
+- Dart 的 `widgetSnapshotVersion` 与 Kotlin `SNAPSHOT_VERSION` 必须成对修改，
   由 `test/widget_catalog_test.dart` 强制一致；形状不匹配时组件退回「打开应用同步数据」而不是渲染缺失值。
+- 快照/配置只存在设备本地；删除实例时 Provider 的 `onDeleted` 清理该实例配置，备份不携带。
 
 ## 状态机
 
@@ -62,24 +76,38 @@ PIN/图案验证页，验证前不加载账本列表或真实预览；原生窗�
 | --- | --- | --- |
 | 没有实例配置，或配置里的账本已不在 `verifin.widget.books` | 整卡一行「点击进入配置」，**不显示任何金额** | 打开 `WidgetConfigurationActivity`（`ACTION_APPWIDGET_CONFIGURE` + `EXTRA_APPWIDGET_ID` + 带实例 id 的 data） |
 | 已配置，但该账本的快照缺失或版本不符 | 一行「打开应用同步数据」 | 打开应用 |
-| 已配置且有快照 | 指标行 + 金额 + 环/曲线 | 整卡打开应用（并切到该实例的账本）；快速记账的 `+` 区域进入快速记账 |
+| 已配置且有快照 | 指标行 + 金额 + 环/曲线 | 整卡打开应用并切到该实例账本；快速记账的 `+` 区域进入快速记账 |
 
-「点击进入配置」的动作必须同时满足两点：带 `ACTION_APPWIDGET_CONFIGURE` 与
-`EXTRA_APPWIDGET_ID`（home_widget 的 `initiallyLaunchedFromHomeWidgetConfigure` 按这两个值取实例 id），
-以及 data 里带实例 id（`Intent` 的 extras 不参与 `filterEquals`，只有 data 不同才能保证每个实例的
-`PendingIntent` 互不覆盖）。已配置组件的点击继续沿用 `verifin://widget/<id>/<route>?bookId=…` 路由。
+「点击进入配置」的动作必须同时带 `ACTION_APPWIDGET_CONFIGURE`、`EXTRA_APPWIDGET_ID` 和带实例 id 的
+data：`Intent` 的 extras 不参与 `filterEquals`，只有 data 不同才能保证每个实例的 PendingIntent 互不覆盖。
+已配置组件的点击沿用 `verifin://widget/<id>/<route>?bookId=…` 路由，由 `MainActivity` 解析后交给 Shell。
 
-该自定义 URI **只由原生入口解析**：`MainActivity` 与 `WidgetConfigurationActivity` 都显式设置
-`flutter_deeplinking_enabled=false`，避免 Flutter 嵌入层把 `/id/route` 再推给没有命名路由的
-Navigator。主应用在隐私同意、新手引导或应用锁期间尚未挂载壳层时，磁贴与组件入口保持
-pending，等 Shell 的处理器就绪后再由 Dart 消费；不能“发出即清空”。
+## 强制配置
 
-## 外观与金额口径
+Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configuration_optional`**。
+因此 Android 12+ 的 Launcher 在添加时必定拉起 `WidgetConfigurationActivity`：
 
-- 外观是**实例级**设置：`system`（默认，跟随设备深色模式）/`light`/`dark`。
-- 表面色与设计令牌镜像：浅色 `#FFFFFF` + 描边 `#E5E7EB`，深色 `#1A1F27` + 描边 `#30353D`。
-- 金额单位按**实例所属账本**判定：单币种账本 + 「单币种隐藏单位」时省略单位，多币种账本照常显示；
-  不再读活动账本的全局闸门。
+1. Activity 启动即把结果设为 `RESULT_CANCELED`；
+2. 配置页只在用户点保存时写实例配置、刷新该实例，然后由原生 `finishWidgetConfiguration` 设为
+   `RESULT_OK` 并 finish；
+3. 用户返回/取消、配置引擎失败或没有可用账本时保持 `RESULT_CANCELED`，宿主不会添加这个组件。
+
+配置页要求选择账本（必选），可选外观（跟随系统/浅色/深色）、背景、不透明度、强调色和隐藏金额；
+顶部预览按实例真实尺寸实时反映这些选择，底部保存按钮固定可见。应用从未打开过、还没有推送账本时，
+页面给出去向（打开应用）而不是空表单；用户需要在主应用完成初始化后重新添加组件。
+启用应用锁时先验证 PIN/图案，验证前不读取账本名称或真实预览，原生窗口设置 `FLAG_SECURE`。
+配置页的独立引擎初始化有界（偏好 5 秒、语言 3 秒超时），失败时 fail closed。
+
+## 尺寸与布局
+
+- `res/xml/*_widget_info.xml` 同时写 `targetCellWidth/Height`（Android 12+）和按旧公式
+  `70n-30` 对齐的 `minWidth/minHeight`（旧系统/仍读 dp 的 Launcher）：2 列为 110dp，4 列为 250dp，
+  1 行为 40dp，2 行为 110dp。不要让 min 值落在“旧公式 2 行、新公式 1 行”的危险区。
+- 当前 `resizeMode="none"`，即模板尺寸固定；不声明会被忽略的 `minResize/maxResize`。
+  后续要支持拖动 resize 时，改为 `horizontal|vertical` 并按断点重排布局。
+- `res/layout/widget_<template>.xml` 是**唯一布局来源**：实际 RemoteViews 直接使用它；默认文本/图形是固定样例，Provider 在运行时覆盖为真实值。
+- 浅色/深色由 `WidgetTheme` 显式设色；布局默认值通过 `values-night/widget_colors.xml` 适配选择器预览。
+- 快速记账在 API 26+ 用 `autoSizeTextType` 自动缩放，API 24–25 由 `WidgetViews` 按金额长度设置字号兜底。
 
 ## 刷新管线
 
@@ -90,59 +118,56 @@ pending，等 Shell 的处理器就绪后再由 Dart 消费；不能“发出即
 - **版本号在 `WidgetRefreshCoordinator.schedule()` 内部推进**（`markWidgetDataChanged()`）。
   闸门①按「同一数据版本」跳过重复推送，所以「排一次防抖」与「推进版本」必须成对发生；
   把它放在 `schedule` 里，接线处（`main.dart` 的数据变化与语言监听）只挂 `schedule` 就不会漏。
-  历史上版本推进只写在测试里，导致普通数据变化全部在闸门①被静默丢弃、组件只剩冷启动 /
-  回前台 / 切后台三次强制推送（表现为「记完账桌面数字不变，除非再打开一次应用」）；
-  `test/widget_refresh_wiring_test.dart` 按正式接法守住这条链路。
 - 三道闸门，按代价从低到高：①同一数据版本已推送过 → 直接返回；②桌面上没有任何实例
   （数据变更触发时）→ 连投影都不算；③推送内容与上次完全相同 → 不写共享存储、不刷 Provider、不排闹钟。
 - 冷启动与回前台强制推一次，保证用户之后新添加的实例第一次渲染就能读到数据。
 - 进入后台（`paused` / `hidden`）时立即取消 250ms 防抖，先刷盘挂起写入，再强制检查一次投影；
-  不依赖后台计时器在进程被缓存前恰好执行。即使桌面上暂时没有实例，这一步也准备最新快照，
-  供之后新增的组件直接读取；内容指纹不变时仍不重复写入。多次刷新进入同一串行队列，且在
-  推送开始时捕获数据版本，避免较旧的 payload 覆盖较新的快照。
-- **退出应用前同步冲刷**：根壳层连按返回退出时，`SystemNavigator.pop()` 会 finish Activity、
-  Flutter 引擎随之下线，挂在 `hidden` / `paused` 上的异步冲刷会被直接掐断。因此 Shell 在
-  关闭前经 `WidgetRefreshScope` 等一次 `WidgetRefreshCoordinator.flush()`（600ms 超时兜底，
-  超时仍退出，未完成的发布由下次冷启动补推）。`test/widget_exit_flush_test.dart` 断言
-  「冲刷完成前不关闭 Activity」与超时路径。
+  即使桌面上暂时没有实例，这一步也准备最新快照，供之后新增的组件直接读取。
+- **退出应用前同步冲刷**：Shell 连按返回退出前经 `WidgetRefreshScope` 等一次
+  `WidgetRefreshCoordinator.flush()`（600ms 超时兜底，超时仍退出，未完成的发布由下次冷启动补推）。
+  `test/widget_exit_flush_test.dart` 断言「冲刷完成前不关闭 Activity」与超时路径。
 - 投影是纯函数：一次遍历得到逐日支出与账户余额增量，净资产曲线按「期初余额 + 逐日前缀和」推进，
   复杂度 `O(交易数 + 账户数 × 天数)`。`test/widget_projection_perf_test.dart`
   以 20 账户 × 5000 笔数据约束四模板合计投影时间不超过 40 ms。
-- 跨天：Flutter 每次推送用 `HomeWidget.scheduleWidgetUpdates` 重新安排下一次本地午夜，
-  插件的 Receiver 负责闹钟、开机与应用更新后的重排；原生渲染按快照日期把「今日支出」直接归零。
+- Dart 发布时由 `WidgetBridge.saveWidgetState` 一次性 `commit` 快照/账本/语言，再调用
+  `updateWidgets` 让原生刷新所有有实例的 Provider 并重排下一次本地午夜；桌面上没有实例时只写快照，
+  不发广播、不排闹钟。
+- 午夜：`WidgetScheduler` 用 `AlarmManager.setAndAllowWhileIdle` 在下一个本地 0:00 触发
+  `WidgetUpdateReceiver`，刷新后重排；开机/应用更新由同一 Receiver 重排。快照日期与今天不符时，
+  「今日支出」在渲染层直接显示 `0`。
 
-## 预览（三层，同一套 Glance 组合）
+## 预览（三层）
 
 | 层 | 适用 | 实现 |
 | --- | --- | --- |
-| 生成预览 | API 35+ | `providePreview`（样例态，不读用户账目）；指纹 = 应用版本 + 模板 + 深浅色 + 语言，随发版自动失效，不再手写版本号 |
-| 选择器预览 | API 31–34 | 四个模板各自的 `previewLayout`（`res/layout/widget_picker_preview_<template>.xml`，内容就是预览 PNG），配 `-night` / `-en` 变体 |
-| 旧启动器 | API <31 | `previewImage` PNG（同样的变体） |
+| 生成预览 | API 35+ | `AppWidgetManager.setWidgetPreview` 发布 `WidgetViews` 的样例 RemoteViews；指纹 = 应用版本 + 模板 + 深浅色 + 语言，随发版失效 |
+| 选择器预览 | API 35 以下 | 四个模板统一使用**只含可见卡片**的 `previewImage` PNG（2×1/4×2=2:1、2×2=1:1）；不画 Launcher 格子外的透明边距，避免旧选择器容器裁切 |
 
-- 16 张预览 PNG（4 模板 × 浅/深 × 中/英）由**真机渲染器**产出：
-  `dart run scripts/widget_previews.dart`（需要一台已授权设备）。改组件视觉后必须重跑，
-  PNG 是构建产物，见 [known-limitations.md](known-limitations.md) L10。
-- 样例态金额显示 `0`（不虚构用户金额），曲线/环也用零值，因此预览与真机同构、不含任何用户数据。
-- 应用内「我的 → 桌面小组件」页通过通道 `renderWidgetPreview` 请求同一套 Glance 组合渲染的像素，
-  页面保持只读（添加、长按重新配置、删除都由 Android Launcher 负责）。
+- 三层样例都不读用户账目；样例金额/环/曲线是固定值，避免选择器里全是 `0` 看起来像坏掉。
+- 应用内「我的 → 桌面小组件」页通过 `renderWidgetPreview` 请求原生把**真实 RemoteViews**渲染成位图，
+  按模板真实比例展示；配置页传入 `widgetId`，原生用 `AppWidgetManager.getAppWidgetOptions` 的
+  真实宽高渲染，因此预览与保存后的桌面同比例、同布局。
+- 16 张选择器 PNG 只渲染可见卡片本身（不包含格子透明边距），由真机渲染器产出：`dart run scripts/widget_previews.dart`（需要一台已授权设备）。
+  改组件视觉后必须重跑，PNG 是构建产物，见 [known-limitations.md](known-limitations.md) L10。
+- API 35 以下的选择器 PNG 按系统语言限定符选图，应用内单独切换语言时，实际桌面跟随应用语言，
+  但该层预览可能仍是系统语言。API 35+ 生成预览与应用内预览都走 `verifin.widget.locale`，不受此限。
 
 ## 备份边界
 
-小组件实例配置只存在设备原生共享存储中（按 `appWidgetId`），**不属于备份范围**；导出/导入不会创建或
-修改桌面实例。恢复账本后，已有实例在下一次刷新时按自己的设备本地配置读取数据；删除实例时原生
-Receiver 清理对应配置。
+小组件实例配置只存在设备原生 `HomeWidgetPreferences` 中（按 `appWidgetId`），**不属于备份范围**；
+导出/导入不会创建或修改桌面实例。恢复账本后，已有实例在下一次刷新时按自己的设备本地配置读取数据；
+删除实例时原生 Receiver 清理对应配置。
 
 ## 验收
 
-1. API 31：选择器四张预览互不相同、深浅色正确；添加（不配置）→ 桌面显示「点击进入配置」→
-   点击进配置页 → 选账本 + 选外观（预览同步切换）→ 保存 → 组件立即显示真实数据。
-2. API 35+：生成预览随语言、深浅色与版本变化更新。
-3. 强停 Flutter 应用后桌面仍显示快照；跨天后今日支出显示 `0`。
-4. 两个实例选择不同账本/不同外观互不串数据；删除实例后配置被清理；配置里的账本被删除时组件回到
-   「点击进入配置」。
-5. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排（`test/widget_service_test.dart` 的闸门用例）。
-6. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张预览图。
-7. 强停后从磁贴记账并立即离开：小组件在离开应用前完成刷新，不依赖下次回前台补推。两条退出路径都要验：
-   按 Home（切后台冲刷）与连按返回退出（`SystemNavigator.pop`，退出前同步冲刷）。
-8. 冷启动与运行中点击已配置组件、进入未配置组件的配置页、重新配置组件：均正常打开目标页面，
-   日志不出现 `onUnknownRoute` / `Null check operator used on a null value`。
+1. API 31：选择器四张预览互不相同、与各自 targetCell 比例一致；添加后立刻进入配置页；不保存直接返回，
+   桌面**不会**新增组件；保存后组件立即按所选账本与外观渲染。
+2. API 35+：生成预览随语言、深浅色与版本变化更新；setWidgetPreview 被限流时不崩溃。
+3. 四个模板仍占 Launcher 分配的格子，但可见卡片按名字比例（2×1/4×2=2:1、2×2=1:1）居中；不含金额/图表裁切。
+4. 强停 Flutter 应用后桌面仍显示快照；跨天后今日支出显示 `0`。
+5. 两个实例选择不同账本/外观/背景/透明度/强调色互不串数据；配置里的账本被删除时回到「点击进入配置」。
+6. 调整背景、不透明度、强调色和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
+7. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排。
+8. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
+9. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
+10. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。

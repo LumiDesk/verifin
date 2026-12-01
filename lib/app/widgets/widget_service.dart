@@ -2,13 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:home_widget/home_widget.dart';
 
 import '../l10n_outside_context.dart';
 import '../platform_bridge.dart';
 import '../veri_fin_controller.dart';
-import 'widget_catalog.dart';
-import 'widget_instance_config.dart';
 import 'widget_projection.dart';
 
 /// 影响桌面投影的数据版本号。[markWidgetDataChanged] 只由真正会改变投影的落库
@@ -66,37 +63,23 @@ Future<void> _pushWidgetProjection(
       _pushedRevision = revision;
       return;
     }
-    await HomeWidget.saveWidgetData<String>(
-      widgetSnapshotsKey,
-      payload.snapshots,
+    final saved = await AppWidgetBridge.saveWidgetState(
+      snapshots: payload.snapshots,
+      books: payload.books,
+      locale: payload.locale,
     );
-    await HomeWidget.saveWidgetData<String>(widgetBooksKey, payload.books);
-    await HomeWidget.saveWidgetData<String>(widgetLocaleKey, payload.locale);
-
-    // 只刷新真正有实例的 Provider：没有实例时既不发广播也不排闹钟。
-    final active = WidgetTemplate.values.where(
-      (template) => (counts[template.key] ?? 0) > 0,
-    );
-    await Future.wait(<Future<void>>[
-      for (final template in active)
-        HomeWidget.updateWidget(
-          qualifiedAndroidName: template.providerComponent,
-        ),
-    ]);
-    // 下一次本地午夜由 home_widget 负责重排（它同时处理开机与应用更新），
-    // 每次推送重新计算也顺手覆盖了时区变化。
-    final now = DateTime.now();
-    final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 0, 5);
-    await Future.wait(<Future<void>>[
-      for (final template in active)
-        HomeWidget.scheduleWidgetUpdates(<DateTime>[
-          nextMidnight,
-        ], qualifiedAndroidName: template.providerComponent),
-    ]);
+    if (!saved) {
+      throw StateError('Widget state write failed');
+    }
+    // 原生统一刷新所有有实例的 Provider，并重排下一次本地午夜。桌面上没有
+    // 实例时只需准备快照，不必发广播或排闹钟。
+    if (counts.isNotEmpty) {
+      await AppWidgetBridge.updateWidgets();
+    }
     _pushedFingerprint = payload.fingerprint;
     _pushedRevision = revision;
   } on MissingPluginException {
-    // 桌面与纯 widget 测试环境没有 home_widget 通道，静默跳过。
+    // 桌面与纯 widget 测试环境没有 verifin/app 通道，静默跳过。
   } on Object catch (error) {
     controller.logger?.warning(
       'Widget projection update failed: $error',

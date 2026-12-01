@@ -8,7 +8,6 @@ import 'package:verifin/app/widgets/widget_instance_config.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const homeWidget = MethodChannel('home_widget');
   const app = MethodChannel('verifin/app');
 
   const booksJson = '[{"id":"book-1","name":"个人"},{"id":"book-2","name":"旅行"}]';
@@ -20,41 +19,32 @@ void main() {
   }) {
     var stored = storedConfig;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          calls?.add(call.method);
-          switch (call.method) {
-            case 'initiallyLaunchedFromHomeWidgetConfigure':
-              return '42';
-            case 'getWidgetData':
-              final key = (call.arguments as Map)['id'] as String;
-              if (key == widgetBooksKey) return booksJson;
-              if (key == '${widgetConfigPrefix}42') return stored;
-              return null;
-            case 'saveWidgetData':
-              final args = call.arguments as Map;
-              stored = args['data'] as String;
-              return saveReturnsTrue;
-            case 'finishHomeWidgetConfigure':
-              return null;
-          }
-          return null;
-        });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls?.add('app:${call.method}');
-          if (call.method == 'widgetConfigurationInfo') {
-            return <String, Object?>{
-              'template': 'net_worth',
-              'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
-            };
+          switch (call.method) {
+            case 'widgetConfigurationId':
+              return 42;
+            case 'widgetConfigurationInfo':
+              return <String, Object?>{
+                'widgetId': 42,
+                'template': 'net_worth',
+                'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
+                'widthDp': 130,
+                'heightDp': 220,
+              };
+            case 'readWidgetBooks':
+              return booksJson;
+            case 'readWidgetConfig':
+              return stored;
+            case 'writeWidgetConfig':
+              stored = (call.arguments as Map)['config'] as String;
+              return saveReturnsTrue;
           }
           return null;
         });
   }
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, null);
   });
@@ -70,6 +60,8 @@ void main() {
     expect(session.widgetId, 42);
     expect(session.template, WidgetTemplate.netWorth);
     expect(session.books, <String, String>{'book-1': '个人', 'book-2': '旅行'});
+    expect(session.widthDp, 130);
+    expect(session.heightDp, 220);
     expect(session.config?.bookId, 'book-2');
     expect(session.config?.appearance, WidgetAppearance.dark);
   });
@@ -95,7 +87,7 @@ void main() {
       ),
       throwsA(isA<StateError>()),
     );
-    expect(calls, isNot(contains('saveWidgetData')));
+    expect(calls, isNot(contains('app:writeWidgetConfig')));
 
     await session.save(
       const WidgetInstanceConfig(
@@ -103,9 +95,50 @@ void main() {
         appearance: WidgetAppearance.light,
       ),
     );
-    expect(calls.where((call) => call == 'saveWidgetData').length, 1);
+    expect(calls.where((call) => call == 'app:writeWidgetConfig').length, 1);
     expect(calls, contains('app:refreshWidgetInstance'));
-    expect(calls, contains('finishHomeWidgetConfigure'));
+    expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  test('写配置失败时不刷新实例、也不向宿主确认成功', () async {
+    final calls = <String>[];
+    mockChannels(calls: calls, saveReturnsTrue: false);
+    final session = await WidgetSetupSession.load();
+
+    await expectLater(
+      session.save(
+        const WidgetInstanceConfig(
+          bookId: 'book-1',
+          appearance: WidgetAppearance.light,
+        ),
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(calls, contains('app:writeWidgetConfig'));
+    expect(calls, isNot(contains('app:refreshWidgetInstance')));
+    expect(calls, isNot(contains('app:finishWidgetConfiguration')));
+  });
+
+  test('样式字段可往返，旧配置缺字段回退默认值', () {
+    const config = WidgetInstanceConfig(
+      bookId: 'book-1',
+      appearance: WidgetAppearance.dark,
+      surface: WidgetSurfaceStyle.soft,
+      opacity: WidgetOpacity.light,
+      accent: WidgetAccent.mint,
+      hideAmounts: true,
+    );
+    final decoded = WidgetInstanceConfig.decode(config.encode())!;
+    expect(decoded.surface, WidgetSurfaceStyle.soft);
+    expect(decoded.opacity, WidgetOpacity.light);
+    expect(decoded.accent, WidgetAccent.mint);
+    expect(decoded.hideAmounts, isTrue);
+
+    final legacy = WidgetInstanceConfig.decode('{"bookId":"book-1"}')!;
+    expect(legacy.surface, WidgetSurfaceStyle.defaultSurface);
+    expect(legacy.opacity, WidgetOpacity.full);
+    expect(legacy.accent, WidgetAccent.royal);
+    expect(legacy.hideAmounts, isFalse);
   });
 
   test('配置编码可往返，损坏或缺失账本一律视为未配置', () {

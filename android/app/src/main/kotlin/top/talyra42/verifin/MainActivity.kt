@@ -18,6 +18,8 @@ import androidx.documentfile.provider.DocumentFile
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import top.talyra42.verifin.widget.WidgetBridge
+import top.talyra42.verifin.widget.WidgetPreviewPublisher
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -27,7 +29,7 @@ import java.security.MessageDigest
 // local_auth 需要宿主是 FragmentActivity，故继承 FlutterFragmentActivity。
 class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
-    private var widgetPreview: WidgetPreviewBridge? = null
+    private var widgetBridge: WidgetBridge? = null
     private var pendingQuickEntryIntent = false
     private var pendingWidgetRoute: Map<String, String>? = null
     private var pendingCaptureImageUri: Uri? = null
@@ -47,6 +49,7 @@ class MainActivity : FlutterFragmentActivity() {
             rememberCaptureIntent(intent)
         }
         super.onCreate(savedInstanceState)
+        WidgetPreviewPublisher.publishIfNeeded(this)
         if (AppLockPreferences.isEnabled(this)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
@@ -54,13 +57,14 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        widgetPreview = WidgetPreviewBridge(this)
+        widgetBridge = WidgetBridge(this)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
         channel?.setMethodCallHandler { call, result ->
+            if (WIDGET_BRIDGE_METHODS.contains(call.method)) {
+                widgetBridge!!.handle(call, result)
+                return@setMethodCallHandler
+            }
             when (call.method) {
-                "renderWidgetPreview" -> widgetPreview!!.handle(call, result)
-                "widgetInstanceCounts" -> widgetPreview!!.handle(call, result)
-                "openApp" -> widgetPreview!!.handle(call, result)
                 "consumeQuickEntryIntent" -> {
                     val shouldOpen = pendingQuickEntryIntent
                     pendingQuickEntryIntent = false
@@ -139,7 +143,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
-        widgetPreview?.close()
+        widgetBridge?.close()
         super.onDestroy()
     }
 
@@ -779,6 +783,21 @@ class MainActivity : FlutterFragmentActivity() {
     )
 
     companion object {
+        private val WIDGET_BRIDGE_METHODS = setOf(
+            "renderWidgetPreview",
+            "widgetInstanceCounts",
+            "openApp",
+            "widgetConfigurationId",
+            "widgetConfigurationInfo",
+            "refreshWidgetInstance",
+            "saveWidgetState",
+            "updateWidgets",
+            "readWidgetBooks",
+            "readWidgetLocale",
+            "readWidgetConfig",
+            "writeWidgetConfig",
+            "finishWidgetConfiguration",
+        )
         const val ACTION_QUICK_ENTRY = "top.talyra42.verifin.action.QUICK_ENTRY"
         const val ACTION_WIDGET_ROUTE = "top.talyra42.verifin.action.WIDGET_ROUTE"
         private const val HOME_WIDGET_LAUNCH_ACTION =

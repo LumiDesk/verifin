@@ -16,38 +16,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useTestDatabases();
 
-  const homeWidget = MethodChannel('home_widget');
   const app = MethodChannel('verifin/app');
   final calls = <String>[];
   final saved = <String, String>{};
 
+  Completer<void>? firstSaveStarted;
+  Completer<void>? releaseFirstSave;
+  var saveCalls = 0;
+
   void mockChannels(Map<String, int> counts) {
     calls.clear();
     saved.clear();
+    firstSaveStarted = null;
+    releaseFirstSave = null;
+    saveCalls = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
-          if (call.method == 'widgetInstanceCounts') return counts;
-          return null;
-        });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
           switch (call.method) {
-            case 'saveWidgetData':
+            case 'widgetInstanceCounts':
+              return counts;
+            case 'saveWidgetState':
+              if (saveCalls++ == 0 && releaseFirstSave != null) {
+                firstSaveStarted?.complete();
+                await releaseFirstSave!.future;
+              }
               final args = call.arguments as Map;
-              final key = args['id'] as String;
-              saved[key] = args['data'] as String;
-              calls.add('save:$key');
+              saved[widgetSnapshotsKey] = args['snapshots'] as String;
+              saved[widgetBooksKey] = args['books'] as String;
+              saved[widgetLocaleKey] = args['locale'] as String;
               return true;
-            case 'updateWidget':
-              calls.add(
-                'update:${(call.arguments as Map)['qualifiedAndroidName']}',
-              );
-              return null;
-            case 'scheduleWidgetUpdates':
-              calls.add(
-                'schedule:${(call.arguments as Map)['qualifiedAndroidName']}',
-              );
+            case 'updateWidgets':
               return null;
           }
           return null;
@@ -56,8 +55,6 @@ void main() {
 
   tearDown(() {
     resetWidgetProjectionCache();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, null);
   });
@@ -90,13 +87,13 @@ void main() {
     final book = snapshots[controller.activeBook.id] as Map<String, dynamic>;
     expect((book['quick_entry'] as Map<String, dynamic>)['amount'], '20');
     expect(
-      calls.any((call) => call.startsWith('update:')),
+      calls.any((call) => call == 'app:updateWidgets'),
       isFalse,
-      reason: '没有实例时只写共享快照，不向 Provider 发刷新广播',
+      reason: '没有实例时只写共享快照，不向 Provider 发刷新',
     );
   });
 
-  test('有实例时写入快照与账本，并只为该模板刷新与排程', () async {
+  test('有实例时写入快照与账本，并触发一次原生全量刷新', () async {
     final controller = await makeController();
     addTearDown(controller.dispose);
     registerEntry(controller);
@@ -113,18 +110,11 @@ void main() {
         widgetLocaleKey,
       ]),
     );
+    expect(calls, contains('app:updateWidgets'));
     expect(
-      calls,
-      contains('update:top.talyra42.verifin.QuickEntryWidgetProvider'),
-    );
-    expect(
-      calls,
-      contains('schedule:top.talyra42.verifin.QuickEntryWidgetProvider'),
-    );
-    expect(
-      calls.any((call) => call.contains('BudgetWidgetProvider')),
-      isFalse,
-      reason: '没有实例的模板不该被刷新',
+      calls.where((call) => call.contains('QuickEntryWidgetProvider')),
+      isEmpty,
+      reason: 'Provider 类名只由原生决定，Dart 不再逐个点名刷新',
     );
 
     final snapshots =
@@ -152,15 +142,17 @@ void main() {
     resetWidgetProjectionCache();
 
     await pushWidgetProjection(controller, force: true);
-    final firstWrites = calls.where((call) => call.startsWith('save:')).length;
-    expect(firstWrites, 3);
+    final firstWrites = calls
+        .where((call) => call == 'app:saveWidgetState')
+        .length;
+    expect(firstWrites, 1);
 
     calls.clear();
     markWidgetDataChanged();
     await pushWidgetProjection(controller);
 
-    expect(calls.where((call) => call.startsWith('save:')), isEmpty);
-    expect(calls.where((call) => call.startsWith('update:')), isEmpty);
+    expect(calls.where((call) => call == 'app:saveWidgetState'), isEmpty);
+    expect(calls.where((call) => call == 'app:updateWidgets'), isEmpty);
   });
 
   test('同一数据版本再推一次连实例数都不问', () async {
@@ -183,37 +175,13 @@ void main() {
     registerEntry(controller);
     controller.onWidgetDataChanged = markWidgetDataChanged;
     resetWidgetProjectionCache();
-
-    final firstSaveStarted = Completer<void>();
-    final releaseFirstSave = Completer<void>();
-    var saveCalls = 0;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(app, (call) async {
-          if (call.method == 'widgetInstanceCounts') {
-            return const <String, int>{'quick_entry': 1};
-          }
-          return null;
-        });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          switch (call.method) {
-            case 'saveWidgetData':
-              if (saveCalls++ == 0) {
-                firstSaveStarted.complete();
-                await releaseFirstSave.future;
-              }
-              final args = call.arguments as Map;
-              saved[args['id'] as String] = args['data'] as String;
-              return true;
-            case 'updateWidget':
-            case 'scheduleWidgetUpdates':
-              return null;
-          }
-          return null;
-        });
+    mockChannels(const <String, int>{'quick_entry': 1});
+    firstSaveStarted = Completer<void>();
+    releaseFirstSave = Completer<void>();
+    saveCalls = 0;
 
     final firstPush = pushWidgetProjection(controller, force: true);
-    await firstSaveStarted.future;
+    await firstSaveStarted!.future;
 
     controller.addEntry(
       LedgerEntry(
@@ -230,7 +198,7 @@ void main() {
     );
     final secondPush = pushWidgetProjection(controller);
 
-    releaseFirstSave.complete();
+    releaseFirstSave!.complete();
     await Future.wait(<Future<void>>[firstPush, secondPush]);
 
     final snapshots =

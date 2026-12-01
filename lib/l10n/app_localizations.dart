@@ -7484,6 +7484,96 @@ abstract class AppLocalizations {
   /// **'预览'**
   String get widgetPreview;
 
+  /// No description provided for @widgetConfigCancelHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消不会添加组件，也不会保存修改'**
+  String get widgetConfigCancelHint;
+
+  /// No description provided for @widgetSurface.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景'**
+  String get widgetSurface;
+
+  /// No description provided for @widgetSurfaceDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get widgetSurfaceDefault;
+
+  /// No description provided for @widgetSurfaceSoft.
+  ///
+  /// In zh, this message translates to:
+  /// **'柔和'**
+  String get widgetSurfaceSoft;
+
+  /// No description provided for @widgetOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'不透明度'**
+  String get widgetOpacity;
+
+  /// No description provided for @widgetOpacityFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'100%'**
+  String get widgetOpacityFull;
+
+  /// No description provided for @widgetOpacityLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'85%'**
+  String get widgetOpacityLight;
+
+  /// No description provided for @widgetOpacityVeil.
+  ///
+  /// In zh, this message translates to:
+  /// **'70%'**
+  String get widgetOpacityVeil;
+
+  /// No description provided for @widgetAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get widgetAccent;
+
+  /// No description provided for @widgetAccentRoyal.
+  ///
+  /// In zh, this message translates to:
+  /// **'皇家蓝'**
+  String get widgetAccentRoyal;
+
+  /// No description provided for @widgetAccentMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'薄荷'**
+  String get widgetAccentMint;
+
+  /// No description provided for @widgetAccentAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀'**
+  String get widgetAccentAmber;
+
+  /// No description provided for @widgetAccentIndigo.
+  ///
+  /// In zh, this message translates to:
+  /// **'靛蓝'**
+  String get widgetAccentIndigo;
+
+  /// No description provided for @widgetHideAmounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏金额'**
+  String get widgetHideAmounts;
+
+  /// No description provided for @widgetHideAmountsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面用 •••• 代替金额，并隐藏图表'**
+  String get widgetHideAmountsDesc;
+
   /// No description provided for @reminderNotifBody.
   ///
   /// In zh, this message translates to:

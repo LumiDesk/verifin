@@ -13,7 +13,6 @@ import 'package:verifin/pages/app_lock_page.dart';
 import 'support/test_harness.dart';
 
 void main() {
-  const homeWidget = MethodChannel('home_widget');
   const app = MethodChannel('verifin/app');
   const booksJson = '[{"id":"book-1","name":"个人"},{"id":"book-2","name":"旅行"}]';
 
@@ -25,46 +24,38 @@ void main() {
     calls.clear();
     saved.clear();
     bookReads = 0;
-    if (config != null) saved['${widgetConfigPrefix}42'] = config;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          switch (call.method) {
-            case 'initiallyLaunchedFromHomeWidgetConfigure':
-              return '42';
-            case 'getWidgetData':
-              final key = (call.arguments as Map)['id'] as String;
-              if (key == widgetBooksKey) {
-                bookReads += 1;
-                return books;
-              }
-              return saved[key];
-            case 'saveWidgetData':
-              final args = call.arguments as Map;
-              saved[args['id'] as String] = args['data'] as String;
-              calls.add('save');
-              return true;
-            case 'finishHomeWidgetConfigure':
-              calls.add('finish');
-              return null;
-          }
-          return null;
-        });
+    var stored = config;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
-          if (call.method == 'widgetConfigurationInfo') {
-            return <String, Object?>{
-              'template': 'net_worth',
-              'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
-            };
+          switch (call.method) {
+            case 'widgetConfigurationId':
+              return 42;
+            case 'widgetConfigurationInfo':
+              return <String, Object?>{
+                'widgetId': 42,
+                'template': 'net_worth',
+                'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
+                'widthDp': 130,
+                'heightDp': 220,
+              };
+            case 'readWidgetBooks':
+              bookReads += 1;
+              return books;
+            case 'readWidgetConfig':
+              return stored;
+            case 'writeWidgetConfig':
+              stored = (call.arguments as Map)['config'] as String;
+              saved['${widgetConfigPrefix}42'] = stored!;
+              return true;
+            case 'readWidgetLocale':
+              return 'zh';
           }
           return null;
         });
   }
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, null);
   });
@@ -114,11 +105,38 @@ void main() {
     expect(draftPreview(tester).sample, isFalse);
     expect(draftPreview(tester).bookId, 'book-2');
 
+    await tester.ensureVisible(find.byKey(const Key('widget_appearance')));
     await tester.tap(find.byKey(const Key('widget_appearance')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('深色').last);
     await tester.pumpAndSettle();
     expect(draftPreview(tester).appearance, WidgetAppearance.dark);
+
+    await tester.ensureVisible(find.byKey(const Key('widget_surface')));
+    await tester.tap(find.byKey(const Key('widget_surface')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('柔和').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).surface, 'soft');
+
+    await tester.ensureVisible(find.byKey(const Key('widget_opacity')));
+    await tester.tap(find.byKey(const Key('widget_opacity')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('85%').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).opacity, 85);
+
+    await tester.ensureVisible(find.byKey(const Key('widget_accent')));
+    await tester.tap(find.byKey(const Key('widget_accent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('薄荷').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).accent, 'mint');
+
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.tap(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).hideAmounts, isTrue);
 
     await tester.tap(find.byKey(const Key('widget_save')));
     // 保存成功后由原生关闭本页；测试里没有原生，页面停在「保存中」
@@ -126,11 +144,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(jsonDecode(saved['${widgetConfigPrefix}42']!), <String, Object?>{
+      'v': 1,
       'bookId': 'book-2',
       'appearance': 'dark',
+      'surface': 'soft',
+      'opacity': 85,
+      'accent': 'mint',
+      'hideAmounts': true,
     });
     expect(calls, contains('app:refreshWidgetInstance'));
-    expect(calls, contains('finish'));
+    expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  testWidgets('360dp 下样式设置不溢出且保存按钮固定可见', (tester) async {
+    mockChannels();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('widget_save')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('widget_hide_amounts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('widget_hide_amounts')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('读取已保存配置时回填账本与外观', (tester) async {
@@ -161,8 +199,8 @@ void main() {
 
   testWidgets('页面失败态不谎报可保存', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
-          if (call.method == 'initiallyLaunchedFromHomeWidgetConfigure') {
+        .setMockMethodCallHandler(app, (call) async {
+          if (call.method == 'widgetConfigurationId') {
             return null;
           }
           return null;

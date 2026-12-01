@@ -3,7 +3,7 @@
 - 本项目为 **Flutter + Dart** 的 Android 记账应用（Veri Fin），仅交付 Android；Dart 包名 `verifin`，Android applicationId `top.talyra42.verifin`。
 - 包管理器：**pub**（通过 `flutter pub get` / `flutter pub add` 使用）；不引入 npm/yarn/pnpm 等前端工具链。
 - 样式方案：Flutter Material 3 + 项目自有设计令牌（`veri*` 颜色、`veriRadius*` 圆角、`VeriPage` / `VeriCard` / `VeriHeader` 页面骨架）；不使用 CSS，业务代码不硬编码颜色、圆角等视觉值，统一走设计令牌与主题。
-- UI 组件库：Flutter Material 3 + `fl_chart`、`anchored_menu`、`home_widget`；本地 vendor `third_party/liquid_glass_widgets` 只用于可选的液态玻璃底栏。
+- UI 组件库：Flutter Material 3 + `fl_chart`、`anchored_menu`；桌面小组件使用原生 `RemoteViews` + `AppWidgetProvider`，不引入 Glance/Compose。本地 vendor `third_party/liquid_glass_widgets` 只用于可选的液态玻璃底栏。
 - 工具链：Flutter 3.47.2（与 CI 固定版本一致）、Java 17+、Android SDK（含 NDK 与 CMake）；正式 APK/AAB 只由 CI 构建。
 
 本仓库不启用 GitHub Pull Requests，不接受外部 PR。外部反馈只通过 Issue；代码改动由维护者在 Issue 确认范围后直接实施。

@@ -7,23 +7,33 @@ import 'widgets/widget_catalog.dart';
 import '../l10n/app_localizations.dart';
 
 /// Displays the actual Glance composition. Draft changes only render pixels;
-/// they never write the home_widget instance preferences.
+/// they never write the widget instance preferences.
 class NativeWidgetPreview extends StatefulWidget {
   const NativeWidgetPreview({
     super.key,
     required this.template,
     required this.width,
     required this.height,
+    this.widgetId = 0,
     this.bookId = '',
     this.appearance = WidgetAppearance.system,
+    this.surface = 'default',
+    this.opacity = 100,
+    this.accent = 'royal',
+    this.hideAmounts = false,
     this.sample = false,
     required this.semanticLabel,
   });
   final String template;
   final int width;
   final int height;
+  final int widgetId;
   final String bookId;
   final WidgetAppearance appearance;
+  final String surface;
+  final int opacity;
+  final String accent;
+  final bool hideAmounts;
   final bool sample;
   final String semanticLabel;
   @override
@@ -42,10 +52,15 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
   void didUpdateWidget(NativeWidgetPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.template != widget.template ||
+        oldWidget.widgetId != widget.widgetId ||
         oldWidget.width != widget.width ||
         oldWidget.height != widget.height ||
         oldWidget.bookId != widget.bookId ||
         oldWidget.appearance != widget.appearance ||
+        oldWidget.surface != widget.surface ||
+        oldWidget.opacity != widget.opacity ||
+        oldWidget.accent != widget.accent ||
+        oldWidget.hideAmounts != widget.hideAmounts ||
         oldWidget.sample != widget.sample) {
       _load();
     }
@@ -56,8 +71,13 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
       template: widget.template,
       widthDp: widget.width,
       heightDp: widget.height,
+      widgetId: widget.widgetId,
       bookId: widget.bookId,
       appearance: widget.appearance.key,
+      surface: widget.surface,
+      opacity: widget.opacity,
+      accent: widget.accent,
+      hideAmounts: widget.hideAmounts,
       sample: widget.sample,
     );
   }

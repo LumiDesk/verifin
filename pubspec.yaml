@@ -72,7 +72,6 @@ dependencies:
   gpt_markdown: ^1.4.1
   # 统一分段控件（滑块式选中胶囊）的底层实现。
   animated_toggle_switch: ^0.8.7
-  home_widget: 0.10.0
   month_picker_dialog: ^6.7.3
   # 打开外部链接（鸣谢页的爱发电赞助入口）。Flutter 官方 flutter/packages 维护，
   # Android 侧就是 Intent.ACTION_VIEW 的官方封装；全项目只经

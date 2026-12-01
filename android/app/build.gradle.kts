@@ -1,5 +1,4 @@
 plugins {
-    id("org.jetbrains.kotlin.plugin.compose") version "2.3.20"
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
@@ -18,7 +17,6 @@ android {
     }
 
     buildFeatures {
-        compose = true
         buildConfig = true
     }
 
@@ -101,7 +99,6 @@ flutter {
 }
 
 dependencies {
-    implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.core:core-ktx:1.13.1")
     // 备份目录 SAF 读写（DocumentFile 树操作）。
     implementation("androidx.documentfile:documentfile:1.0.1")

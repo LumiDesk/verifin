@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 静态预览曲线。真实组件会用 WidgetGraphics 按实际尺寸重画。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="80dp"
+    android:viewportWidth="240"
+    android:viewportHeight="80">
+    <path
+        android:fillColor="@color/widget_preview_chart_fill"
+        android:pathData="M0,62 L20,54 L40,58 L60,44 L80,48 L100,36 L120,40 L140,28 L160,32 L180,20 L200,24 L220,16 L240,20 L240,80 L0,80 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M0,62 L20,54 L40,58 L60,44 L80,48 L100,36 L120,40 L140,28 L160,32 L180,20 L200,24 L220,16 L240,20"
+        android:strokeColor="@color/widget_preview_accent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+</vector>

@@ -37,13 +37,14 @@ void main() {
     expect(manifest, contains('android:maxSdkVersion="28"'));
   });
 
-  test('桌面只注册固定模板 Provider，并统一接入 home_widget 配置 Activity', () {
+  test('桌面只注册固定模板 Provider，并接入自己的配置 Activity 与刷新 Receiver', () {
     final manifest = File(
       'android/app/src/main/AndroidManifest.xml',
     ).readAsStringSync();
 
     expect(manifest, contains('android:name=".WidgetConfigurationActivity"'));
-    expect(manifest, contains('HomeWidgetScheduledUpdateReceiver'));
+    expect(manifest, contains('.widget.WidgetUpdateReceiver'));
+    expect(manifest, isNot(contains('HomeWidgetScheduledUpdateReceiver')));
     expect(manifest, contains('android:name=".QuickEntryWidgetProvider"'));
     expect(manifest, contains('android:name=".BudgetWidgetProvider"'));
     expect(manifest, contains('android:name=".NetWorthWidgetProvider"'));

@@ -24,7 +24,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   useTestDatabases();
 
-  const homeWidget = MethodChannel('home_widget');
   const app = MethodChannel('verifin/app');
   final saved = <String, String>{};
   final calls = <String>[];
@@ -33,27 +32,16 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
-          if (call.method == 'widgetInstanceCounts') return counts;
-          return null;
-        });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, (call) async {
           switch (call.method) {
-            case 'saveWidgetData':
+            case 'widgetInstanceCounts':
+              return counts;
+            case 'saveWidgetState':
               final args = call.arguments as Map;
-              final key = args['id'] as String;
-              saved[key] = args['data'] as String;
-              calls.add('save:$key');
+              saved[widgetSnapshotsKey] = args['snapshots'] as String;
+              saved[widgetBooksKey] = args['books'] as String;
+              saved[widgetLocaleKey] = args['locale'] as String;
               return true;
-            case 'updateWidget':
-              calls.add(
-                'update:${(call.arguments as Map)['qualifiedAndroidName']}',
-              );
-              return null;
-            case 'scheduleWidgetUpdates':
-              calls.add(
-                'schedule:${(call.arguments as Map)['qualifiedAndroidName']}',
-              );
+            case 'updateWidgets':
               return null;
           }
           return null;
@@ -69,8 +57,6 @@ void main() {
 
   tearDown(() {
     resetWidgetProjectionCache();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(homeWidget, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, null);
   });
@@ -128,8 +114,8 @@ void main() {
     );
     expect(
       calls,
-      contains('update:top.talyra42.verifin.QuickEntryWidgetProvider'),
-      reason: '发布后必须刷新有实例的 Provider',
+      contains('app:updateWidgets'),
+      reason: '发布后必须触发原生刷新有实例的 Provider',
     );
   });
 

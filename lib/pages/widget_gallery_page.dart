@@ -53,35 +53,49 @@ class _WidgetGalleryPageState extends State<WidgetGalleryPage> {
                       .floor()
                       .clamp(100, 280);
                   final wide = column * 2 + 12;
-                  Widget preview(WidgetTemplate template, int w, int h) =>
+                  int heightFor(WidgetTemplate template, int width) =>
+                      (width *
+                              template.defaultHeightDp /
+                              template.defaultWidthDp)
+                          .round()
+                          .clamp(56, 400);
+                  Widget preview(WidgetTemplate template, int w) =>
                       NativeWidgetPreview(
                         key: ValueKey('widget_gallery_${template.key}'),
                         template: template.key,
                         width: w,
-                        height: h,
+                        height: heightFor(template, w),
                         bookId: bookId,
                         semanticLabel: template.name(l),
                       );
                   return Column(
                     children: <Widget>[
-                      // 4×2 放最前面：整宽卡片收在顶部，后面的两列不会在中间留洞。
-                      preview(WidgetTemplate.trend, wide, column),
+                      // 按模板真实落格比例展示：2×2 是 130×220 的高矩形，
+                      // 不再是应用内自己猜的 1:1 方块。
+                      preview(WidgetTemplate.trend, wide),
                       const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          preview(WidgetTemplate.quickEntry, column, 72),
+                          preview(WidgetTemplate.quickEntry, column),
                           const SizedBox(width: 12),
-                          preview(WidgetTemplate.budget, column, column),
+                          preview(WidgetTemplate.budget, column),
                         ],
                       ),
                       const SizedBox(height: 12),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          preview(WidgetTemplate.netWorth, column, column),
+                          preview(WidgetTemplate.netWorth, column),
                           const SizedBox(width: 12),
-                          Expanded(child: _HowToAddCard(height: column)),
+                          Expanded(
+                            child: _HowToAddCard(
+                              height: heightFor(
+                                WidgetTemplate.netWorth,
+                                column,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ],

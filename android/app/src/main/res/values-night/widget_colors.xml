@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_preview_surface">#FF1A1F27</color>
+    <color name="widget_preview_stroke">#FF30353D</color>
+    <color name="widget_preview_text">#FFF5F5F7</color>
+    <color name="widget_preview_muted">#FFB8C0CC</color>
+    <color name="widget_preview_accent">#FF5B8DEF</color>
+    <color name="widget_preview_track">#FF30353D</color>
+    <color name="widget_preview_chart_fill">#405B8DEF</color>
+</resources>

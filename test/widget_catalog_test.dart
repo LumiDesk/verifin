@@ -45,7 +45,7 @@ void main() {
 
   test('投影快照版本与原生渲染层一致', () {
     final kotlin = File(
-      'android/app/src/main/kotlin/top/talyra42/verifin/VeriFinWidget.kt',
+      'android/app/src/main/kotlin/top/talyra42/verifin/widget/WidgetContract.kt',
     ).readAsStringSync();
     expect(
       kotlin,

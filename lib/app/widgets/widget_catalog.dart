@@ -2,7 +2,7 @@ import '../../l10n/app_localizations.dart';
 
 /// 桌面小组件模板词表——**唯一来源**。
 ///
-/// [key] 是发布契约：home_widget 共享存储、原生 Provider 与选择器都按它对齐，
+/// [key] 是发布契约：原生共享存储、Provider 与选择器都按它对齐，
 /// 一经发布不得修改。新增模板必须同一批改完：本枚举、Kotlin 渲染分支、
 /// `res/xml/<key>_widget_info.xml`、选择器预览布局与 `docs/dev/home-widgets.md`。
 ///
@@ -10,20 +10,29 @@ import '../../l10n/app_localizations.dart';
 /// **不存在独立的指标词表**——桌面上显示的指标文案由原生 `strings.xml` 提供，
 /// 应用内名称由 [name] 提供，两者由 `test/widget_string_parity_test.dart` 强制一致。
 enum WidgetTemplate {
-  quickEntry('quick_entry', 'QuickEntryWidgetProvider'),
-  budget('budget', 'BudgetWidgetProvider'),
-  trend('trend', 'TrendWidgetProvider'),
-  netWorth('net_worth', 'NetWorthWidgetProvider');
+  quickEntry('quick_entry', 'QuickEntryWidgetProvider', 130, 102),
+  budget('budget', 'BudgetWidgetProvider', 130, 220),
+  trend('trend', 'TrendWidgetProvider', 276, 220),
+  netWorth('net_worth', 'NetWorthWidgetProvider', 130, 220);
 
-  const WidgetTemplate(this.key, this.providerClassName);
+  const WidgetTemplate(
+    this.key,
+    this.providerClassName,
+    this.defaultWidthDp,
+    this.defaultHeightDp,
+  );
 
-  /// 线上契约键（`home_widget` 与原生共用的字符串标识）。
+  /// 线上契约键（Dart 与原生共用的字符串标识）。
   final String key;
 
-  /// 该模板的 Glance Provider 类名（`top.talyra42.verifin` 包内）。
+  /// 该模板的 AppWidgetProvider 类名（`top.talyra42.verifin` 包内）。
   final String providerClassName;
 
-  /// 完整 Android 组件名，供 `HomeWidget.updateWidget` 使用。
+  /// 典型手机网格上的默认落格尺寸（dp）。用于没有实例 options 时的预览兜底。
+  final int defaultWidthDp;
+  final int defaultHeightDp;
+
+  /// 完整 Android 组件名；Provider 类名是桌面实例的发布契约。
   String get providerComponent => 'top.talyra42.verifin.$providerClassName';
 
   static WidgetTemplate? fromKey(String? key) {
@@ -72,3 +81,75 @@ enum WidgetAppearance {
 
 /// 趋势模板与净资产曲线固定的日历日窗口（以今天收尾）。
 const int widgetChartDays = 30;
+
+/// 实例背景。只提供少量预设，避免任意色导致桌面可读性失控。
+enum WidgetSurfaceStyle {
+  defaultSurface('default'),
+  soft('soft');
+
+  const WidgetSurfaceStyle(this.key);
+
+  final String key;
+
+  static WidgetSurfaceStyle fromKey(String? key) {
+    for (final style in values) {
+      if (style.key == key) return style;
+    }
+    return defaultSurface;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetSurfaceStyle.defaultSurface => l10n.widgetSurfaceDefault,
+    WidgetSurfaceStyle.soft => l10n.widgetSurfaceSoft,
+  };
+}
+
+/// 实例不透明度。低于 70% 会让深色壁纸上的文字对比度不可控，不再提供。
+enum WidgetOpacity {
+  full(100),
+  light(85),
+  veil(70);
+
+  const WidgetOpacity(this.value);
+
+  final int value;
+
+  static WidgetOpacity fromValue(int? value) {
+    for (final opacity in values) {
+      if (opacity.value == value) return opacity;
+    }
+    return full;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetOpacity.full => l10n.widgetOpacityFull,
+    WidgetOpacity.light => l10n.widgetOpacityLight,
+    WidgetOpacity.veil => l10n.widgetOpacityVeil,
+  };
+}
+
+/// 强调色只影响环、曲线和快速记账按钮，不改变文字主色。
+enum WidgetAccent {
+  royal('royal'),
+  mint('mint'),
+  amber('amber'),
+  indigo('indigo');
+
+  const WidgetAccent(this.key);
+
+  final String key;
+
+  static WidgetAccent fromKey(String? key) {
+    for (final accent in values) {
+      if (accent.key == key) return accent;
+    }
+    return royal;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetAccent.royal => l10n.widgetAccentRoyal,
+    WidgetAccent.mint => l10n.widgetAccentMint,
+    WidgetAccent.amber => l10n.widgetAccentAmber,
+    WidgetAccent.indigo => l10n.widgetAccentIndigo,
+  };
+}

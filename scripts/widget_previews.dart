@@ -4,9 +4,9 @@ import 'src/widget_previews.dart';
 
 /// 重导出选择器预览 PNG。
 ///
-/// 预览图由**真机渲染器**产出（同一套 Glance 组合），因此改组件视觉后必须重跑：
+/// 预览图由**真机渲染器**产出（同一套 RemoteViews 布局），因此改组件视觉后必须重跑：
 /// 1. 构建 debug 包与仪器测试包（`github` flavor）；
-/// 2. 安装到设备并运行 `WidgetGlanceInstrumentationTest`；
+/// 2. 安装到设备并运行 `WidgetRemoteViewsInstrumentationTest`；
 /// 3. 把 `sample-*.png` 拉回仓库并落到四个 drawable 变体目录，
 ///    状态确认图（未配置 / 无数据 / 正常）留在被忽略的 `build/widget-previews/`。
 ///
@@ -45,7 +45,7 @@ Future<void> main(List<String> args) async {
     '-w',
     '-e',
     'class',
-    'top.talyra42.verifin.WidgetGlanceInstrumentationTest',
+    'top.talyra42.verifin.WidgetRemoteViewsInstrumentationTest',
     'top.talyra42.verifin.test/androidx.test.runner.AndroidJUnitRunner',
   ]);
 
@@ -117,9 +117,13 @@ List<File> _findApks(Directory root) {
       .whereType<File>()
       .where((file) => file.path.endsWith('.apk'))
       .toList(growable: false);
-  final app = apks.where((file) => file.path.contains('github'));
+  // 只安装 debug 主包与 debug 仪器测试包：仓库里可能同时存在历史 release APK，
+  // 在 x86 模拟器上安装 arm64 release 会直接失败。
+  final app = apks.where(
+    (file) => file.path.contains('github') && file.path.contains('debug'),
+  );
   if (app.isEmpty) {
-    stderr.writeln('没有找到 github flavor 的 APK。');
+    stderr.writeln('没有找到 github flavor 的 debug APK。');
     exit(1);
   }
   return app.toList(growable: false);

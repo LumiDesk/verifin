@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 静态预览环（37%）。真实组件用 WidgetGraphics.ring 按实例使用率重画，百分比文字
+     由布局里的 TextView 承担，便于读屏与字体缩放。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M48,6 A42,42 0 1,1 47.99,6"
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeLineCap="round"
+        android:strokeWidth="6" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M48,6 A42,42 0 0,1 78.6,76.7"
+        android:strokeColor="@color/widget_preview_accent"
+        android:strokeLineCap="round"
+        android:strokeWidth="6" />
+</vector>

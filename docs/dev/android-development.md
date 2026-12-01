@@ -101,7 +101,7 @@ flutter run -d <device-id> --flavor diagnostic
 `androidx.test.runner.AndroidJUnitRunner`）：
 
 ```powershell
-dart run scripts/widget_previews.dart        # 桌面组件：构建+安装+跑 WidgetGlanceInstrumentationTest，
+dart run scripts/widget_previews.dart        # 桌面组件：构建+安装+跑 WidgetRemoteViewsInstrumentationTest，
                                              # 并把选择器预览 PNG 拉回 res/（改组件视觉后必须重跑）
 cd android && ./gradlew :app:connectedDiagnosticDebugAndroidTest
                                              # 分享/采集入口契约（ShareReceiverInstrumentationTest）
