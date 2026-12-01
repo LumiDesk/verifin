@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
@@ -661,16 +662,31 @@ class _WidgetDraftPreview extends StatelessWidget {
   final WidgetTrendPeriod trendDays;
   final WidgetBudgetMetric budgetMetric;
 
+  /// 预览面板四周的留白：卡片不再贴到示例背景的边缘。
+  static const double _panelPadding = 16;
+
+  /// 预览里卡片的最大宽度。4×2 是双列宽组件，限制到 320dp，避免一张卡片占满面板；
+  /// 2×1 稍宽、2×2 保持桌面观感。面板可用宽度不足时按可用宽度等比缩小。
+  double get _maxCardWidth => switch (template) {
+    WidgetTemplate.trend => 320,
+    WidgetTemplate.quickEntry => 200,
+    WidgetTemplate.budget || WidgetTemplate.netWorth => 180,
+  };
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // 按实例真实落格比例缩放，而不是固定 180×180。2×2 在手机上通常是
         // 130×220dp 的高矩形，预览必须和桌面同比例才不会被误认为“大小不对”。
-        final maxWidth = template == WidgetTemplate.trend
-            ? constraints.maxWidth
-            : 180.0;
-        final width = maxWidth.floor().clamp(100, 560);
+        final available = math.max(
+          100.0,
+          constraints.maxWidth - _panelPadding * 2,
+        );
+        final width = math
+            .min(_maxCardWidth, available)
+            .round()
+            .clamp(100, 560);
         final ratio = heightDp / widthDp;
         final height = (width * ratio).round().clamp(56, 400);
         final preview = NativeWidgetPreview(
@@ -693,8 +709,9 @@ class _WidgetDraftPreview extends StatelessWidget {
         return ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: SizedBox(
+            key: const Key('widget_preview_panel'),
             width: constraints.maxWidth,
-            height: height + 36,
+            height: height + _panelPadding * 2,
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -710,7 +727,11 @@ class _WidgetDraftPreview extends StatelessWidget {
                     context,
                   ).colorScheme.scrim.withValues(alpha: 0.16),
                 ),
-                Center(child: preview),
+                // 四周留白 + 居中：大卡片先被缩到 [_maxCardWidth]，再和边缘保持距离。
+                Padding(
+                  padding: const EdgeInsets.all(_panelPadding),
+                  child: Center(child: preview),
+                ),
               ],
             ),
           ),

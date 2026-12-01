@@ -30,6 +30,11 @@ void main() {
     saved.clear();
     bookReads = 0;
     var stored = config;
+    final (widthDp, heightDp) = switch (template) {
+      'trend' => (276, 220),
+      'quick_entry' => (130, 102),
+      _ => (130, 220),
+    };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
@@ -41,8 +46,8 @@ void main() {
                 'widgetId': 42,
                 'template': template,
                 'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
-                'widthDp': 130,
-                'heightDp': 220,
+                'widthDp': widthDp,
+                'heightDp': heightDp,
               };
             case 'readWidgetBooks':
               bookReads += 1;
@@ -104,6 +109,8 @@ void main() {
     expect(draftPreview(tester).sample, isTrue);
     expect(draftPreview(tester).appearance, WidgetAppearance.system);
     expect(draftPreview(tester).bookId, '');
+    // 2×2 预览保持 180dp 的桌面观感，不会随内容宽整体放大。
+    expect(draftPreview(tester).width, 180);
   });
 
   testWidgets('选账本后可以保存，外观切换会同步到预览', (tester) async {
@@ -208,6 +215,41 @@ void main() {
     final config =
         jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
     expect(config['budgetMetric'], 'used');
+  });
+
+  testWidgets('快速记账组件预览宽度受模板上限约束并留出面板内边距', (tester) async {
+    mockChannels(template: 'quick_entry');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    final panel = tester.getRect(find.byKey(const Key('widget_preview_panel')));
+    final card = tester.getRect(find.byKey(const Key('widget_draft_preview')));
+    expect(card.width, 200);
+    expect(panel.width, 361);
+    expect(card.left - panel.left, greaterThanOrEqualTo(16));
+    expect(panel.right - card.right, greaterThanOrEqualTo(16));
+    expect(card.top - panel.top, greaterThanOrEqualTo(16));
+    expect(panel.bottom - card.bottom, greaterThanOrEqualTo(16));
+  });
+
+  testWidgets('4×2 预览把卡片缩到 320dp，不再占满整个预览面板', (tester) async {
+    mockChannels(template: 'trend');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    final panel = tester.getRect(find.byKey(const Key('widget_preview_panel')));
+    final card = tester.getRect(find.byKey(const Key('widget_draft_preview')));
+    // 内容宽 361：卡片缩到 320，面板四周至少留 16dp。
+    expect(panel.width, 361);
+    expect(card.width, 320);
+    expect(card.left - panel.left, greaterThanOrEqualTo(16));
+    expect(panel.right - card.right, greaterThanOrEqualTo(16));
+    expect(card.top - panel.top, greaterThanOrEqualTo(16));
+    expect(panel.bottom - card.bottom, greaterThanOrEqualTo(16));
   });
 
   testWidgets('首次添加时账本为空，重读或回到前台后自动解锁配置', (tester) async {
