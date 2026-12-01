@@ -81,10 +81,7 @@ class WidgetBridge(
                         surface = WidgetSurfaceStyle.fromKey(call.argument<String>("surface")),
                         opacity = (call.argument<Int>("opacity") ?: 100).coerceIn(0, 100),
                         hideAmounts = call.argument<Boolean>("hideAmounts") ?: false,
-                        trendDays = call.argument<Int>("trendDays") ?: 30,
-                        budgetMetric = WidgetBudgetMetric.fromKey(
-                            call.argument<String>("budgetMetric"),
-                        ),
+                        metric = call.argument<String>("metric").orEmpty(),
                         backgroundImage = call.argument<String>("backgroundImage").orEmpty(),
                     )
                     result.success(

@@ -139,16 +139,9 @@ object WidgetViews {
                             theme = theme,
                         ),
                     )
-                    views.setContentDescription(
-                        R.id.widget_chart,
-                        localized.getString(
-                            if (template == WidgetTemplate.TREND) {
-                                R.string.widget_chart_a11y
-                            } else {
-                                R.string.widget_net_worth_chart_a11y
-                            },
-                        ),
-                    )
+                    // 曲线读屏文案跟随实际指标（本周/近 30 日/总资产…），
+                    // 不再固定成「近 30 日」。
+                    views.setContentDescription(R.id.widget_chart, display.label)
                 } else {
                     views.setViewVisibility(R.id.widget_chart, android.view.View.GONE)
                 }

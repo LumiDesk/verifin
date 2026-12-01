@@ -8,24 +8,30 @@
     <string name="widget_template_trend">Cash flow trend</string>
     <string name="widget_template_net_worth">Net worth</string>
     <!-- Picker and system widget settings descriptions. -->
-    <string name="quick_entry_widget_description">Today spending and quick entry</string>
+    <string name="quick_entry_widget_description">Spending overview and quick entry</string>
     <string name="budget_widget_description">Budget remaining this period</string>
-    <string name="net_worth_widget_description">Total assets across accounts</string>
-    <string name="trend_widget_description">Spending over the last 30 days</string>
+    <string name="net_worth_widget_description">Net worth, assets and liabilities</string>
+    <string name="trend_widget_description">Spending trend with a selectable range</string>
     <!-- Quick entry tile label and the "add entry" button inside the widget. -->
     <string name="quick_entry_tile_label">Quick entry</string>
     <string name="quick_entry_button">Add entry</string>
-    <!-- Metric line rendered by each template. -->
+    <!-- Metric line rendered by each template; the instance config picks one. -->
     <string name="widget_today_expense">Spent today</string>
+    <string name="widget_week_expense">Spent this week</string>
+    <string name="widget_month_expense">Spent this month</string>
     <string name="widget_budget_remaining">Budget remaining</string>
     <string name="widget_budget_used">Budget used</string>
     <string name="widget_trend_period_expense">Last 30 days</string>
     <string name="widget_trend_7d">Last 7 days</string>
     <string name="widget_trend_90d">Last 90 days</string>
     <string name="widget_net_worth">Net worth</string>
+    <string name="widget_total_assets">Total assets</string>
+    <string name="widget_total_liabilities">Total liabilities</string>
     <!-- The single line shown when the widget is not configured or has no data yet. -->
     <string name="widget_setup_required">Tap to set up</string>
     <string name="widget_data_unavailable">Open the app to sync</string>
+    <string name="widget_budget_stale">Open the app to update the budget</string>
+    <string name="widget_as_of">As of %1$s</string>
     <!-- Fixed sample values for picker/generated previews; never reads user data. -->
     <string name="widget_sample_amount">1,280.00</string>
     <string name="widget_sample_budget_amount">3,872.00</string>

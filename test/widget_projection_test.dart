@@ -80,6 +80,26 @@ String _money(int minorUnits, {bool withUnit = false}) => formatMoney(
   display: withUnit ? MoneyCodeDisplay.symbol : MoneyCodeDisplay.none,
 );
 
+WidgetTemplateProjection _trend(
+  WidgetBookProjection projection,
+  WidgetTrendPeriod period,
+) => projection.variants[WidgetTemplate.trend]![period.key]!;
+
+WidgetTemplateProjection _quick(
+  WidgetBookProjection projection,
+  WidgetQuickEntryMetric metric,
+) => projection.variants[WidgetTemplate.quickEntry]![metric.key]!;
+
+WidgetTemplateProjection _budget(
+  WidgetBookProjection projection,
+  WidgetBudgetMetric metric,
+) => projection.variants[WidgetTemplate.budget]![metric.key]!;
+
+WidgetTemplateProjection _netWorth(
+  WidgetBookProjection projection,
+  WidgetNetWorthMetric metric,
+) => projection.variants[WidgetTemplate.netWorth]![metric.key]!;
+
 void main() {
   final now = DateTime(2026, 9, 12, 15);
 
@@ -107,7 +127,7 @@ void main() {
       snapshot: _snapshot(entries: entries),
       now: now,
     );
-    final trend = projection.templates[WidgetTemplate.trend]!;
+    final trend = _trend(projection, WidgetTrendPeriod.last30);
     final points = trend.points!;
 
     expect(projection.dateKey, '2026-09-12');
@@ -117,7 +137,7 @@ void main() {
     expect(points.first, 0);
     expect(points.reduce((a, b) => a + b), 147);
     expect(
-      projection.templates[WidgetTemplate.quickEntry]!.amount,
+      _quick(projection, WidgetQuickEntryMetric.today).amount,
       _money(dayExpenseTotal(entries, now)),
     );
     expect(
@@ -135,15 +155,78 @@ void main() {
         ),
       ),
     );
-    expect(projection.trendVariants.keys, <int>[7, 30, 90]);
-    expect(projection.trendVariants[7]!.points, hasLength(7));
-    expect(projection.trendVariants[30]!.points, hasLength(30));
-    expect(projection.trendVariants[90]!.points, hasLength(90));
-    expect(projection.trendVariants[7]!.points!.last, points.last);
-    expect(projection.trendVariants[90]!.points!.last, points.last);
+    // 趋势同时下发近 7/30/90 日与自然本周/本月五份变体。
+    expect(
+      projection.variants[WidgetTemplate.trend]!.keys,
+      containsAll(<String>[
+        WidgetTrendPeriod.last7.key,
+        WidgetTrendPeriod.last30.key,
+        WidgetTrendPeriod.last90.key,
+        WidgetTrendPeriod.week.key,
+        WidgetTrendPeriod.month.key,
+      ]),
+    );
+    expect(_trend(projection, WidgetTrendPeriod.last7).points, hasLength(7));
+    expect(_trend(projection, WidgetTrendPeriod.last30).points, hasLength(30));
+    expect(_trend(projection, WidgetTrendPeriod.last90).points, hasLength(90));
+    expect(
+      _trend(projection, WidgetTrendPeriod.last7).points!.last,
+      points.last,
+    );
+    expect(
+      _trend(projection, WidgetTrendPeriod.last90).points!.last,
+      points.last,
+    );
   });
 
-  test('预算模板走预算口径：排除「不计入预算」并给出使用率', () {
+  test('自然周/自然月只累计本期已过的日期，快速记账复用同一份数字', () {
+    final entries = <LedgerEntry>[
+      _expense(
+        id: 'last-month',
+        amount: 9900,
+        occurredAt: DateTime(2026, 8, 31),
+      ),
+      // 9/6 是上周日：不在本周，但属于本月。
+      _expense(id: 'last-week', amount: 5000, occurredAt: DateTime(2026, 9, 6)),
+      // 9/7 是本周一。
+      _expense(id: 'monday', amount: 1000, occurredAt: DateTime(2026, 9, 7)),
+      _expense(
+        id: 'today',
+        amount: 3700,
+        occurredAt: DateTime(2026, 9, 12, 10),
+      ),
+    ];
+    final projection = buildWidgetBookProjection(
+      snapshot: _snapshot(entries: entries),
+      now: now,
+    );
+    final week = _trend(projection, WidgetTrendPeriod.week);
+    final month = _trend(projection, WidgetTrendPeriod.month);
+
+    // 9/7 周一至 9/12 周六：只画已经过去的日子，不补未来的 0 点。
+    expect(week.points, hasLength(6));
+    expect(week.points!.first, 10);
+    expect(week.points!.last, 37);
+    expect(week.amount, _money(4700));
+
+    // 9/1 至 9/12：含 9/6 与 9/7，不含 8/31。
+    expect(month.points, hasLength(12));
+    expect(month.points!.first, 0);
+    expect(month.amount, _money(9700));
+
+    // 2×1 快速记账的周/月口径与趋势组件完全一致。
+    expect(_quick(projection, WidgetQuickEntryMetric.week).amount, week.amount);
+    expect(
+      _quick(projection, WidgetQuickEntryMetric.month).amount,
+      month.amount,
+    );
+    expect(
+      _quick(projection, WidgetQuickEntryMetric.today).amount,
+      _money(3700),
+    );
+  });
+
+  test('预算模板按指标给出剩余/已用，并同样排除「不计入预算」', () {
     final entries = <LedgerEntry>[
       _expense(id: 'a', amount: 3700, occurredAt: DateTime(2026, 9, 3)),
       _expense(
@@ -162,22 +245,27 @@ void main() {
       snapshot: _snapshot(entries: entries, budget: 10000),
       now: now,
     );
-    final budget = projection.templates[WidgetTemplate.budget]!;
-    expect(budget.amount, _money(6300));
-    expect(budget.usedAmount, _money(3700));
-    expect(budget.usage, closeTo(.37, 1e-9));
-    expect(budget.points, isNull);
+    final remaining = _budget(projection, WidgetBudgetMetric.remaining);
+    final used = _budget(projection, WidgetBudgetMetric.used);
+    expect(remaining.amount, _money(6300));
+    expect(used.amount, _money(3700));
+    expect(remaining.usage, closeTo(.37, 1e-9));
+    expect(used.usage, closeTo(.37, 1e-9));
+    expect(remaining.points, isNull);
 
     final noBudget = buildWidgetBookProjection(
       snapshot: _snapshot(entries: entries),
       now: now,
     );
     expect(
-      noBudget.templates[WidgetTemplate.budget]!.amount,
+      _budget(noBudget, WidgetBudgetMetric.remaining).amount,
       widgetMissingAmount,
     );
-    expect(noBudget.templates[WidgetTemplate.budget]!.usage, isNull);
-    expect(noBudget.templates[WidgetTemplate.budget]!.usedAmount, isNull);
+    expect(
+      _budget(noBudget, WidgetBudgetMetric.used).amount,
+      widgetMissingAmount,
+    );
+    expect(_budget(noBudget, WidgetBudgetMetric.remaining).usage, isNull);
   });
 
   test('净资产曲线按期初余额 + 逐日生效日推进，已到账退款在到账日入账', () {
@@ -216,12 +304,10 @@ void main() {
       snapshot: _snapshot(entries: entries),
       now: now,
     );
-    final points = projection.templates[WidgetTemplate.netWorth]!.points!;
+    final net = _netWorth(projection, WidgetNetWorthMetric.net);
+    final points = net.points!;
     // 期初 1000 − 100（8/1）− 37（9/12 支出）+ 20（9/12 到账退款）= 883。
-    expect(
-      projection.templates[WidgetTemplate.netWorth]!.amount,
-      _money(88300),
-    );
+    expect(net.amount, _money(88300));
     expect(points.length, widgetChartDays);
     expect(points.last, 883);
     // 待到账退款不动余额：到账日之前应当是 900。
@@ -229,7 +315,35 @@ void main() {
     expect(points.first, 900);
   });
 
-  test('缺汇率时净资产不显示部分和，也不画曲线', () {
+  test('总资产与总负债按正负余额拆分，净资产等于两者之差', () {
+    final projection = buildWidgetBookProjection(
+      snapshot: _snapshot(
+        accounts: <Account>[
+          _account(id: 'cash', initialBalance: 100000),
+          _account(id: 'card', initialBalance: -30000),
+        ],
+      ),
+      now: now,
+    );
+    final net = _netWorth(projection, WidgetNetWorthMetric.net);
+    final assets = _netWorth(projection, WidgetNetWorthMetric.assets);
+    final liabilities = _netWorth(projection, WidgetNetWorthMetric.liabilities);
+    expect(net.amount, _money(70000));
+    expect(assets.amount, _money(100000));
+    expect(liabilities.amount, _money(30000));
+    expect(net.points!.last, 700);
+    expect(assets.points!.last, 1000);
+    expect(liabilities.points!.last, 300);
+    // 三个口径共用同一次逐日前缀和：资产 − 负债 = 净资产。
+    for (var i = 0; i < net.points!.length; i++) {
+      expect(
+        assets.points![i] - liabilities.points![i],
+        closeTo(net.points![i], 1e-9),
+      );
+    }
+  });
+
+  test('缺汇率时净资产/总资产/总负债都不显示部分和，也不画曲线', () {
     final projection = buildWidgetBookProjection(
       snapshot: _snapshot(
         accounts: <Account>[
@@ -239,9 +353,11 @@ void main() {
       ),
       now: now,
     );
-    final netWorth = projection.templates[WidgetTemplate.netWorth]!;
-    expect(netWorth.amount, widgetMissingAmount);
-    expect(netWorth.points, isNull);
+    for (final metric in WidgetNetWorthMetric.values) {
+      final variant = _netWorth(projection, metric);
+      expect(variant.amount, widgetMissingAmount, reason: metric.key);
+      expect(variant.points, isNull, reason: metric.key);
+    }
   });
 
   test('不参与资产的账户不进净资产，但仍是合法的支出账户', () {
@@ -257,9 +373,13 @@ void main() {
       ),
       now: now,
     );
-    expect(projection.templates[WidgetTemplate.netWorth]!.amount, _money(0));
+    expect(_netWorth(projection, WidgetNetWorthMetric.net).amount, _money(0));
     expect(
-      projection.templates[WidgetTemplate.quickEntry]!.amount,
+      _netWorth(projection, WidgetNetWorthMetric.assets).amount,
+      _money(0),
+    );
+    expect(
+      _quick(projection, WidgetQuickEntryMetric.today).amount,
       _money(3000),
     );
   });
@@ -283,7 +403,7 @@ void main() {
       ),
       now: DateTime(2026, 3, 1, 8),
     );
-    final marchPoints = marchFirst.templates[WidgetTemplate.trend]!.points!;
+    final marchPoints = _trend(marchFirst, WidgetTrendPeriod.last30).points!;
     expect(marchFirst.dateKey, '2026-03-01');
     expect(marchPoints.length, widgetChartDays);
     expect(marchPoints.first, 10);
@@ -305,7 +425,7 @@ void main() {
       now: DateTime(2027, 1, 5),
     );
     expect(january.dateKey, '2027-01-05');
-    expect(january.templates[WidgetTemplate.trend]!.points!.first, 12);
+    expect(_trend(january, WidgetTrendPeriod.last30).points!.first, 12);
   });
 
   test('金额单位按实例所属账本判定：多币种账本照常带单位', () {
@@ -326,9 +446,9 @@ void main() {
       ),
       now: now,
     );
-    expect(single.templates[WidgetTemplate.quickEntry]!.amount, _money(3700));
+    expect(_quick(single, WidgetQuickEntryMetric.today).amount, _money(3700));
     expect(
-      multi.templates[WidgetTemplate.quickEntry]!.amount,
+      _quick(multi, WidgetQuickEntryMetric.today).amount,
       _money(3700, withUnit: true),
     );
   });

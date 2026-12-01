@@ -7,6 +7,7 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import top.talyra42.verifin.R
@@ -114,22 +115,8 @@ object WidgetStorage {
         prefs: SharedPreferences = prefs(context),
     ): WidgetDisplay {
         val localized = localized(context, prefs)
-        val trendDays = if (template == WidgetTemplate.TREND) {
-            config.trendDays.takeIf { it == 7 || it == 30 || it == 90 } ?: 30
-        } else {
-            30
-        }
-        val label = when (template) {
-            WidgetTemplate.TREND -> localized.getString(trendLabelRes(trendDays))
-            WidgetTemplate.BUDGET -> localized.getString(
-                if (config.budgetMetric == WidgetBudgetMetric.USED) {
-                    R.string.widget_budget_used
-                } else {
-                    R.string.widget_budget_remaining
-                },
-            )
-            else -> localized.getString(template.labelRes)
-        }
+        val metric = config.metricFor(template)
+        val label = localized.getString(metricLabelRes(template, metric))
         val dark = when (config.appearance) {
             WidgetAppearance.LIGHT -> false
             WidgetAppearance.DARK -> true
@@ -138,13 +125,7 @@ object WidgetStorage {
                     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
         if (sample) {
-            return WidgetSamples.display(
-                template,
-                label,
-                dark,
-                trendDays,
-                config.budgetMetric,
-            )
+            return WidgetSamples.display(template, metric, label, dark)
         }
         if (!config.isConfigured) {
             return WidgetDisplay(
@@ -172,7 +153,7 @@ object WidgetStorage {
             )
         }
         val snapshotDate = snapshot.optString("date")
-        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+        val todayKey = formatDate(now)
         // 预算跨月后，旧快照的“剩余”已经属于上一期；不要让桌面静默显示错数。
         if (template == WidgetTemplate.BUDGET &&
             snapshotDate.length >= 7 &&
@@ -185,7 +166,33 @@ object WidgetStorage {
                 bookId = config.bookId,
             )
         }
-        val staleSuffix = if (template != WidgetTemplate.QUICK_ENTRY &&
+        // 自然周/月：跨期后旧快照的数字属于上一期，不能继续冒充本周/本月数据。
+        if (WidgetMetrics.isCalendarPeriod(template, metric) &&
+            !sameCalendarPeriod(snapshotDate, now, metric)
+        ) {
+            return WidgetDisplay(
+                state = WidgetContentState.NEEDS_SYNC,
+                label = localized.getString(R.string.widget_data_unavailable),
+                dark = dark,
+                bookId = config.bookId,
+            )
+        }
+        // 缺少该指标的变体时（旧快照/未知指标）提示同步，不拿别的指标冒充。
+        val item = snapshot.optJSONObject(template.key)?.optJSONObject(metric)
+        if (item == null) {
+            return WidgetDisplay(
+                state = WidgetContentState.NEEDS_SYNC,
+                label = localized.getString(R.string.widget_data_unavailable),
+                dark = dark,
+                bookId = config.bookId,
+            )
+        }
+        // 「今日支出」跨天后直接归零：桌面不必等用户打开应用。自然周/月已在上面
+        // 走同步态，不会把上一期的数字显示成本期数据。
+        val expiredToday = template == WidgetTemplate.QUICK_ENTRY &&
+            metric == WidgetMetrics.QUICK_ENTRY_TODAY &&
+            snapshotDate != todayKey
+        val staleSuffix = if (!expiredToday &&
             snapshotDate.isNotEmpty() &&
             snapshotDate != todayKey
         ) {
@@ -198,27 +205,12 @@ object WidgetStorage {
         } else {
             ""
         }
-        val itemKey = if (template == WidgetTemplate.TREND) {
-            "trend_$trendDays"
+        val amount = if (expiredToday) {
+            "0"
         } else {
-            template.key
+            item.optString("amount").orEmpty().ifBlank { "—" }
         }
-        val item = snapshot.optJSONObject(itemKey)
-            ?: if (template == WidgetTemplate.TREND) snapshot.optJSONObject("trend") else null
-        // 「今日支出」跨天后直接归零：桌面不必等用户打开应用。
-        val expiredToday = template == WidgetTemplate.QUICK_ENTRY &&
-            snapshot.optString("date") !=
-            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
-        val amount = when {
-            expiredToday -> "0"
-            template == WidgetTemplate.BUDGET &&
-                config.budgetMetric == WidgetBudgetMetric.USED ->
-                item?.optString("usedAmount").orEmpty().ifBlank {
-                    item?.optString("amount").orEmpty().ifBlank { "—" }
-                }
-            else -> item?.optString("amount").orEmpty().ifBlank { "—" }
-        }
-        val pointsJson = item?.optJSONArray("points")
+        val pointsJson = item.optJSONArray("points")
         val points = if (pointsJson == null) {
             emptyList()
         } else {
@@ -226,7 +218,7 @@ object WidgetStorage {
                 .map { pointsJson.optDouble(it, Double.NaN).toFloat() }
                 .let { values -> if (values.all { it.isFinite() }) values else emptyList() }
         }
-        val usage = item?.optDouble("usage", Double.NaN)?.toFloat()?.takeIf { it.isFinite() }
+        val usage = item.optDouble("usage", Double.NaN)?.toFloat()?.takeIf { it.isFinite() }
         return WidgetDisplay(
             state = WidgetContentState.READY,
             label = label + staleSuffix,
@@ -238,10 +230,76 @@ object WidgetStorage {
         )
     }
 
-    private fun trendLabelRes(days: Int): Int = when (days) {
-        7 -> R.string.widget_trend_7d
-        90 -> R.string.widget_trend_90d
-        else -> R.string.widget_trend_period_expense
+    /** 指标行的桌面文案。自然周/月与快速记账共用同一组「本周/本月」文案。 */
+    private fun metricLabelRes(template: WidgetTemplate, metric: String): Int =
+        when (template) {
+            WidgetTemplate.QUICK_ENTRY -> when (metric) {
+                WidgetMetrics.QUICK_ENTRY_WEEK -> R.string.widget_week_expense
+                WidgetMetrics.QUICK_ENTRY_MONTH -> R.string.widget_month_expense
+                else -> R.string.widget_today_expense
+            }
+
+            WidgetTemplate.BUDGET -> when (metric) {
+                WidgetMetrics.BUDGET_USED -> R.string.widget_budget_used
+                else -> R.string.widget_budget_remaining
+            }
+
+            WidgetTemplate.TREND -> when (metric) {
+                WidgetMetrics.TREND_LAST7 -> R.string.widget_trend_7d
+                WidgetMetrics.TREND_LAST90 -> R.string.widget_trend_90d
+                WidgetMetrics.TREND_WEEK -> R.string.widget_week_expense
+                WidgetMetrics.TREND_MONTH -> R.string.widget_month_expense
+                else -> R.string.widget_trend_period_expense
+            }
+
+            WidgetTemplate.NET_WORTH -> when (metric) {
+                WidgetMetrics.NET_WORTH_ASSETS -> R.string.widget_total_assets
+                WidgetMetrics.NET_WORTH_LIABILITIES -> R.string.widget_total_liabilities
+                else -> R.string.widget_net_worth
+            }
+        }
+
+    /** 快照里的自然周/月是否与「现在」处于同一期。 */
+    private fun sameCalendarPeriod(
+        snapshotDate: String,
+        now: Date,
+        metric: String,
+    ): Boolean {
+        val snapshot = parseDate(snapshotDate) ?: return false
+        return when (metric) {
+            WidgetMetrics.QUICK_ENTRY_WEEK ->
+                weekStartKey(snapshot) == weekStartKey(now)
+
+            WidgetMetrics.QUICK_ENTRY_MONTH ->
+                formatDate(snapshot).take(7) == formatDate(now).take(7)
+
+            else -> true
+        }
+    }
+
+    /** 本地时区下这一周的周一（`yyyy-MM-dd`）；应用统一按周一开始的自然周。 */
+    private fun weekStartKey(value: Date): String {
+        val calendar = Calendar.getInstance().apply {
+            time = value
+            firstDayOfWeek = Calendar.MONDAY
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            // DAY_OF_WEEK: 周日=1 … 周六=7；换算成「距离本周一几天」。
+            val offset = (get(Calendar.DAY_OF_WEEK) + 5) % 7
+            add(Calendar.DAY_OF_MONTH, -offset)
+        }
+        return formatDate(calendar.time)
+    }
+
+    private fun formatDate(value: Date): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(value)
+
+    private fun parseDate(key: String): Date? = try {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(key)
+    } catch (error: Exception) {
+        null
     }
 
     private fun snapshotFor(prefs: SharedPreferences, bookId: String): JSONObject? {
@@ -274,24 +332,34 @@ object WidgetSamples {
         52900f, 52950f,
     )
 
+    // 总资产 = 净资产 + 总负债；负债缓慢增长，曲线不会是一条直线。
+    private val liabilityPoints = netWorthPoints.indices.map { 16000f + it * 10f }
+    private val assetsPoints = netWorthPoints.indices.map {
+        netWorthPoints[it] + liabilityPoints[it]
+    }
+
     fun display(
         template: WidgetTemplate,
+        metric: String,
         label: String,
         dark: Boolean,
-        trendDays: Int = 30,
-        budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
     ): WidgetDisplay =
         when (template) {
             WidgetTemplate.QUICK_ENTRY -> WidgetDisplay(
                 state = WidgetContentState.READY,
                 label = label,
-                amount = "128.00",
+                amount = when (metric) {
+                    WidgetMetrics.QUICK_ENTRY_WEEK -> "4,860.00"
+                    WidgetMetrics.QUICK_ENTRY_MONTH -> "18,240.00"
+                    else -> "128.00"
+                },
                 dark = dark,
             )
+
             WidgetTemplate.BUDGET -> WidgetDisplay(
                 state = WidgetContentState.READY,
                 label = label,
-                amount = if (budgetMetric == WidgetBudgetMetric.USED) {
+                amount = if (metric == WidgetMetrics.BUDGET_USED) {
                     "2,128.00"
                 } else {
                     "3,872.00"
@@ -299,19 +367,45 @@ object WidgetSamples {
                 usage = 0.37f,
                 dark = dark,
             )
+
             WidgetTemplate.TREND -> WidgetDisplay(
                 state = WidgetContentState.READY,
                 label = label,
                 amount = "1,204.00",
-                points = if (trendDays == 7) trendPoints.takeLast(7) else trendPoints,
+                points = when (metric) {
+                    WidgetMetrics.TREND_LAST7, WidgetMetrics.TREND_WEEK ->
+                        trendPoints.takeLast(7)
+
+                    WidgetMetrics.TREND_MONTH -> trendPoints.takeLast(21)
+                    else -> trendPoints
+                },
                 dark = dark,
             )
-            WidgetTemplate.NET_WORTH -> WidgetDisplay(
-                state = WidgetContentState.READY,
-                label = label,
-                amount = "52,300.00",
-                points = netWorthPoints,
-                dark = dark,
-            )
+
+            WidgetTemplate.NET_WORTH -> when (metric) {
+                WidgetMetrics.NET_WORTH_ASSETS -> WidgetDisplay(
+                    state = WidgetContentState.READY,
+                    label = label,
+                    amount = "68,300.00",
+                    points = assetsPoints,
+                    dark = dark,
+                )
+
+                WidgetMetrics.NET_WORTH_LIABILITIES -> WidgetDisplay(
+                    state = WidgetContentState.READY,
+                    label = label,
+                    amount = "16,000.00",
+                    points = liabilityPoints,
+                    dark = dark,
+                )
+
+                else -> WidgetDisplay(
+                    state = WidgetContentState.READY,
+                    label = label,
+                    amount = "52,300.00",
+                    points = netWorthPoints,
+                    dark = dark,
+                )
+            }
         }
 }

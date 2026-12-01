@@ -4102,7 +4102,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetHideAmountsDesc => '桌面用 •••• 代替金额，并隐藏图表';
 
   @override
-  String get widgetTrendPeriod => '统计范围';
+  String get widgetStatsRange => '统计范围';
+
+  @override
+  String get widgetToday => '今日';
 
   @override
   String get widgetTrend7 => '近 7 日';
@@ -4114,7 +4117,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetTrend90 => '近 90 日';
 
   @override
-  String get widgetBudgetMetric => '显示内容';
+  String get widgetDisplayMetric => '显示内容';
+
+  @override
+  String get widgetNetWorth => '净资产';
+
+  @override
+  String get widgetTotalAssets => '总资产';
+
+  @override
+  String get widgetTotalLiabilities => '总负债';
 
   @override
   String get widgetBudgetRemaining => '剩余预算';

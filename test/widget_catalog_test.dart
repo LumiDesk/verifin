@@ -51,6 +51,37 @@ void main() {
     expect(widgetTrendMaxDays, 90);
   });
 
+  test('模板 × 指标 key 与原生契约完全一致', () {
+    final kotlin = File(
+      'android/app/src/main/kotlin/top/talyra42/verifin/widget/WidgetMetrics.kt',
+    ).readAsStringSync();
+    final nativeKeys = RegExp(
+      r'const val \w+ = "([^"]+)"',
+    ).allMatches(kotlin).map((match) => match.group(1)!).toSet();
+    final dartKeys = <String>{
+      for (final metric in WidgetQuickEntryMetric.values) metric.key,
+      for (final metric in WidgetBudgetMetric.values) metric.key,
+      for (final metric in WidgetTrendPeriod.values) metric.key,
+      for (final metric in WidgetNetWorthMetric.values) metric.key,
+    };
+    expect(nativeKeys, dartKeys, reason: '两端指标 key 必须一一对应');
+  });
+
+  test('每个模板都有默认指标，未知或不属于该模板的指标回退默认', () {
+    expect(WidgetTemplate.quickEntry.defaultMetricKey, 'today');
+    expect(WidgetTemplate.budget.defaultMetricKey, 'remaining');
+    expect(WidgetTemplate.trend.defaultMetricKey, 'last30');
+    expect(WidgetTemplate.netWorth.defaultMetricKey, 'net');
+
+    expect(WidgetTemplate.trend.metricKeyOrFallback('week'), 'week');
+    expect(WidgetTemplate.trend.metricKeyOrFallback(null), 'last30');
+    expect(WidgetTemplate.trend.metricKeyOrFallback('assets'), 'last30');
+    expect(WidgetTemplate.quickEntry.supportsMetric('month'), isTrue);
+    expect(WidgetTemplate.quickEntry.supportsMetric('last30'), isFalse);
+    expect(WidgetTrendPeriod.fromLegacyDays(7), WidgetTrendPeriod.last7);
+    expect(WidgetTrendPeriod.fromLegacyDays(45), isNull);
+  });
+
   test('投影快照版本与原生渲染层一致', () {
     final kotlin = File(
       'android/app/src/main/kotlin/top/talyra42/verifin/widget/WidgetContract.kt',

@@ -161,8 +161,7 @@ class AppWidgetBridge {
     String surface = 'default',
     int opacity = 100,
     bool hideAmounts = false,
-    int trendDays = 30,
-    String budgetMetric = 'remaining',
+    String metric = '',
     String backgroundImage = '',
     bool sample = false,
   }) async {
@@ -178,8 +177,7 @@ class AppWidgetBridge {
             'surface': surface,
             'opacity': opacity,
             'hideAmounts': hideAmounts,
-            'trendDays': trendDays,
-            'budgetMetric': budgetMetric,
+            'metric': metric,
             'backgroundImage': backgroundImage,
             'sample': sample,
           });
