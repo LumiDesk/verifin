@@ -256,4 +256,22 @@ void main() {
 
     expect(find.textContaining('970 ¥'), findsOneWidget);
   });
+
+  testWidgets('大字号窄屏下副行日期与备注不会把金额挤出屏幕', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 500);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpTile(
+      tester,
+      entry(note: '很长的备注文字用来挤占副行', tagIds: <String>['t1', 't2']),
+      showDate: true,
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TransactionTile), findsOneWidget);
+  });
 }
