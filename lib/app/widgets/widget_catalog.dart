@@ -89,7 +89,8 @@ const int widgetChartDays = 30;
 /// 趋势模板支持的最大统计范围（7/30/90 天）。
 const int widgetTrendMaxDays = 90;
 
-/// 实例背景。只提供少量预设，避免任意色导致桌面可读性失控。
+/// 实例背景材质。**只保留给旧实例兼容**：v1.23.2 起配置页不再开放这个选项，
+/// 渲染层按历史值决定背板底色，新实例一律写 [defaultSurface]。
 enum WidgetSurfaceStyle {
   defaultSurface('default'),
   soft('soft');
@@ -104,37 +105,6 @@ enum WidgetSurfaceStyle {
     }
     return defaultSurface;
   }
-
-  String label(AppLocalizations l10n) => switch (this) {
-    WidgetSurfaceStyle.defaultSurface => l10n.widgetSurfaceDefault,
-    WidgetSurfaceStyle.soft => l10n.widgetSurfaceSoft,
-  };
-}
-
-/// 强调色只影响环、曲线和快速记账按钮，不改变文字主色。
-enum WidgetAccent {
-  royal('royal'),
-  mint('mint'),
-  amber('amber'),
-  indigo('indigo');
-
-  const WidgetAccent(this.key);
-
-  final String key;
-
-  static WidgetAccent fromKey(String? key) {
-    for (final accent in values) {
-      if (accent.key == key) return accent;
-    }
-    return royal;
-  }
-
-  String label(AppLocalizations l10n) => switch (this) {
-    WidgetAccent.royal => l10n.widgetAccentRoyal,
-    WidgetAccent.mint => l10n.widgetAccentMint,
-    WidgetAccent.amber => l10n.widgetAccentAmber,
-    WidgetAccent.indigo => l10n.widgetAccentIndigo,
-  };
 }
 
 /// 趋势模板的统计范围。投影同时生成 7/30/90 天数据，配置只决定读哪一段。

@@ -7520,47 +7520,11 @@ abstract class AppLocalizations {
   /// **'移除背景图'**
   String get widgetBackgroundImageClear;
 
-  /// No description provided for @widgetSurfaceDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get widgetSurfaceDefault;
-
-  /// No description provided for @widgetSurfaceSoft.
-  ///
-  /// In zh, this message translates to:
-  /// **'柔和'**
-  String get widgetSurfaceSoft;
-
   /// No description provided for @widgetOpacity.
   ///
   /// In zh, this message translates to:
   /// **'不透明度'**
   String get widgetOpacity;
-
-  /// No description provided for @widgetAccentRoyal.
-  ///
-  /// In zh, this message translates to:
-  /// **'皇家蓝'**
-  String get widgetAccentRoyal;
-
-  /// No description provided for @widgetAccentMint.
-  ///
-  /// In zh, this message translates to:
-  /// **'薄荷'**
-  String get widgetAccentMint;
-
-  /// No description provided for @widgetAccentAmber.
-  ///
-  /// In zh, this message translates to:
-  /// **'琥珀'**
-  String get widgetAccentAmber;
-
-  /// No description provided for @widgetAccentIndigo.
-  ///
-  /// In zh, this message translates to:
-  /// **'靛蓝'**
-  String get widgetAccentIndigo;
 
   /// No description provided for @widgetHideAmounts.
   ///

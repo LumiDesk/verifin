@@ -20,7 +20,6 @@ import top.talyra42.verifin.widget.WIDGET_CONFIG_PREFIX
 import top.talyra42.verifin.widget.WIDGET_SNAPSHOTS_KEY
 import top.talyra42.verifin.widget.WidgetAppearance
 import top.talyra42.verifin.widget.WidgetContentState
-import top.talyra42.verifin.widget.WidgetAccent
 import top.talyra42.verifin.widget.WidgetBudgetMetric
 import top.talyra42.verifin.widget.WidgetDisplay
 import top.talyra42.verifin.widget.WidgetInstanceConfig
@@ -99,7 +98,6 @@ class WidgetRemoteViewsInstrumentationTest {
             bookId = "book-x",
             surface = WidgetSurfaceStyle.SOFT,
             opacity = 70,
-            accent = WidgetAccent.MINT,
             hideAmounts = true,
         )
         val density = context.resources.displayMetrics.density

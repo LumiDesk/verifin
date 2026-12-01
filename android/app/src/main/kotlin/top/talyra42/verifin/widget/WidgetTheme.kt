@@ -5,8 +5,8 @@ import android.content.res.Configuration
 import android.graphics.Color
 
 /**
- * 组件视觉令牌。颜色与 `lib/app/app_theme.dart` 的卡片/文字/主色保持一致；后续
- * 实例级背景与透明度从这里进入渲染层；强调色固定品牌蓝。
+ * 组件视觉令牌。颜色与 `lib/app/app_theme.dart` 的卡片/文字/主色保持一致；实例级
+ * 背板材质与透明度从这里进入渲染层；强调色固定品牌蓝，不提供实例配置。
  */
 data class WidgetTheme(
     val dark: Boolean,
@@ -55,13 +55,11 @@ data class WidgetTheme(
                 WidgetSurfaceStyle.DEFAULT -> if (dark) 0xFF1A1F27.toInt() else 0xFFFFFFFF.toInt()
                 WidgetSurfaceStyle.SOFT -> if (dark) 0xFF232A35.toInt() else 0xFFF3F5F8.toInt()
             }
-            // 强调色不再开放；旧配置也统一品牌蓝。
-            val accent = 0xFF346EDB.toInt()
             val base = if (dark) darkTheme else light
             return base.copy(
                 surface = surface,
-                accent = accent,
-                chartFill = withAlpha(accent, if (dark) 0.25f else 0.13f),
+                // 曲线填充跟随强调色（固定品牌蓝），保持既有浅/深两档透明度。
+                chartFill = withAlpha(base.accent, if (dark) 0.25f else 0.13f),
                 opacity = config.opacity.coerceIn(0, 100) / 100f,
             )
         }

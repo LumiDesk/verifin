@@ -6,8 +6,10 @@ import 'platform_bridge.dart';
 import 'widgets/widget_catalog.dart';
 import '../l10n/app_localizations.dart';
 
-/// Displays the actual Glance composition. Draft changes only render pixels;
-/// they never write the widget instance preferences.
+/// 显示原生 `WidgetViews` 用真实 RemoteViews 渲染出的组件位图。
+///
+/// 草稿改动只重画像素，**不写实例配置、也不刷新桌面实例**；预览与桌面共用同一套
+/// 布局，所以页面里看到的就是保存后的样子。
 class NativeWidgetPreview extends StatefulWidget {
   const NativeWidgetPreview({
     super.key,
@@ -19,7 +21,6 @@ class NativeWidgetPreview extends StatefulWidget {
     this.appearance = WidgetAppearance.system,
     this.surface = 'default',
     this.opacity = 100,
-    this.accent = 'royal',
     this.hideAmounts = false,
     this.trendDays = 30,
     this.budgetMetric = 'remaining',
@@ -35,7 +36,6 @@ class NativeWidgetPreview extends StatefulWidget {
   final WidgetAppearance appearance;
   final String surface;
   final int opacity;
-  final String accent;
   final bool hideAmounts;
   final int trendDays;
   final String budgetMetric;
@@ -68,7 +68,6 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         oldWidget.appearance != widget.appearance ||
         oldWidget.surface != widget.surface ||
         oldWidget.opacity != widget.opacity ||
-        oldWidget.accent != widget.accent ||
         oldWidget.hideAmounts != widget.hideAmounts ||
         oldWidget.trendDays != widget.trendDays ||
         oldWidget.budgetMetric != widget.budgetMetric ||
@@ -90,7 +89,6 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         appearance: widget.appearance.key,
         surface: widget.surface,
         opacity: widget.opacity,
-        accent: widget.accent,
         hideAmounts: widget.hideAmounts,
         trendDays: widget.trendDays,
         budgetMetric: widget.budgetMetric,

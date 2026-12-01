@@ -65,7 +65,7 @@ object WidgetViews {
                 views.setInt(
                     R.id.widget_quick_add,
                     "setBackgroundResource",
-                    quickActionFor(config.accent),
+                    R.drawable.widget_quick_action,
                 )
                 if (widgetId != null) {
                     val open = launchPendingIntent(context, widgetId, "app", display.bookId)
@@ -299,8 +299,6 @@ object WidgetViews {
         views.setInt(R.id.widget_backdrop_border, "setColorFilter", theme.border)
         views.setInt(R.id.widget_backdrop_border, "setImageAlpha", alpha)
     }
-
-    private fun quickActionFor(accent: WidgetAccent): Int = R.drawable.widget_quick_action
 
     private fun amountTextSizeSp(
         template: WidgetTemplate,

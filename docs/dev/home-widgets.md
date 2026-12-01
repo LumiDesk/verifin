@@ -40,7 +40,7 @@ Dart 侧只负责“取数、格式化、算投影、决定何时发布”，原
   - `WidgetContract.kt`：模板/外观/配置/展示模型与共享键；`SNAPSHOT_VERSION`。
   - `WidgetStorage.kt`：SharedPreferences 读写、三态解析、样例数据；沿用旧 `HomeWidgetPreferences`
     文件名和键名，升级后已有实例配置与快照可直接读取。
-  - `WidgetTheme.kt`：浅/深色令牌、尺寸与实例不透明度；强调色固定品牌蓝。
+  - `WidgetTheme.kt`：浅/深色令牌、尺寸、旧实例背板材质与实例不透明度；强调色固定品牌蓝。
   - `WidgetGraphics.kt`：按实际像素尺寸绘制预算环与迷你曲线。
   - `WidgetViews.kt`：四个模板的 RemoteViews 构建、点击 PendingIntent、文本/图形绑定。
   - `WidgetProviders.kt` + 根包 `VeriFinWidgetProviders.kt`：Provider 基类与四个**类名稳定**的 Provider。
@@ -59,13 +59,15 @@ Provider 类名是**发布契约**：Android 用组件名识别桌面实例。�
 | `verifin.widget.snapshots` | `{"version":4,"<bookId>":{"date":"yyyy-MM-dd","quick_entry":{"amount":"…"},"budget":{"amount":"…","usedAmount":"…","usage":0.37},"trend":{"amount":"…","points":[…30 点]},"trend_7":{…},"trend_30":{…},"trend_90":{…},"net_worth":{"amount":"…","points":[…30 点]}}}` |
 | `verifin.widget.books` | `[{"id","name"}]`，配置页选择账本用 |
 | `verifin.widget.locale` | 应用语言，原生按它解析桌面文案（不与系统语言混用） |
-| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default","opacity":100,"accent":"royal","hideAmounts":false,"backgroundImage":"data:image/jpeg;base64,…","trendDays":30,"budgetMetric":"remaining/used"}` |
+| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default","opacity":100,"hideAmounts":false,"backgroundImage":"data:image/jpeg;base64,…","trendDays":30,"budgetMetric":"remaining/used"}` |
 
 - `amount` 是 Dart 按**该实例所属账本**的单位口径格式化好的字符串（单币种 +「隐藏单位」时不含单位）；
   无法计算（缺汇率、未设预算）时为缺失占位符 `—`。
 - `points` 固定 30 个日历日、以投影当天收尾；有缺失点时整个 `points` 不下发（不画半张图）。
 - `v` 为后续样式/指标配置预留；旧版 `{bookId, appearance}` 无 `v` 时按 v1 读取，缺失的样式字段
-  回退默认值（默认背板、100% 不透明、显示金额；旧配置里的 surface/accent 字段保留兼容但不开放）。
+  回退默认值（默认背板、100% 不透明、显示金额）。`surface` 只给旧实例兼容：配置页不开放，
+  重新配置时**原样保留**（配置页预览也按它渲染，避免预览与桌面不一致）；`accent` 已随
+  「强调色固定品牌蓝」一并移除，旧配置里的该键在解码时被忽略。
 - Dart 的 `widgetSnapshotVersion` 与 Kotlin `SNAPSHOT_VERSION` 必须成对修改，
   由 `test/widget_catalog_test.dart` 强制一致；形状不匹配时组件退回「打开应用同步数据」而不是渲染缺失值。
 - 快照/配置只存在设备本地；删除实例时 Provider 的 `onDeleted` 清理该实例配置，备份不携带。
