@@ -236,9 +236,7 @@ class _AccountReportPageState extends State<AccountReportPage> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
