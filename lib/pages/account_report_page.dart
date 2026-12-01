@@ -164,14 +164,14 @@ class _AccountReportPageState extends State<AccountReportPage> {
         _buildPeriodBar(context),
         FilterPill(
           key: const Key('account_report_category_filter'),
-          label: category?.label ?? l10n.categoryAll,
+          label: category?.label ?? l10n.commonCategory,
           icon: Icons.category_outlined,
           onTap: () => _pickCategory(controller),
         ),
         if (controller.tags.isNotEmpty)
           FilterPill(
             key: const Key('account_report_tag_filter'),
-            label: tag?.label ?? l10n.allTags,
+            label: tag?.label ?? l10n.tagLabel,
             icon: _selectedTagId == null ? Icons.label_outline : Icons.label,
             onTap: () => _pickTag(controller),
           ),
