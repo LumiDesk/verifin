@@ -43,7 +43,7 @@
 - 原生代码量增加，但按 contract/storage/views/providers/updater/preview/bridge 拆分，替换了原先
   一个 558 行的 Glance 文件。
 - 旧 Android 的 `previewImage` 仍是构建产物，改视觉要跑 `scripts/widget_previews.dart`。
-- 固定尺寸是产品边界，不提供 resize / 应用内添加管理；趋势/预算跨月仍依赖最后一次应用发布快照（见 known-limitations L21）。
+- 固定尺寸是产品边界，不提供 resize / 应用内添加管理。跨月时预算进入同步提示，趋势/净资产用「截至日期」标注旧快照（见 known-limitations L21）。
 
 ## 验证
 

@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.text.SimpleDateFormat
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -217,10 +218,56 @@ class WidgetRemoteViewsInstrumentationTest {
                     budgetMetric = WidgetBudgetMetric.USED,
                 ),
                 sample = false,
+                now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-12")!!,
                 prefs = prefs,
             )
             assertEquals("30", display.amount)
             assertEquals(context.getString(R.string.widget_budget_used), display.label)
+        } finally {
+            prefs.edit().apply {
+                if (previousBooks == null) remove(WIDGET_BOOKS_KEY) else putString(WIDGET_BOOKS_KEY, previousBooks)
+                if (previousSnapshot == null) remove(WIDGET_SNAPSHOTS_KEY) else putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
+            }.commit()
+        }
+    }
+
+    @Test
+    fun staleSnapshotUsesAsOfOrBudgetSyncState() {
+        val prefs = WidgetStorage.prefs(context)
+        val previousBooks = prefs.getString(WIDGET_BOOKS_KEY, null)
+        val previousSnapshot = prefs.getString(WIDGET_SNAPSHOTS_KEY, null)
+        val now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-11-15")!!
+        try {
+            prefs.edit()
+                .putString(WIDGET_BOOKS_KEY, """[{"id":"book-x","name":"X"}]""")
+                .putString(
+                    WIDGET_SNAPSHOTS_KEY,
+                    """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
+                        """"budget":{"amount":"70","usedAmount":"30","usage":0.3},""" +
+                        """"trend":{"amount":"12","points":[1,2]}}}""",
+                )
+                .commit()
+            val budget = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.BUDGET,
+                config = WidgetInstanceConfig(bookId = "book-x"),
+                sample = false,
+                now = now,
+                prefs = prefs,
+            )
+            assertEquals(WidgetContentState.NEEDS_SYNC, budget.state)
+            assertEquals(context.getString(R.string.widget_budget_stale), budget.label)
+
+            val trend = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.TREND,
+                config = WidgetInstanceConfig(bookId = "book-x"),
+                sample = false,
+                now = now,
+                prefs = prefs,
+            )
+            assertEquals(WidgetContentState.READY, trend.state)
+            assertTrue(trend.label.contains("10-12"))
         } finally {
             prefs.edit().apply {
                 if (previousBooks == null) remove(WIDGET_BOOKS_KEY) else putString(WIDGET_BOOKS_KEY, previousBooks)
@@ -250,6 +297,7 @@ class WidgetRemoteViewsInstrumentationTest {
                 template = WidgetTemplate.TREND,
                 config = WidgetInstanceConfig(bookId = "book-x", trendDays = 7),
                 sample = false,
+                now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-12")!!,
                 prefs = prefs,
             )
             assertEquals("7", display.amount)

@@ -169,7 +169,8 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 6. 调整背景、不透明度、强调色和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
 7. 趋势模板切换 7/30/90 天后，配置页预览与桌面的指标行、金额和曲线点数一起变化。
 8. 预算模板切换剩余/已用后，指标行和金额一起变化，使用率环不变。
-9. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排。
-10. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
-11. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
-12. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。
+9. 跨月且快照未更新时，预算显示「打开应用更新预算」；趋势/净资产指标行追加「截至 MM-DD」，不伪装成当天数据。
+10. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排。
+11. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
+12. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
+13. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。

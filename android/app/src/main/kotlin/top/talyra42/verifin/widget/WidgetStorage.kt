@@ -171,6 +171,33 @@ object WidgetStorage {
                 bookId = config.bookId,
             )
         }
+        val snapshotDate = snapshot.optString("date")
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
+        // 预算跨月后，旧快照的“剩余”已经属于上一期；不要让桌面静默显示错数。
+        if (template == WidgetTemplate.BUDGET &&
+            snapshotDate.length >= 7 &&
+            snapshotDate.take(7) != todayKey.take(7)
+        ) {
+            return WidgetDisplay(
+                state = WidgetContentState.NEEDS_SYNC,
+                label = localized.getString(R.string.widget_budget_stale),
+                dark = dark,
+                bookId = config.bookId,
+            )
+        }
+        val staleSuffix = if (template != WidgetTemplate.QUICK_ENTRY &&
+            snapshotDate.isNotEmpty() &&
+            snapshotDate != todayKey
+        ) {
+            val shownDate = if (snapshotDate.take(4) == todayKey.take(4)) {
+                snapshotDate.takeLast(5)
+            } else {
+                snapshotDate
+            }
+            " · " + localized.getString(R.string.widget_as_of, shownDate)
+        } else {
+            ""
+        }
         val itemKey = if (template == WidgetTemplate.TREND) {
             "trend_$trendDays"
         } else {
@@ -202,7 +229,7 @@ object WidgetStorage {
         val usage = item?.optDouble("usage", Double.NaN)?.toFloat()?.takeIf { it.isFinite() }
         return WidgetDisplay(
             state = WidgetContentState.READY,
-            label = label,
+            label = label + staleSuffix,
             amount = amount,
             points = points,
             usage = usage,
