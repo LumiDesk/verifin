@@ -227,8 +227,10 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 `strings.xml`）。词表、投影与刷新管线在 `lib/app/widgets/`，原生渲染在
 `android/app/src/main/kotlin/top/talyra42/verifin/widget/` 的 RemoteViews 层：
 未配置的组件只显示一行「点击进入配置」（点击直接进 `WidgetConfigurationActivity`），
-已配置的按实例绑定的账本与外观渲染。应用内「桌面小组件」页、配置页预览与桌面共用同一套
-`res/layout/widget_<template>.xml` / `WidgetViews`，不维护第二套手绘样式。完整契约、状态机、
+已配置的按实例绑定的账本、外观与背景渲染。应用内「桌面小组件」页、配置页预览与桌面共用同一套
+`res/layout/widget_<template>.xml` / `WidgetViews`，不维护第二套手绘样式。配置页的透明度使用
+`SettingsRow`（无点击）+ 下方整宽滑条，背景图片复用现有裁剪页；预览区固定使用内置示例背景图，
+不读取壁纸、不申请图片权限。完整契约、状态机、
 预览三层与验收见 [home-widgets.md](../dev/home-widgets.md)。
 
 | 名称 | 类型 | 位置 | 用途 |

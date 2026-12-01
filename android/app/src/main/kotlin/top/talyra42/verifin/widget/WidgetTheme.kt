@@ -6,7 +6,7 @@ import android.graphics.Color
 
 /**
  * 组件视觉令牌。颜色与 `lib/app/app_theme.dart` 的卡片/文字/主色保持一致；后续
- * 实例级背景、强调色、透明度都从这里扩展，渲染层只认 [WidgetTheme]。
+ * 实例级背景与透明度从这里进入渲染层；强调色固定品牌蓝。
  */
 data class WidgetTheme(
     val dark: Boolean,

@@ -40,7 +40,7 @@ Dart 侧只负责“取数、格式化、算投影、决定何时发布”，原
   - `WidgetContract.kt`：模板/外观/配置/展示模型与共享键；`SNAPSHOT_VERSION`。
   - `WidgetStorage.kt`：SharedPreferences 读写、三态解析、样例数据；沿用旧 `HomeWidgetPreferences`
     文件名和键名，升级后已有实例配置与快照可直接读取。
-  - `WidgetTheme.kt`：浅/深色令牌与尺寸；后续实例级背景/强调色/透明度从这里扩展。
+  - `WidgetTheme.kt`：浅/深色令牌、尺寸与实例不透明度；强调色固定品牌蓝。
   - `WidgetGraphics.kt`：按实际像素尺寸绘制预算环与迷你曲线。
   - `WidgetViews.kt`：四个模板的 RemoteViews 构建、点击 PendingIntent、文本/图形绑定。
   - `WidgetProviders.kt` + 根包 `VeriFinWidgetProviders.kt`：Provider 基类与四个**类名稳定**的 Provider。
@@ -65,7 +65,7 @@ Provider 类名是**发布契约**：Android 用组件名识别桌面实例。�
   无法计算（缺汇率、未设预算）时为缺失占位符 `—`。
 - `points` 固定 30 个日历日、以投影当天收尾；有缺失点时整个 `points` 不下发（不画半张图）。
 - `v` 为后续样式/指标配置预留；旧版 `{bookId, appearance}` 无 `v` 时按 v1 读取，缺失的样式字段
-  回退默认值（默认背景、100% 不透明、皇家蓝、显示金额）。
+  回退默认值（默认背板、100% 不透明、显示金额；旧配置里的 surface/accent 字段保留兼容但不开放）。
 - Dart 的 `widgetSnapshotVersion` 与 Kotlin `SNAPSHOT_VERSION` 必须成对修改，
   由 `test/widget_catalog_test.dart` 强制一致；形状不匹配时组件退回「打开应用同步数据」而不是渲染缺失值。
 - 快照/配置只存在设备本地；删除实例时 Provider 的 `onDeleted` 清理该实例配置，备份不携带。
@@ -175,7 +175,7 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 2. API 35+：生成预览随语言、深浅色与版本变化更新；setWidgetPreview 被限流时不崩溃。
 3. 四个模板仍占 Launcher 分配的格子，但可见卡片按名字比例（2×1/4×2=2:1、2×2=1:1）居中；不含金额/图表裁切。
 4. 强停 Flutter 应用后桌面仍显示快照；跨天后今日支出显示 `0`。
-5. 两个实例选择不同账本/外观/背景/透明度/强调色互不串数据；配置里的账本被删除时回到「点击进入配置」。
+5. 两个实例选择不同账本/外观/背景图片/透明度互不串数据；配置里的账本被删除时回到「点击进入配置」。
 6. 调整背景图片、0–100 不透明度和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
 7. 趋势模板切换 7/30/90 天后，配置页预览与桌面的指标行、金额和曲线点数一起变化。
 8. 预算模板切换剩余/已用后，指标行和金额一起变化，使用率环不变。

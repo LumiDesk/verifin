@@ -32,7 +32,7 @@
 - 午夜刷新由自有 `AlarmManager` + `WidgetUpdateReceiver` 负责，开机/升级重排。
 - API 35+ 用 `setWidgetPreview`；API 35 以下统一保留按同一比例导出的 `previewImage` PNG。
 - 实例配置扩展 `surface`（default/soft）、`opacity`（100/85/70）、`accent`（royal/mint/amber/indigo）、
-  `hideAmounts`；背景由独立 `widget_backdrop` ImageView 做 tint + alpha，描边单独一层 `widget_backdrop_border`，文字按背景亮度自动选色。
+  `hideAmounts`；**v1.23.2 已改为 0–100 滑条、相册背景图，并移除 surface/accent 的配置入口**；背景由独立 `widget_backdrop` ImageView 做 tint + alpha，描边单独一层 `widget_backdrop_border`，文字按背景亮度自动选色。
   `hideAmounts` 同时隐藏环/曲线，避免用图形反推数值。
 - 趋势模板增加 7/30/90 天范围：快照 v3 一次下发 `trend_7`/`trend_30`/`trend_90`，
   实例配置 `trendDays` 选择，原生指标行同步切换；默认 30 天。

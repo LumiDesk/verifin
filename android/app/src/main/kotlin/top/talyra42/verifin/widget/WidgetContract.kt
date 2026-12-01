@@ -106,7 +106,7 @@ enum class WidgetAppearance(val key: String) {
     }
 }
 
-/** 实例背景预设；只提供少量可保证对比度的选择。 */
+/** 旧实例背景字段；配置页不再开放，统一回退 default。 */
 enum class WidgetSurfaceStyle(val key: String) {
     DEFAULT("default"),
     SOFT("soft");
@@ -117,7 +117,7 @@ enum class WidgetSurfaceStyle(val key: String) {
     }
 }
 
-/** 强调色只影响环、曲线和快速记账按钮。 */
+/** 旧实例强调色字段；配置页不再开放，运行时固定品牌蓝。 */
 enum class WidgetAccent(val key: String) {
     ROYAL("royal"),
     MINT("mint"),
