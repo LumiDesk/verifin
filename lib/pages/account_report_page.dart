@@ -24,7 +24,7 @@ import 'transactions_pages.dart';
 
 /// 账户报告：期间 + 筛选驱动的余额、收支、图表与最近交易。
 ///
-/// 余额组（当前/期初/期末/趋势）按账户币种；收支组（收入/支出/结余/图表/
+/// 余额组（期初/期末/趋势）按账户币种；收支组（收入/支出/结余/图表/
 /// 分类构成）按账本本位币。分类/标签筛选只作用于收支组与最近交易，不重算余额。
 class AccountReportPage extends StatefulWidget {
   const AccountReportPage({super.key, required this.account});
@@ -76,8 +76,8 @@ class _AccountReportPageState extends State<AccountReportPage> {
                   ),
                 ),
               ] else ...<Widget>[
-                // 顶部汇总卡：余额三指标 + 收支三指标合成一个 3×2 宫格，
-                // 不再分两张无标题卡；指标标签本身已经说明口径。
+                // 顶部汇总卡：余额三指标 + 收支三指标合成一个 3×2 宫格；
+                // 指标标签本身已经说明口径。
                 _buildSummaryCard(context, data),
                 const SizedBox(height: 10),
                 _buildBalanceTrendCard(context, data),
