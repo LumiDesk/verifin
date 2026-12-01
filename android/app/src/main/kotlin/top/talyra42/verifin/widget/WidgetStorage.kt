@@ -114,7 +114,16 @@ object WidgetStorage {
         prefs: SharedPreferences = prefs(context),
     ): WidgetDisplay {
         val localized = localized(context, prefs)
-        val label = localized.getString(template.labelRes)
+        val trendDays = if (template == WidgetTemplate.TREND) {
+            config.trendDays.takeIf { it == 7 || it == 30 || it == 90 } ?: 30
+        } else {
+            30
+        }
+        val label = if (template == WidgetTemplate.TREND) {
+            localized.getString(trendLabelRes(trendDays))
+        } else {
+            localized.getString(template.labelRes)
+        }
         val dark = when (config.appearance) {
             WidgetAppearance.LIGHT -> false
             WidgetAppearance.DARK -> true
@@ -123,7 +132,7 @@ object WidgetStorage {
                     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
         if (sample) {
-            return WidgetSamples.display(template, label, dark)
+            return WidgetSamples.display(template, label, dark, trendDays)
         }
         if (!config.isConfigured) {
             return WidgetDisplay(
@@ -150,7 +159,13 @@ object WidgetStorage {
                 bookId = config.bookId,
             )
         }
-        val item = snapshot.optJSONObject(template.key)
+        val itemKey = if (template == WidgetTemplate.TREND) {
+            "trend_$trendDays"
+        } else {
+            template.key
+        }
+        val item = snapshot.optJSONObject(itemKey)
+            ?: if (template == WidgetTemplate.TREND) snapshot.optJSONObject("trend") else null
         // 「今日支出」跨天后直接归零：桌面不必等用户打开应用。
         val expiredToday = template == WidgetTemplate.QUICK_ENTRY &&
             snapshot.optString("date") !=
@@ -177,6 +192,12 @@ object WidgetStorage {
             dark = dark,
             bookId = config.bookId,
         )
+    }
+
+    private fun trendLabelRes(days: Int): Int = when (days) {
+        7 -> R.string.widget_trend_7d
+        90 -> R.string.widget_trend_90d
+        else -> R.string.widget_trend_period_expense
     }
 
     private fun snapshotFor(prefs: SharedPreferences, bookId: String): JSONObject? {
@@ -209,7 +230,12 @@ object WidgetSamples {
         52900f, 52950f,
     )
 
-    fun display(template: WidgetTemplate, label: String, dark: Boolean): WidgetDisplay =
+    fun display(
+        template: WidgetTemplate,
+        label: String,
+        dark: Boolean,
+        trendDays: Int = 30,
+    ): WidgetDisplay =
         when (template) {
             WidgetTemplate.QUICK_ENTRY -> WidgetDisplay(
                 state = WidgetContentState.READY,
@@ -228,7 +254,7 @@ object WidgetSamples {
                 state = WidgetContentState.READY,
                 label = label,
                 amount = "1,204.00",
-                points = trendPoints,
+                points = if (trendDays == 7) trendPoints.takeLast(7) else trendPoints,
                 dark = dark,
             )
             WidgetTemplate.NET_WORTH -> WidgetDisplay(

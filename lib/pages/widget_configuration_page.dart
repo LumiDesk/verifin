@@ -215,6 +215,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
   WidgetOpacity _opacity = WidgetOpacity.full;
   WidgetAccent _accent = WidgetAccent.royal;
   bool _hideAmounts = false;
+  WidgetTrendPeriod _trendDays = WidgetTrendPeriod.days30;
   bool _loading = true, _failed = false, _saving = false;
 
   @override
@@ -235,6 +236,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
         _opacity = session.config?.opacity ?? WidgetOpacity.full;
         _accent = session.config?.accent ?? WidgetAccent.royal;
         _hideAmounts = session.config?.hideAmounts ?? false;
+        _trendDays = session.config?.trendDays ?? WidgetTrendPeriod.days30;
         _loading = false;
       });
     } on Object catch (error) {
@@ -264,6 +266,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
           opacity: _opacity,
           accent: _accent,
           hideAmounts: _hideAmounts,
+          trendDays: _trendDays,
         ),
       );
       // 成功时由原生 finishWidgetConfiguration 关闭本页。
@@ -343,6 +346,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
                           opacity: _opacity,
                           accent: _accent,
                           hideAmounts: _hideAmounts,
+                          trendDays: _trendDays,
                         ),
                         const SizedBox(height: 20),
                         VeriCard(
@@ -469,6 +473,30 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
                                     : (value) =>
                                           setState(() => _hideAmounts = value),
                               ),
+                              if (session.template ==
+                                  WidgetTemplate.trend) ...<Widget>[
+                                const Divider(height: 1),
+                                AnchoredMenuChoice<WidgetTrendPeriod>(
+                                  values: WidgetTrendPeriod.values,
+                                  selected: _trendDays,
+                                  idOf: (value) => 'widget_trend_${value.days}',
+                                  labelOf: (value) => value.label(l),
+                                  onSelected: _saving
+                                      ? (_) {}
+                                      : (value) =>
+                                            setState(() => _trendDays = value),
+                                  semanticLabel: l.widgetTrendPeriod,
+                                  builder: (context, openMenu, menuOpen) =>
+                                      SettingsRow(
+                                        key: const Key('widget_trend_period'),
+                                        icon: Icons.date_range_outlined,
+                                        title: l.widgetTrendPeriod,
+                                        trailing: _trendDays.label(l),
+                                        trailingIcon: Icons.expand_more,
+                                        onTap: _saving ? null : openMenu,
+                                      ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -537,6 +565,7 @@ class _WidgetDraftPreview extends StatelessWidget {
     required this.opacity,
     required this.accent,
     required this.hideAmounts,
+    required this.trendDays,
   });
 
   final WidgetTemplate template;
@@ -549,6 +578,7 @@ class _WidgetDraftPreview extends StatelessWidget {
   final WidgetOpacity opacity;
   final WidgetAccent accent;
   final bool hideAmounts;
+  final WidgetTrendPeriod trendDays;
 
   @override
   Widget build(BuildContext context) {
@@ -575,6 +605,7 @@ class _WidgetDraftPreview extends StatelessWidget {
             opacity: opacity.value,
             accent: accent.key,
             hideAmounts: hideAmounts,
+            trendDays: trendDays.days,
             sample: bookId.isEmpty,
             semanticLabel: AppLocalizations.of(context).widgetPreview,
           ),

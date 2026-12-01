@@ -162,6 +162,7 @@ class AppWidgetBridge {
     int opacity = 100,
     String accent = 'royal',
     bool hideAmounts = false,
+    int trendDays = 30,
     bool sample = false,
   }) async {
     try {

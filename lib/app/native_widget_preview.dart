@@ -21,6 +21,7 @@ class NativeWidgetPreview extends StatefulWidget {
     this.opacity = 100,
     this.accent = 'royal',
     this.hideAmounts = false,
+    this.trendDays = 30,
     this.sample = false,
     required this.semanticLabel,
   });
@@ -34,6 +35,7 @@ class NativeWidgetPreview extends StatefulWidget {
   final int opacity;
   final String accent;
   final bool hideAmounts;
+  final int trendDays;
   final bool sample;
   final String semanticLabel;
   @override
@@ -61,6 +63,7 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         oldWidget.opacity != widget.opacity ||
         oldWidget.accent != widget.accent ||
         oldWidget.hideAmounts != widget.hideAmounts ||
+        oldWidget.trendDays != widget.trendDays ||
         oldWidget.sample != widget.sample) {
       _load();
     }
@@ -78,6 +81,7 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
       opacity: widget.opacity,
       accent: widget.accent,
       hideAmounts: widget.hideAmounts,
+      trendDays: widget.trendDays,
       sample: widget.sample,
     );
   }

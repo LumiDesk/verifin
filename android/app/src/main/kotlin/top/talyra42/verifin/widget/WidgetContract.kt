@@ -20,7 +20,7 @@ const val WIDGET_LOCALE_KEY = "verifin.widget.locale"
 const val WIDGET_CONFIG_PREFIX = "verifin.widget.config."
 
 /** 投影快照的结构版本。修改 shape 时同时提升 Dart 侧 `widgetSnapshotVersion`。 */
-const val SNAPSHOT_VERSION = 2
+const val SNAPSHOT_VERSION = 3
 
 /**
  * 四个固定模板。模板与指标仍是 1:1，桌面文案只来自原生 `strings.xml`；Dart 只负责
@@ -157,6 +157,7 @@ data class WidgetInstanceConfig(
     val opacity: WidgetOpacity = WidgetOpacity.FULL,
     val accent: WidgetAccent = WidgetAccent.ROYAL,
     val hideAmounts: Boolean = false,
+    val trendDays: Int = 30,
 ) {
     val isConfigured: Boolean get() = bookId.isNotBlank()
 
@@ -168,6 +169,7 @@ data class WidgetInstanceConfig(
         .put("opacity", opacity.value)
         .put("accent", accent.key)
         .put("hideAmounts", hideAmounts)
+        .put("trendDays", trendDays)
         .toString()
 
     companion object {
@@ -186,6 +188,8 @@ data class WidgetInstanceConfig(
                     opacity = WidgetOpacity.fromValue(json.optInt("opacity", 100)),
                     accent = WidgetAccent.fromKey(json.optString("accent")),
                     hideAmounts = json.optBoolean("hideAmounts", false),
+                    trendDays = json.optInt("trendDays", 30)
+                        .takeIf { it == 7 || it == 30 || it == 90 } ?: 30,
                 )
             } catch (error: Exception) {
                 android.util.Log.w("VeriFinWidgets", "Invalid instance configuration", error)

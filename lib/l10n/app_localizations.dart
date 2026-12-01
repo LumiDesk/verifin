@@ -7574,6 +7574,30 @@ abstract class AppLocalizations {
   /// **'桌面用 •••• 代替金额，并隐藏图表'**
   String get widgetHideAmountsDesc;
 
+  /// No description provided for @widgetTrendPeriod.
+  ///
+  /// In zh, this message translates to:
+  /// **'统计范围'**
+  String get widgetTrendPeriod;
+
+  /// No description provided for @widgetTrend7.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 7 日'**
+  String get widgetTrend7;
+
+  /// No description provided for @widgetTrend30.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 30 日'**
+  String get widgetTrend30;
+
+  /// No description provided for @widgetTrend90.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 90 日'**
+  String get widgetTrend90;
+
   /// No description provided for @reminderNotifBody.
   ///
   /// In zh, this message translates to:

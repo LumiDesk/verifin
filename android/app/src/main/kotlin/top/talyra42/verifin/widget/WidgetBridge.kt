@@ -82,6 +82,7 @@ class WidgetBridge(
                         opacity = WidgetOpacity.fromValue(call.argument<Int>("opacity")),
                         accent = WidgetAccent.fromKey(call.argument<String>("accent")),
                         hideAmounts = call.argument<Boolean>("hideAmounts") ?: false,
+                        trendDays = call.argument<Int>("trendDays") ?: 30,
                     )
                     result.success(
                         WidgetPreviewRenderer.png(

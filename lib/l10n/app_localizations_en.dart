@@ -4237,6 +4237,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show •••• instead of amounts and hide charts';
 
   @override
+  String get widgetTrendPeriod => 'Range';
+
+  @override
+  String get widgetTrend7 => 'Last 7 days';
+
+  @override
+  String get widgetTrend30 => 'Last 30 days';
+
+  @override
+  String get widgetTrend90 => 'Last 90 days';
+
+  @override
   String get reminderNotifBody => 'Don\'t forget to record today\'s spending!';
 
   @override

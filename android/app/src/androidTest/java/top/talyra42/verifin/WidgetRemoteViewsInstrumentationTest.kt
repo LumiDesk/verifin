@@ -195,6 +195,40 @@ class WidgetRemoteViewsInstrumentationTest {
     }
 
     @Test
+    fun trendRangeSelectsVariantAndLabel() {
+        val prefs = WidgetStorage.prefs(context)
+        val previousBooks = prefs.getString(WIDGET_BOOKS_KEY, null)
+        val previousSnapshot = prefs.getString(WIDGET_SNAPSHOTS_KEY, null)
+        try {
+            prefs.edit()
+                .putString(WIDGET_BOOKS_KEY, """[{"id":"book-x","name":"X"}]""")
+                .putString(
+                    WIDGET_SNAPSHOTS_KEY,
+                    """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
+                        """"trend":{"amount":"30","points":[30,30]},""" +
+                        """"trend_7":{"amount":"7","points":[7,7,7,7,7,7,7]},""" +
+                        """"trend_90":{"amount":"90","points":[90]}}}""",
+                )
+                .commit()
+            val display = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.TREND,
+                config = WidgetInstanceConfig(bookId = "book-x", trendDays = 7),
+                sample = false,
+                prefs = prefs,
+            )
+            assertEquals("7", display.amount)
+            assertEquals(7, display.points.size)
+            assertEquals(context.getString(R.string.widget_trend_7d), display.label)
+        } finally {
+            prefs.edit().apply {
+                if (previousBooks == null) remove(WIDGET_BOOKS_KEY) else putString(WIDGET_BOOKS_KEY, previousBooks)
+                if (previousSnapshot == null) remove(WIDGET_SNAPSHOTS_KEY) else putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
+            }.commit()
+        }
+    }
+
+    @Test
     fun quickEntryKeepsLongAmountsReadable() {
         val data = WidgetDisplay(
             state = WidgetContentState.READY,

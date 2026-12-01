@@ -132,6 +132,13 @@ void main() {
       isFalse,
       reason: '没有预算时不该给出使用率',
     );
+    for (final days in <int>[7, 30, 90]) {
+      expect(
+        bookSnapshot['trend_$days'],
+        isA<Map<String, dynamic>>(),
+        reason: '趋势快照应同时包含 $days 天变体',
+      );
+    }
   });
 
   test('内容没变化时第二次推送不再写共享存储', () async {

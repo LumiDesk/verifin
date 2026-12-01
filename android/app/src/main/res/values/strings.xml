@@ -21,6 +21,8 @@
     <string name="widget_today_expense">今日支出</string>
     <string name="widget_budget_remaining">剩余预算</string>
     <string name="widget_trend_period_expense">近 30 日支出</string>
+    <string name="widget_trend_7d">近 7 日支出</string>
+    <string name="widget_trend_90d">近 90 日支出</string>
     <string name="widget_net_worth">净资产</string>
     <!-- 组件在未配置 / 拿不到数据时显示的唯一一行（不展示任何金额）。 -->
     <string name="widget_setup_required">点击进入配置</string>

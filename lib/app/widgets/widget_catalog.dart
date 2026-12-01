@@ -82,6 +82,9 @@ enum WidgetAppearance {
 /// 趋势模板与净资产曲线固定的日历日窗口（以今天收尾）。
 const int widgetChartDays = 30;
 
+/// 趋势模板支持的最大统计范围（7/30/90 天）。
+const int widgetTrendMaxDays = 90;
+
 /// 实例背景。只提供少量预设，避免任意色导致桌面可读性失控。
 enum WidgetSurfaceStyle {
   defaultSurface('default'),
@@ -151,5 +154,29 @@ enum WidgetAccent {
     WidgetAccent.mint => l10n.widgetAccentMint,
     WidgetAccent.amber => l10n.widgetAccentAmber,
     WidgetAccent.indigo => l10n.widgetAccentIndigo,
+  };
+}
+
+/// 趋势模板的统计范围。投影同时生成 7/30/90 天数据，配置只决定读哪一段。
+enum WidgetTrendPeriod {
+  days7(7),
+  days30(30),
+  days90(90);
+
+  const WidgetTrendPeriod(this.days);
+
+  final int days;
+
+  static WidgetTrendPeriod fromDays(int? days) {
+    for (final period in values) {
+      if (period.days == days) return period;
+    }
+    return days30;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetTrendPeriod.days7 => l10n.widgetTrend7,
+    WidgetTrendPeriod.days30 => l10n.widgetTrend30,
+    WidgetTrendPeriod.days90 => l10n.widgetTrend90,
   };
 }

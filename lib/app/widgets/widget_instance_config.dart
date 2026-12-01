@@ -21,6 +21,7 @@ class WidgetInstanceConfig {
     this.opacity = WidgetOpacity.full,
     this.accent = WidgetAccent.royal,
     this.hideAmounts = false,
+    this.trendDays = WidgetTrendPeriod.days30,
   });
 
   static const int schemaVersion = 1;
@@ -31,6 +32,7 @@ class WidgetInstanceConfig {
   final WidgetOpacity opacity;
   final WidgetAccent accent;
   final bool hideAmounts;
+  final WidgetTrendPeriod trendDays;
 
   static WidgetInstanceConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -49,6 +51,7 @@ class WidgetInstanceConfig {
         opacity: WidgetOpacity.fromValue(decoded['opacity'] as int?),
         accent: WidgetAccent.fromKey(decoded['accent'] as String?),
         hideAmounts: decoded['hideAmounts'] == true,
+        trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
       );
     } on Object {
       // 共享存储可能被旧版本/手工修改成任意形状；解析失败一律当作未配置。
@@ -64,6 +67,7 @@ class WidgetInstanceConfig {
     'opacity': opacity.value,
     'accent': accent.key,
     'hideAmounts': hideAmounts,
+    'trendDays': trendDays.days,
   });
 }
 

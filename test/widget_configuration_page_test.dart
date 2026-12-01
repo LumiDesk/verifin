@@ -20,7 +20,11 @@ void main() {
   final saved = <String, String>{};
   var bookReads = 0;
 
-  void mockChannels({String books = booksJson, String? config}) {
+  void mockChannels({
+    String books = booksJson,
+    String? config,
+    String template = 'net_worth',
+  }) {
     calls.clear();
     saved.clear();
     bookReads = 0;
@@ -34,7 +38,7 @@ void main() {
             case 'widgetConfigurationInfo':
               return <String, Object?>{
                 'widgetId': 42,
-                'template': 'net_worth',
+                'template': template,
                 'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
                 'widthDp': 130,
                 'heightDp': 220,
@@ -151,9 +155,37 @@ void main() {
       'opacity': 85,
       'accent': 'mint',
       'hideAmounts': true,
+      'trendDays': 30,
     });
     expect(calls, contains('app:refreshWidgetInstance'));
     expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  testWidgets('趋势模板可选 7/30/90 天并随保存写入', (tester) async {
+    mockChannels(template: 'trend');
+    await pumpPage(tester);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_trend_period')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('近 7 日').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).trendDays, 7);
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['trendDays'], 7);
   });
 
   testWidgets('360dp 下样式设置不溢出且保存按钮固定可见', (tester) async {

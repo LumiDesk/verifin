@@ -34,6 +34,8 @@
 - 实例配置扩展 `surface`（default/soft）、`opacity`（100/85/70）、`accent`（royal/mint/amber/indigo）、
   `hideAmounts`；背景由独立 `widget_backdrop` ImageView 做 tint + alpha，描边单独一层 `widget_backdrop_border`，文字按背景亮度自动选色。
   `hideAmounts` 同时隐藏环/曲线，避免用图形反推数值。
+- 趋势模板增加 7/30/90 天范围：快照 v3 一次下发 `trend_7`/`trend_30`/`trend_90`，
+  实例配置 `trendDays` 选择，原生指标行同步切换；默认 30 天。
 
 ## 代价 / 风险
 
@@ -47,6 +49,6 @@
 - 选择器 PNG 只渲染可见卡片（2×1/4×2=2:1、2×2=1:1），避免旧 Launcher 固定预览容器把透明边距裁掉。
 
 - `flutter analyze`、`flutter test`、`flutter build apk --debug --flavor diagnostic` 通过。
-- 仪器测试 `WidgetRemoteViewsInstrumentationTest` 覆盖四 Provider、长金额、短 2×2 预算环、样式/透明度/隐藏金额、删除账本回配置态、预览导出（需真机/模拟器）。
+- 仪器测试 `WidgetRemoteViewsInstrumentationTest` 覆盖四 Provider、长金额、短 2×2 预算环、样式/透明度/隐藏金额、趋势范围、删除账本回配置态、预览导出（需真机/模拟器）。
 - API 28 Launcher3 实测：添加直接进配置页；取消后桌面不新增组件；选账本保存后组件立即出现；桌面 2×2 实际约 124×160dp，说明 2×2 尺寸随 Launcher 变化。
 - 依赖树无 `androidx.glance` / `home_widget`；debug APK 中无 Glance/HomeWidget 类。

@@ -4120,6 +4120,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetHideAmountsDesc => '桌面用 •••• 代替金额，并隐藏图表';
 
   @override
+  String get widgetTrendPeriod => '统计范围';
+
+  @override
+  String get widgetTrend7 => '近 7 日';
+
+  @override
+  String get widgetTrend30 => '近 30 日';
+
+  @override
+  String get widgetTrend90 => '近 90 日';
+
+  @override
   String get reminderNotifBody => '别忘了记录今天的收支～';
 
   @override

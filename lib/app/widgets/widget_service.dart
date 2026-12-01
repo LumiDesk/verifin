@@ -101,6 +101,8 @@ _encodePayload(VeriFinController controller) {
       'date': projection.dateKey,
       for (final entry in projection.templates.entries)
         entry.key.key: entry.value.toJson(),
+      for (final entry in projection.trendVariants.entries)
+        'trend_${entry.key}': entry.value.toJson(),
     };
   }
   // 版本号让原生侧能识别「旧版形状的快照」并退回「打开应用同步数据」，而不是把

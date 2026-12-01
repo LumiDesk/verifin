@@ -135,6 +135,12 @@ void main() {
         ),
       ),
     );
+    expect(projection.trendVariants.keys, <int>[7, 30, 90]);
+    expect(projection.trendVariants[7]!.points, hasLength(7));
+    expect(projection.trendVariants[30]!.points, hasLength(30));
+    expect(projection.trendVariants[90]!.points, hasLength(90));
+    expect(projection.trendVariants[7]!.points!.last, points.last);
+    expect(projection.trendVariants[90]!.points!.last, points.last);
   });
 
   test('预算模板走预算口径：排除「不计入预算」并给出使用率', () {
