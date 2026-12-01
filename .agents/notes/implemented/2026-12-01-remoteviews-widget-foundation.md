@@ -3,6 +3,10 @@
 **结论**：小组件渲染从 Jetpack Glance 完整迁到原生 `RemoteViews` + `AppWidgetProvider`，同时移除
 `home_widget`、Compose/Glance 依赖；配置改为强制，预览与桌面共用同一套布局。
 
+> 后续变更：模板与指标改为「模板 × 指标」、快照升 v5、配置升 v2，
+> 见 [2026-12-01-widget-metrics-and-preview.md](2026-12-01-widget-metrics-and-preview.md)。本篇其余内容
+> 记录的是当时的决策，当前事实以 `docs/dev/home-widgets.md` 与源码为准。
+
 ## 背景
 
 旧实现用 `home_widget` 的 Glance Provider。用户可见问题集中在三处：选择器预览与真实落格比例不一致、

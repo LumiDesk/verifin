@@ -9,10 +9,12 @@ const String widgetBooksKey = 'verifin.widget.books';
 const String widgetLocaleKey = 'verifin.widget.locale';
 const String widgetConfigPrefix = 'verifin.widget.config.';
 
-/// 单个桌面实例的配置：账本必选；外观、背景、不透明度与隐藏金额可选。
+/// 单个桌面实例的配置：账本必选；指标、外观、背景、不透明度与隐藏金额可选。
 ///
-/// `v` 为后续样式/指标配置预留；旧版没有该字段时按 v1 读取。配置按 Android
-/// `appWidgetId` 隔离，删除实例时由原生 Receiver 清理，不进备份。
+/// [metric] 是**模板内指标**（例如趋势的 `last7`/`week`），只存一个字符串，
+/// 含义由实例的模板解释；旧版的 `trendDays` / `budgetMetric` 在解码时映射成
+/// 等价指标。配置按 Android `appWidgetId` 隔离，删除实例时由原生 Receiver
+/// 清理，不进备份。
 class WidgetInstanceConfig {
   const WidgetInstanceConfig({
     required this.bookId,
@@ -20,12 +22,13 @@ class WidgetInstanceConfig {
     this.surface = WidgetSurfaceStyle.defaultSurface,
     this.opacity = 100,
     this.hideAmounts = false,
-    this.trendDays = WidgetTrendPeriod.days30,
-    this.budgetMetric = WidgetBudgetMetric.remaining,
     this.backgroundImage = '',
+    this.metric = '',
+    this.legacyTrendDays,
+    this.legacyBudgetMetric,
   });
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   final String bookId;
   final WidgetAppearance appearance;
@@ -36,11 +39,33 @@ class WidgetInstanceConfig {
   /// 背景不透明度百分比（0–100）。
   final int opacity;
   final bool hideAmounts;
-  final WidgetTrendPeriod trendDays;
-  final WidgetBudgetMetric budgetMetric;
 
   /// 已裁剪的实例背景图 data URL；空串表示使用 surface 纯色。
   final String backgroundImage;
+
+  /// 模板内指标 key；空串表示旧配置，由 [metricFor] 按模板回退。
+  final String metric;
+
+  /// 旧版趋势统计天数（仅解码兼容，不再写入）。
+  final int? legacyTrendDays;
+
+  /// 旧版预算口径（仅解码兼容，不再写入）。
+  final String? legacyBudgetMetric;
+
+  /// 该实例实际生效的指标：新配置优先；旧配置按模板把历史字段映射成指标。
+  String metricFor(WidgetTemplate template) {
+    if (template.supportsMetric(metric)) return metric;
+    if (template == WidgetTemplate.trend) {
+      final legacy = WidgetTrendPeriod.fromLegacyDays(legacyTrendDays);
+      if (legacy != null) return legacy.key;
+    }
+    if (template == WidgetTemplate.budget && legacyBudgetMetric != null) {
+      for (final value in WidgetBudgetMetric.values) {
+        if (value.key == legacyBudgetMetric) return value.key;
+      }
+    }
+    return template.defaultMetricKey;
+  }
 
   static WidgetInstanceConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -50,6 +75,9 @@ class WidgetInstanceConfig {
       final bookId = decoded['bookId'];
       if (bookId is! String || bookId.isEmpty) return null;
       final appearance = decoded['appearance'];
+      final metric = decoded['metric'];
+      final legacyTrendDays = decoded['trendDays'];
+      final legacyBudgetMetric = decoded['budgetMetric'];
       return WidgetInstanceConfig(
         bookId: bookId,
         appearance: appearance is String
@@ -58,11 +86,12 @@ class WidgetInstanceConfig {
         surface: WidgetSurfaceStyle.fromKey(decoded['surface'] as String?),
         opacity: ((decoded['opacity'] as int?) ?? 100).clamp(0, 100),
         hideAmounts: decoded['hideAmounts'] == true,
-        trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
-        budgetMetric: WidgetBudgetMetric.fromKey(
-          decoded['budgetMetric'] as String?,
-        ),
         backgroundImage: decoded['backgroundImage'] as String? ?? '',
+        metric: metric is String ? metric : '',
+        legacyTrendDays: legacyTrendDays is int ? legacyTrendDays : null,
+        legacyBudgetMetric: legacyBudgetMetric is String
+            ? legacyBudgetMetric
+            : null,
       );
     } on Object {
       // 共享存储可能被旧版本/手工修改成任意形状；解析失败一律当作未配置。
@@ -77,8 +106,7 @@ class WidgetInstanceConfig {
     'surface': surface.key,
     'opacity': opacity,
     'hideAmounts': hideAmounts,
-    'trendDays': trendDays.days,
-    'budgetMetric': budgetMetric.key,
+    'metric': metric,
     'backgroundImage': backgroundImage,
   });
 }
@@ -131,6 +159,10 @@ class WidgetSetupSession {
   final int widthDp;
   final int heightDp;
 
+  /// 该实例实际生效的指标（旧配置按模板回退到默认指标）。
+  String get metricKey =>
+      config?.metricFor(template) ?? template.defaultMetricKey;
+
   static Future<WidgetSetupSession> load() async {
     final widgetId = await AppWidgetBridge.widgetConfigurationId();
     if (widgetId == null || widgetId <= 0) {
@@ -161,6 +193,9 @@ class WidgetSetupSession {
   Future<void> save(WidgetInstanceConfig config) async {
     if (!books.containsKey(config.bookId)) {
       throw StateError('Invalid widget book');
+    }
+    if (!template.supportsMetric(config.metric)) {
+      throw StateError('Invalid widget metric');
     }
     final encoded = config.encode();
     if (!await AppWidgetBridge.writeWidgetConfig(widgetId, encoded)) {

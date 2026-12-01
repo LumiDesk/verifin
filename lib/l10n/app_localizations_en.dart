@@ -4219,7 +4219,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show •••• instead of amounts and hide charts';
 
   @override
-  String get widgetTrendPeriod => 'Range';
+  String get widgetStatsRange => 'Range';
+
+  @override
+  String get widgetToday => 'Today';
 
   @override
   String get widgetTrend7 => 'Last 7 days';
@@ -4231,7 +4234,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetTrend90 => 'Last 90 days';
 
   @override
-  String get widgetBudgetMetric => 'Show';
+  String get widgetDisplayMetric => 'Show';
+
+  @override
+  String get widgetNetWorth => 'Net worth';
+
+  @override
+  String get widgetTotalAssets => 'Total assets';
+
+  @override
+  String get widgetTotalLiabilities => 'Total liabilities';
 
   @override
   String get widgetBudgetRemaining => 'Remaining budget';

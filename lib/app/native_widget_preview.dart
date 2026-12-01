@@ -22,8 +22,7 @@ class NativeWidgetPreview extends StatefulWidget {
     this.surface = 'default',
     this.opacity = 100,
     this.hideAmounts = false,
-    this.trendDays = 30,
-    this.budgetMetric = 'remaining',
+    this.metric = '',
     this.backgroundImage = '',
     this.sample = false,
     required this.semanticLabel,
@@ -37,8 +36,7 @@ class NativeWidgetPreview extends StatefulWidget {
   final String surface;
   final int opacity;
   final bool hideAmounts;
-  final int trendDays;
-  final String budgetMetric;
+  final String metric;
   final String backgroundImage;
   final bool sample;
   final String semanticLabel;
@@ -69,8 +67,7 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         oldWidget.surface != widget.surface ||
         oldWidget.opacity != widget.opacity ||
         oldWidget.hideAmounts != widget.hideAmounts ||
-        oldWidget.trendDays != widget.trendDays ||
-        oldWidget.budgetMetric != widget.budgetMetric ||
+        oldWidget.metric != widget.metric ||
         oldWidget.backgroundImage != widget.backgroundImage ||
         oldWidget.sample != widget.sample) {
       _load();
@@ -90,8 +87,7 @@ class _NativeWidgetPreviewState extends State<NativeWidgetPreview> {
         surface: widget.surface,
         opacity: widget.opacity,
         hideAmounts: widget.hideAmounts,
-        trendDays: widget.trendDays,
-        budgetMetric: widget.budgetMetric,
+        metric: widget.metric,
         backgroundImage: widget.backgroundImage,
         sample: widget.sample,
       );

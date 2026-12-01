@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
@@ -222,8 +223,9 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
   int _opacity = 100;
   String _backgroundImage = '';
   bool _hideAmounts = false;
-  WidgetTrendPeriod _trendDays = WidgetTrendPeriod.days30;
-  WidgetBudgetMetric _budgetMetric = WidgetBudgetMetric.remaining;
+
+  /// 当前实例的模板内指标（如趋势的 last7/week）。模板决定它的含义。
+  String _metric = '';
   bool _loading = true, _failed = false, _saving = false;
 
   @override
@@ -261,7 +263,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
         _opacity = session.config?.opacity ?? 100;
         _backgroundImage = session.config?.backgroundImage ?? '';
         _hideAmounts = session.config?.hideAmounts ?? false;
-        _trendDays = session.config?.trendDays ?? WidgetTrendPeriod.days30;
+        _metric = session.metricKey;
         _loading = false;
       });
     } on Object catch (error) {
@@ -291,8 +293,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
           opacity: _opacity,
           hideAmounts: _hideAmounts,
           backgroundImage: _backgroundImage,
-          trendDays: _trendDays,
-          budgetMetric: _budgetMetric,
+          metric: _metric,
         ),
       );
       // 成功时由原生 finishWidgetConfiguration 关闭本页。
@@ -364,6 +365,65 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
     }
   }
 
+  /// 模板内指标行：趋势/快速记账叫「统计范围」，预算/净资产叫「显示内容」。
+  /// 选项来自模板自己的枚举，配置里仍只写一个 `metric` 字符串。
+  Widget _buildMetricRow(WidgetTemplate template, AppLocalizations l) {
+    final options = _metricOptions(template, l);
+    final title = _metricTitle(template, l);
+    final selected = options.any((option) => option.key == _metric)
+        ? _metric
+        : template.defaultMetricKey;
+    return AnchoredMenuChoice<String>(
+      values: <String>[for (final option in options) option.key],
+      selected: selected,
+      idOf: (key) => 'widget_metric_$key',
+      labelOf: (key) => options.firstWhere((option) => option.key == key).label,
+      onSelected: _saving ? (_) {} : (key) => setState(() => _metric = key),
+      semanticLabel: title,
+      builder: (context, openMenu, menuOpen) => SettingsRow(
+        key: const Key('widget_metric'),
+        icon: switch (template) {
+          WidgetTemplate.quickEntry ||
+          WidgetTemplate.trend => Icons.date_range_outlined,
+          WidgetTemplate.budget || WidgetTemplate.netWorth => Icons.tune,
+        },
+        title: title,
+        trailing: options.firstWhere((option) => option.key == selected).label,
+        trailingIcon: Icons.expand_more,
+        onTap: _saving ? null : openMenu,
+      ),
+    );
+  }
+
+  List<({String key, String label})> _metricOptions(
+    WidgetTemplate template,
+    AppLocalizations l,
+  ) => switch (template) {
+    WidgetTemplate.quickEntry => <({String key, String label})>[
+      for (final metric in WidgetQuickEntryMetric.values)
+        (key: metric.key, label: metric.label(l)),
+    ],
+    WidgetTemplate.trend => <({String key, String label})>[
+      for (final period in WidgetTrendPeriod.values)
+        (key: period.key, label: period.label(l)),
+    ],
+    WidgetTemplate.budget => <({String key, String label})>[
+      for (final metric in WidgetBudgetMetric.values)
+        (key: metric.key, label: metric.label(l)),
+    ],
+    WidgetTemplate.netWorth => <({String key, String label})>[
+      for (final metric in WidgetNetWorthMetric.values)
+        (key: metric.key, label: metric.label(l)),
+    ],
+  };
+
+  String _metricTitle(WidgetTemplate template, AppLocalizations l) =>
+      switch (template) {
+        WidgetTemplate.quickEntry || WidgetTemplate.trend => l.widgetStatsRange,
+        WidgetTemplate.budget ||
+        WidgetTemplate.netWorth => l.widgetDisplayMetric,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -406,8 +466,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
                           opacity: _opacity,
                           hideAmounts: _hideAmounts,
                           backgroundImage: _backgroundImage,
-                          trendDays: _trendDays,
-                          budgetMetric: _budgetMetric,
+                          metric: _metric,
                         ),
                         const SizedBox(height: 20),
                         VeriCard(
@@ -527,55 +586,8 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
                                     : (value) =>
                                           setState(() => _hideAmounts = value),
                               ),
-                              if (session.template ==
-                                  WidgetTemplate.budget) ...<Widget>[
-                                const Divider(height: 1),
-                                AnchoredMenuChoice<WidgetBudgetMetric>(
-                                  values: WidgetBudgetMetric.values,
-                                  selected: _budgetMetric,
-                                  idOf: (value) => 'widget_budget_${value.key}',
-                                  labelOf: (value) => value.label(l),
-                                  onSelected: _saving
-                                      ? (_) {}
-                                      : (value) => setState(
-                                          () => _budgetMetric = value,
-                                        ),
-                                  semanticLabel: l.widgetBudgetMetric,
-                                  builder: (context, openMenu, menuOpen) =>
-                                      SettingsRow(
-                                        key: const Key('widget_budget_metric'),
-                                        icon: Icons.savings_outlined,
-                                        title: l.widgetBudgetMetric,
-                                        trailing: _budgetMetric.label(l),
-                                        trailingIcon: Icons.expand_more,
-                                        onTap: _saving ? null : openMenu,
-                                      ),
-                                ),
-                              ],
-                              if (session.template ==
-                                  WidgetTemplate.trend) ...<Widget>[
-                                const Divider(height: 1),
-                                AnchoredMenuChoice<WidgetTrendPeriod>(
-                                  values: WidgetTrendPeriod.values,
-                                  selected: _trendDays,
-                                  idOf: (value) => 'widget_trend_${value.days}',
-                                  labelOf: (value) => value.label(l),
-                                  onSelected: _saving
-                                      ? (_) {}
-                                      : (value) =>
-                                            setState(() => _trendDays = value),
-                                  semanticLabel: l.widgetTrendPeriod,
-                                  builder: (context, openMenu, menuOpen) =>
-                                      SettingsRow(
-                                        key: const Key('widget_trend_period'),
-                                        icon: Icons.date_range_outlined,
-                                        title: l.widgetTrendPeriod,
-                                        trailing: _trendDays.label(l),
-                                        trailingIcon: Icons.expand_more,
-                                        onTap: _saving ? null : openMenu,
-                                      ),
-                                ),
-                              ],
+                              const Divider(height: 1),
+                              _buildMetricRow(session.template, l),
                             ],
                           ),
                         ),
@@ -644,8 +656,7 @@ class _WidgetDraftPreview extends StatelessWidget {
     required this.opacity,
     required this.hideAmounts,
     required this.backgroundImage,
-    required this.trendDays,
-    required this.budgetMetric,
+    required this.metric,
   });
 
   final WidgetTemplate template;
@@ -658,8 +669,18 @@ class _WidgetDraftPreview extends StatelessWidget {
   final int opacity;
   final bool hideAmounts;
   final String backgroundImage;
-  final WidgetTrendPeriod trendDays;
-  final WidgetBudgetMetric budgetMetric;
+  final String metric;
+
+  /// 预览面板四周的留白：卡片不再贴到示例背景的边缘。
+  static const double _panelPadding = 16;
+
+  /// 预览里卡片的最大宽度。4×2 是双列宽组件，限制到 320dp，避免一张卡片占满面板；
+  /// 2×1 稍宽、2×2 保持桌面观感。面板可用宽度不足时按可用宽度等比缩小。
+  double get _maxCardWidth => switch (template) {
+    WidgetTemplate.trend => 320,
+    WidgetTemplate.quickEntry => 200,
+    WidgetTemplate.budget || WidgetTemplate.netWorth => 180,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -667,10 +688,14 @@ class _WidgetDraftPreview extends StatelessWidget {
       builder: (context, constraints) {
         // 按实例真实落格比例缩放，而不是固定 180×180。2×2 在手机上通常是
         // 130×220dp 的高矩形，预览必须和桌面同比例才不会被误认为“大小不对”。
-        final maxWidth = template == WidgetTemplate.trend
-            ? constraints.maxWidth
-            : 180.0;
-        final width = maxWidth.floor().clamp(100, 560);
+        final available = math.max(
+          100.0,
+          constraints.maxWidth - _panelPadding * 2,
+        );
+        final width = math
+            .min(_maxCardWidth, available)
+            .round()
+            .clamp(100, 560);
         final ratio = heightDp / widthDp;
         final height = (width * ratio).round().clamp(56, 400);
         final preview = NativeWidgetPreview(
@@ -685,16 +710,16 @@ class _WidgetDraftPreview extends StatelessWidget {
           opacity: opacity,
           hideAmounts: hideAmounts,
           backgroundImage: backgroundImage,
-          trendDays: trendDays.days,
-          budgetMetric: budgetMetric.key,
+          metric: metric,
           sample: bookId.isEmpty,
           semanticLabel: AppLocalizations.of(context).widgetPreview,
         );
         return ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: SizedBox(
+            key: const Key('widget_preview_panel'),
             width: constraints.maxWidth,
-            height: height + 36,
+            height: height + _panelPadding * 2,
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -710,7 +735,11 @@ class _WidgetDraftPreview extends StatelessWidget {
                     context,
                   ).colorScheme.scrim.withValues(alpha: 0.16),
                 ),
-                Center(child: preview),
+                // 四周留白 + 居中：大卡片先被缩到 [_maxCardWidth]，再和边缘保持距离。
+                Padding(
+                  padding: const EdgeInsets.all(_panelPadding),
+                  child: Center(child: preview),
+                ),
               ],
             ),
           ),

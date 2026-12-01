@@ -30,6 +30,11 @@ void main() {
     saved.clear();
     bookReads = 0;
     var stored = config;
+    final (widthDp, heightDp) = switch (template) {
+      'trend' => (276, 220),
+      'quick_entry' => (130, 102),
+      _ => (130, 220),
+    };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(app, (call) async {
           calls.add('app:${call.method}');
@@ -41,8 +46,8 @@ void main() {
                 'widgetId': 42,
                 'template': template,
                 'provider': 'top.talyra42.verifin.NetWorthWidgetProvider',
-                'widthDp': 130,
-                'heightDp': 220,
+                'widthDp': widthDp,
+                'heightDp': heightDp,
               };
             case 'readWidgetBooks':
               bookReads += 1;
@@ -104,6 +109,8 @@ void main() {
     expect(draftPreview(tester).sample, isTrue);
     expect(draftPreview(tester).appearance, WidgetAppearance.system);
     expect(draftPreview(tester).bookId, '');
+    // 2×2 预览保持 180dp 的桌面观感，不会随内容宽整体放大。
+    expect(draftPreview(tester).width, 180);
   });
 
   testWidgets('选账本后可以保存，外观切换会同步到预览', (tester) async {
@@ -149,14 +156,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(jsonDecode(saved['${widgetConfigPrefix}42']!), <String, Object?>{
-      'v': 1,
+      'v': 2,
       'bookId': 'book-2',
       'appearance': 'dark',
       'surface': 'default',
       'opacity': 85,
       'hideAmounts': true,
-      'trendDays': 30,
-      'budgetMetric': 'remaining',
+      'metric': 'net',
       'backgroundImage': '',
     });
     expect(calls, contains('app:refreshWidgetInstance'));
@@ -180,6 +186,7 @@ void main() {
     final config =
         jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
     expect(config['surface'], 'soft');
+    expect(config['metric'], 'net');
     expect(config.containsKey('accent'), isFalse);
   });
 
@@ -196,18 +203,53 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('widget_budget_metric')));
+    await tester.tap(find.byKey(const Key('widget_metric')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('已用预算').last);
     await tester.pumpAndSettle();
-    expect(draftPreview(tester).budgetMetric, 'used');
+    expect(draftPreview(tester).metric, 'used');
 
     await tester.tap(find.byKey(const Key('widget_save')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final config =
         jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
-    expect(config['budgetMetric'], 'used');
+    expect(config['metric'], 'used');
+  });
+
+  testWidgets('快速记账组件预览宽度受模板上限约束并留出面板内边距', (tester) async {
+    mockChannels(template: 'quick_entry');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    final panel = tester.getRect(find.byKey(const Key('widget_preview_panel')));
+    final card = tester.getRect(find.byKey(const Key('widget_draft_preview')));
+    expect(card.width, 200);
+    expect(panel.width, 361);
+    expect(card.left - panel.left, greaterThanOrEqualTo(16));
+    expect(panel.right - card.right, greaterThanOrEqualTo(16));
+    expect(card.top - panel.top, greaterThanOrEqualTo(16));
+    expect(panel.bottom - card.bottom, greaterThanOrEqualTo(16));
+  });
+
+  testWidgets('4×2 预览把卡片缩到 320dp，不再占满整个预览面板', (tester) async {
+    mockChannels(template: 'trend');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(393, 852);
+    addTearDown(tester.view.reset);
+    await pumpPage(tester);
+
+    final panel = tester.getRect(find.byKey(const Key('widget_preview_panel')));
+    final card = tester.getRect(find.byKey(const Key('widget_draft_preview')));
+    // 内容宽 361：卡片缩到 320，面板四周至少留 16dp。
+    expect(panel.width, 361);
+    expect(card.width, 320);
+    expect(card.left - panel.left, greaterThanOrEqualTo(16));
+    expect(panel.right - card.right, greaterThanOrEqualTo(16));
+    expect(card.top - panel.top, greaterThanOrEqualTo(16));
+    expect(panel.bottom - card.bottom, greaterThanOrEqualTo(16));
   });
 
   testWidgets('首次添加时账本为空，重读或回到前台后自动解锁配置', (tester) async {
@@ -236,7 +278,7 @@ void main() {
     expect(bookReads, 2);
   });
 
-  testWidgets('趋势模板可选 7/30/90 天并随保存写入', (tester) async {
+  testWidgets('趋势模板可选近 7/30/90 日与本周/本月并随保存写入', (tester) async {
     mockChannels(template: 'trend');
     await pumpPage(tester);
 
@@ -249,18 +291,69 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('widget_trend_period')));
+    await tester.tap(find.byKey(const Key('widget_metric')));
     await tester.pumpAndSettle();
+    // 菜单里同时提供近期范围与自然周/月。
+    expect(find.text('近 7 日').last, findsOneWidget);
+    expect(find.text('本周').last, findsOneWidget);
+    expect(find.text('本月').last, findsOneWidget);
     await tester.tap(find.text('近 7 日').last);
     await tester.pumpAndSettle();
-    expect(draftPreview(tester).trendDays, 7);
+    expect(draftPreview(tester).metric, 'last7');
+
+    await tester.tap(find.byKey(const Key('widget_metric')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本周').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).metric, 'week');
 
     await tester.tap(find.byKey(const Key('widget_save')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final config =
         jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
-    expect(config['trendDays'], 7);
+    expect(config['metric'], 'week');
+  });
+
+  testWidgets('快速记账模板可选今日/本周/本月，选项写回 metric', (tester) async {
+    mockChannels(template: 'quick_entry');
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_metric')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本月').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).metric, 'month');
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['metric'], 'month');
+  });
+
+  testWidgets('净资产模板可选净资产/总资产/总负债', (tester) async {
+    mockChannels();
+    await pumpPage(tester);
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_metric')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('总资产').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).metric, 'assets');
   });
 
   testWidgets('360dp 下样式设置不溢出且保存按钮固定可见', (tester) async {

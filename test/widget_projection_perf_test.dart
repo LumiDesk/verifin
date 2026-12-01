@@ -69,10 +69,18 @@ void main() {
     stopwatch.stop();
 
     expect(
-      projection.templates[WidgetTemplate.trend]!.points!.length,
+      projection
+          .variants[WidgetTemplate.trend]![WidgetTrendPeriod.last30.key]!
+          .points!
+          .length,
       widgetChartDays,
     );
-    expect(projection.templates[WidgetTemplate.netWorth]!.points, isNotNull);
+    expect(
+      projection
+          .variants[WidgetTemplate.netWorth]![WidgetNetWorthMetric.net.key]!
+          .points,
+      isNotNull,
+    );
     expect(
       stopwatch.elapsedMilliseconds,
       lessThan(40),

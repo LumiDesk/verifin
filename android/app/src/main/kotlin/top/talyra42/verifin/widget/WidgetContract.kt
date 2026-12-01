@@ -10,8 +10,9 @@ import top.talyra42.verifin.R
 /**
  * 桌面小组件共享存储的键。
  *
- * 沿用旧版 home_widget 的 SharedPreferences 文件名和键名，升级后已有的组件配置与快照
- * 可以原样读取，不必等用户重新配置。文件本身仍是**设备本地**数据，不进备份。
+ * 沿用旧版 home_widget 的 SharedPreferences 文件名和键名，升级后已有的组件配置仍可读取
+ * （旧统计范围/预算口径映射成指标）；快照结构升版后需要等应用推送新快照。文件本身仍是
+ * **设备本地**数据，不进备份。
  */
 const val WIDGET_PREFS = "HomeWidgetPreferences"
 const val WIDGET_SNAPSHOTS_KEY = "verifin.widget.snapshots"
@@ -20,11 +21,11 @@ const val WIDGET_LOCALE_KEY = "verifin.widget.locale"
 const val WIDGET_CONFIG_PREFIX = "verifin.widget.config."
 
 /** 投影快照的结构版本。修改 shape 时同时提升 Dart 侧 `widgetSnapshotVersion`。 */
-const val SNAPSHOT_VERSION = 4
+const val SNAPSHOT_VERSION = 5
 
 /**
- * 四个固定模板。模板与指标仍是 1:1，桌面文案只来自原生 `strings.xml`；Dart 只负责
- * 数字和格式化后的金额。
+ * 四个固定模板。模板决定排版，指标决定数字（词表见 [WidgetMetrics]），桌面文案只来自
+ * 原生 `strings.xml`；Dart 只负责数字和格式化后的金额。
  *
  * Provider 类名是**发布契约**：Android 用组件名识别桌面实例，改名会丢失用户已添加的
  * 组件。因此这些类必须留在 `top.talyra42.verifin` 根包，不能随源码一起搬进子包。
@@ -117,22 +118,12 @@ enum class WidgetSurfaceStyle(val key: String) {
     }
 }
 
-/** 预算实例显示「剩余」还是「已用」。 */
-enum class WidgetBudgetMetric(val key: String) {
-    REMAINING("remaining"),
-    USED("used");
-
-    companion object {
-        fun fromKey(value: String?): WidgetBudgetMetric =
-            entries.firstOrNull { it.key == value } ?: REMAINING
-    }
-}
-
 /**
  * 一个桌面实例的配置。
  *
- * `v` 为后续样式、指标和尺寸配置预留；旧版 `{bookId, appearance}` 没有新字段时按默认值
- * 读取。未知字段一律忽略，避免旧代码看到新配置时整体失效。
+ * [metric] 是模板内指标（见 [WidgetMetrics]），旧配置的 `trendDays` / `budgetMetric`
+ * 在解码时保留为只读兼容字段，由 [metricFor] 按模板映射。未知字段一律忽略，避免
+ * 旧代码看到新配置时整体失效。
  */
 data class WidgetInstanceConfig(
     val bookId: String = "",
@@ -140,11 +131,25 @@ data class WidgetInstanceConfig(
     val surface: WidgetSurfaceStyle = WidgetSurfaceStyle.DEFAULT,
     val opacity: Int = 100,
     val hideAmounts: Boolean = false,
-    val trendDays: Int = 30,
-    val budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
     val backgroundImage: String = "",
+    val metric: String = "",
+    /** 旧配置的趋势统计天数；只读兼容，不再写入。 */
+    val legacyTrendDays: Int? = null,
+    /** 旧配置的预算口径；只读兼容，不再写入。 */
+    val legacyBudgetMetric: String? = null,
 ) {
     val isConfigured: Boolean get() = bookId.isNotBlank()
+
+    /** 该实例实际生效的指标：新字段优先，旧配置按模板映射历史字段。 */
+    fun metricFor(template: WidgetTemplate): String {
+        if (WidgetMetrics.supports(template, metric)) return metric
+        val legacy = when (template) {
+            WidgetTemplate.TREND -> legacyTrendDays?.let { "last$it" }
+            WidgetTemplate.BUDGET -> legacyBudgetMetric
+            else -> null
+        }
+        return WidgetMetrics.normalize(template, legacy)
+    }
 
     fun encode(): String = JSONObject()
         .put("v", CONFIG_VERSION)
@@ -153,13 +158,14 @@ data class WidgetInstanceConfig(
         .put("surface", surface.key)
         .put("opacity", opacity.coerceIn(0, 100))
         .put("hideAmounts", hideAmounts)
-        .put("trendDays", trendDays)
-        .put("budgetMetric", budgetMetric.key)
+        .put("metric", metric)
         .put("backgroundImage", backgroundImage)
         .toString()
 
     companion object {
-        const val CONFIG_VERSION = 1
+        const val CONFIG_VERSION = 2
+
+        private val legacyTrendDaysValues = setOf(7, 30, 90)
 
         fun decode(raw: String?): WidgetInstanceConfig? {
             if (raw.isNullOrBlank()) return null
@@ -173,12 +179,18 @@ data class WidgetInstanceConfig(
                     surface = WidgetSurfaceStyle.fromKey(json.optString("surface")),
                     opacity = json.optInt("opacity", 100).coerceIn(0, 100),
                     hideAmounts = json.optBoolean("hideAmounts", false),
-                    trendDays = json.optInt("trendDays", 30)
-                        .takeIf { it == 7 || it == 30 || it == 90 } ?: 30,
-                    budgetMetric = WidgetBudgetMetric.fromKey(
-                        json.optString("budgetMetric"),
-                    ),
                     backgroundImage = json.optString("backgroundImage").orEmpty(),
+                    metric = json.optString("metric").orEmpty(),
+                    legacyTrendDays = if (json.has("trendDays")) {
+                        json.optInt("trendDays", 0).takeIf { it in legacyTrendDaysValues }
+                    } else {
+                        null
+                    },
+                    legacyBudgetMetric = if (json.has("budgetMetric")) {
+                        json.optString("budgetMetric").takeIf { it.isNotBlank() }
+                    } else {
+                        null
+                    },
                 )
             } catch (error: Exception) {
                 android.util.Log.w("VeriFinWidgets", "Invalid instance configuration", error)

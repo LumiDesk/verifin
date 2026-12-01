@@ -10,21 +10,25 @@
     <string name="widget_template_trend">收支趋势</string>
     <string name="widget_template_net_worth">净资产</string>
     <!-- 选择器与系统小组件设置页的说明。 -->
-    <string name="quick_entry_widget_description">今日支出概览与快速记账入口</string>
+    <string name="quick_entry_widget_description">支出概览与快速记账入口</string>
     <string name="budget_widget_description">本期可用预算概览</string>
-    <string name="net_worth_widget_description">全部账户资产总额</string>
-    <string name="trend_widget_description">近 30 日支出趋势</string>
+    <string name="net_worth_widget_description">净资产、总资产与总负债</string>
+    <string name="trend_widget_description">可切换统计范围的支出趋势</string>
     <!-- 快速记账磁贴标签与组件内的「记一笔」按钮。 -->
     <string name="quick_entry_tile_label">快速记账</string>
     <string name="quick_entry_button">记一笔</string>
-    <!-- 组件正文的指标行（每个模板恰好一行）。 -->
+    <!-- 组件正文的指标行：每个实例按配置的 metric 显示其中一行。 -->
     <string name="widget_today_expense">今日支出</string>
+    <string name="widget_week_expense">本周支出</string>
+    <string name="widget_month_expense">本月支出</string>
     <string name="widget_budget_remaining">剩余预算</string>
     <string name="widget_budget_used">已用预算</string>
     <string name="widget_trend_period_expense">近 30 日支出</string>
     <string name="widget_trend_7d">近 7 日支出</string>
     <string name="widget_trend_90d">近 90 日支出</string>
     <string name="widget_net_worth">净资产</string>
+    <string name="widget_total_assets">总资产</string>
+    <string name="widget_total_liabilities">总负债</string>
     <!-- 组件在未配置 / 拿不到数据时显示的唯一一行（不展示任何金额）。 -->
     <string name="widget_setup_required">点击进入配置</string>
     <string name="widget_data_unavailable">打开应用同步数据</string>

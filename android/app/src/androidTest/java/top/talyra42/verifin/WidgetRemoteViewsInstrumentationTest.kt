@@ -3,10 +3,16 @@ package top.talyra42.verifin
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.util.Base64
 import android.view.View
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -20,7 +26,7 @@ import top.talyra42.verifin.widget.WIDGET_CONFIG_PREFIX
 import top.talyra42.verifin.widget.WIDGET_SNAPSHOTS_KEY
 import top.talyra42.verifin.widget.WidgetAppearance
 import top.talyra42.verifin.widget.WidgetContentState
-import top.talyra42.verifin.widget.WidgetBudgetMetric
+import top.talyra42.verifin.widget.WidgetMetrics
 import top.talyra42.verifin.widget.WidgetDisplay
 import top.talyra42.verifin.widget.WidgetInstanceConfig
 import top.talyra42.verifin.widget.WidgetSurfaceStyle
@@ -126,6 +132,66 @@ class WidgetRemoteViewsInstrumentationTest {
         }
     }
 
+    /**
+     * 实例背景图是 JPEG（无 alpha），圆角必须由「未绘制像素保持透明」产生。
+     * 这里从 WidgetViews 的最终 drawable 上取像素：四角 alpha=0、中心 alpha=255。
+     * 曾用 RGB_565 承载这张位图，四角会变成不透明纯黑。
+     */
+    @Test
+    fun backgroundImageKeepsRoundedCornersTransparent() {
+        val source = Bitmap.createBitmap(240, 120, Bitmap.Config.ARGB_8888)
+        Canvas(source).drawColor(Color.rgb(56, 110, 219))
+        val jpeg = ByteArrayOutputStream().use { output ->
+            source.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            output.toByteArray()
+        }
+        source.recycle()
+        val dataUrl =
+            "data:image/jpeg;base64," + Base64.encodeToString(jpeg, Base64.NO_WRAP)
+        val display = WidgetDisplay(
+            state = WidgetContentState.READY,
+            label = "Net worth",
+            amount = "52,300.00",
+            points = listOf(1f, 2f, 3f),
+            dark = false,
+        )
+        val density = context.resources.displayMetrics.density
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = WidgetViews.build(
+                context,
+                WidgetTemplate.NET_WORTH,
+                display,
+                WidgetSize(130, 130),
+                WidgetInstanceConfig(bookId = "book-x", backgroundImage = dataUrl),
+            ).apply(context, FrameLayout(context))
+            val w = (130 * density).toInt()
+            val h = (130 * density).toInt()
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+            )
+            view.layout(0, 0, w, h)
+            val backdrop = view.findViewById<android.widget.ImageView>(R.id.widget_backdrop)
+            val bitmap = (backdrop.drawable as BitmapDrawable).bitmap
+            assertEquals(Bitmap.Config.ARGB_8888, bitmap.config)
+            assertEquals(
+                "背景图左上角必须透明",
+                0,
+                Color.alpha(bitmap.getPixel(0, 0)),
+            )
+            assertEquals(
+                "背景图右上角必须透明",
+                0,
+                Color.alpha(bitmap.getPixel(bitmap.width - 1, 0)),
+            )
+            assertEquals(
+                "背景图中心必须不透明",
+                255,
+                Color.alpha(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)),
+            )
+        }
+    }
+
     @Test
     fun budgetRingFitsShortTwoByTwo() {
         val display = WidgetDisplay(
@@ -172,7 +238,7 @@ class WidgetRemoteViewsInstrumentationTest {
                 .putString(
                     WIDGET_SNAPSHOTS_KEY,
                     """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
-                        """"budget":{"amount":"100"}}}""",
+                        """"budget":{"remaining":{"amount":"100"}}}}""",
                 )
                 .putString(configKey, WidgetInstanceConfig(bookId = "book-x").encode())
                 .commit()
@@ -204,7 +270,8 @@ class WidgetRemoteViewsInstrumentationTest {
                 .putString(
                     WIDGET_SNAPSHOTS_KEY,
                     """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
-                        """"budget":{"amount":"70","usedAmount":"30","usage":0.3}}}""",
+                        """"budget":{"remaining":{"amount":"70","usage":0.3},""" +
+                        """"used":{"amount":"30","usage":0.3}}}}""",
                 )
                 .commit()
             val display = WidgetStorage.display(
@@ -212,7 +279,7 @@ class WidgetRemoteViewsInstrumentationTest {
                 template = WidgetTemplate.BUDGET,
                 config = WidgetInstanceConfig(
                     bookId = "book-x",
-                    budgetMetric = WidgetBudgetMetric.USED,
+                    metric = WidgetMetrics.BUDGET_USED,
                 ),
                 sample = false,
                 now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-12")!!,
@@ -240,8 +307,8 @@ class WidgetRemoteViewsInstrumentationTest {
                 .putString(
                     WIDGET_SNAPSHOTS_KEY,
                     """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
-                        """"budget":{"amount":"70","usedAmount":"30","usage":0.3},""" +
-                        """"trend":{"amount":"12","points":[1,2]}}}""",
+                        """"budget":{"remaining":{"amount":"70","usage":0.3}},""" +
+                        """"trend":{"last30":{"amount":"12","points":[1,2]}}}}""",
                 )
                 .commit()
             val budget = WidgetStorage.display(
@@ -284,15 +351,18 @@ class WidgetRemoteViewsInstrumentationTest {
                 .putString(
                     WIDGET_SNAPSHOTS_KEY,
                     """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
-                        """"trend":{"amount":"30","points":[30,30]},""" +
-                        """"trend_7":{"amount":"7","points":[7,7,7,7,7,7,7]},""" +
-                        """"trend_90":{"amount":"90","points":[90]}}}""",
+                        """"trend":{"last30":{"amount":"30","points":[30,30]},""" +
+                        """"last7":{"amount":"7","points":[7,7,7,7,7,7,7]},""" +
+                        """"last90":{"amount":"90","points":[90]}}}}""",
                 )
                 .commit()
             val display = WidgetStorage.display(
                 context = context,
                 template = WidgetTemplate.TREND,
-                config = WidgetInstanceConfig(bookId = "book-x", trendDays = 7),
+                config = WidgetInstanceConfig(
+                    bookId = "book-x",
+                    metric = WidgetMetrics.TREND_LAST7,
+                ),
                 sample = false,
                 now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-12")!!,
                 prefs = prefs,
@@ -306,6 +376,100 @@ class WidgetRemoteViewsInstrumentationTest {
                 if (previousSnapshot == null) remove(WIDGET_SNAPSHOTS_KEY) else putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
             }.commit()
         }
+    }
+
+    @Test
+    fun quickEntryMetricSelectsWeekAmountAndLabel() {
+        withSnapshot(
+            """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
+                """"quick_entry":{"today":{"amount":"1"},"week":{"amount":"7"},""" +
+                """"month":{"amount":"30"}}}}""",
+        ) { prefs ->
+            val display = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.QUICK_ENTRY,
+                config = WidgetInstanceConfig(
+                    bookId = "book-x",
+                    metric = WidgetMetrics.QUICK_ENTRY_WEEK,
+                ),
+                sample = false,
+                // 同一周内（周三看周一快照）：显示本周合计并标注截至日期。
+                now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-14")!!,
+                prefs = prefs,
+            )
+            assertEquals(WidgetContentState.READY, display.state)
+            assertEquals("7", display.amount)
+            assertTrue(display.label.startsWith(context.getString(R.string.widget_week_expense)))
+            assertTrue(display.label.contains("10-12"))
+        }
+    }
+
+    @Test
+    fun calendarPeriodSnapshotFromLastWeekFallsBackToSyncState() {
+        withSnapshot(
+            """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-05",""" +
+                """"trend":{"week":{"amount":"7","points":[1,2]}}}}""",
+        ) { prefs ->
+            val display = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.TREND,
+                config = WidgetInstanceConfig(
+                    bookId = "book-x",
+                    metric = WidgetMetrics.TREND_WEEK,
+                ),
+                sample = false,
+                now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-14")!!,
+                prefs = prefs,
+            )
+            assertEquals(WidgetContentState.NEEDS_SYNC, display.state)
+            assertEquals(
+                context.getString(R.string.widget_data_unavailable),
+                display.label,
+            )
+        }
+    }
+
+    @Test
+    fun netWorthMetricSelectsAssetsAndLabel() {
+        withSnapshot(
+            """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
+                """"net_worth":{"net":{"amount":"52","points":[52,53]},""" +
+                """"assets":{"amount":"68","points":[68,69]},""" +
+                """"liabilities":{"amount":"16","points":[16,16]}}}}""",
+        ) { prefs ->
+            val display = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.NET_WORTH,
+                config = WidgetInstanceConfig(
+                    bookId = "book-x",
+                    metric = WidgetMetrics.NET_WORTH_ASSETS,
+                ),
+                sample = false,
+                now = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse("2026-10-12")!!,
+                prefs = prefs,
+            )
+            assertEquals(WidgetContentState.READY, display.state)
+            assertEquals("68", display.amount)
+            assertEquals(context.getString(R.string.widget_total_assets), display.label)
+            assertEquals(2, display.points.size)
+        }
+    }
+
+    @Test
+    fun legacyConfigMapsTrendDaysAndBudgetMetric() {
+        val both = WidgetInstanceConfig.decode(
+            """{"bookId":"b","trendDays":90,"budgetMetric":"used"}""",
+        )!!
+        assertEquals(WidgetMetrics.TREND_LAST90, both.metricFor(WidgetTemplate.TREND))
+        assertEquals(WidgetMetrics.BUDGET_USED, both.metricFor(WidgetTemplate.BUDGET))
+        // 新字段优先；未知指标回退到各模板默认值。
+        val unknown = WidgetInstanceConfig.decode(
+            """{"bookId":"b","metric":"bogus"}""",
+        )!!
+        assertEquals(WidgetMetrics.QUICK_ENTRY_TODAY, unknown.metricFor(WidgetTemplate.QUICK_ENTRY))
+        assertEquals(WidgetMetrics.TREND_LAST30, unknown.metricFor(WidgetTemplate.TREND))
+        assertEquals(WidgetMetrics.BUDGET_REMAINING, unknown.metricFor(WidgetTemplate.BUDGET))
+        assertEquals(WidgetMetrics.NET_WORTH_NET, unknown.metricFor(WidgetTemplate.NET_WORTH))
     }
 
     @Test
@@ -406,10 +570,10 @@ class WidgetRemoteViewsInstrumentationTest {
             prefs.edit().putString(
                 WIDGET_SNAPSHOTS_KEY,
                 """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
-                    """"quick_entry":{"amount":"128"},""" +
-                    """"budget":{"amount":"3872","usage":0.37},""" +
-                    """"trend":{"amount":"1204","points":[0,12,8,20,16,28,24,36,30,42,38,50,44,58,52,66,60,74,68,82,76,90,84,98,92,106,100,114,108,122]},""" +
-                    """"net_worth":{"amount":"52300","points":[51000,51100,51200,51300,51400,51500,51600,51700,51800,51900,52000,52050,52100,52150,52200,52250,52300,52350,52400,52450,52500,52550,52600,52650,52700,52750,52800,52850,52900,52950]}}}""",
+                    """"quick_entry":{"today":{"amount":"128"}},""" +
+                    """"budget":{"remaining":{"amount":"3872","usage":0.37}},""" +
+                    """"trend":{"last30":{"amount":"1204","points":[0,12,8,20,16,28,24,36,30,42,38,50,44,58,52,66,60,74,68,82,76,90,84,98,92,106,100,114,108,122]}},""" +
+                    """"net_worth":{"net":{"amount":"52300","points":[51000,51100,51200,51300,51400,51500,51600,51700,51800,51900,52000,52050,52100,52150,52200,52250,52300,52350,52400,52450,52500,52550,52600,52650,52700,52750,52800,52850,52900,52950]}}}}""",
             ).commit()
             WidgetTemplate.entries.forEach { template ->
                 writeState(template, sizes.getValue(template), "ready")
@@ -417,6 +581,33 @@ class WidgetRemoteViewsInstrumentationTest {
         } finally {
             prefs.edit().apply {
                 if (previousConfig == null) remove(configKey) else putString(configKey, previousConfig)
+                if (previousSnapshot == null) {
+                    remove(WIDGET_SNAPSHOTS_KEY)
+                } else {
+                    putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
+                }
+            }.commit()
+        }
+    }
+
+    /** 临时写入账本列表与快照，退出时恢复；只给 display 相关用例用。 */
+    private fun withSnapshot(raw: String, block: (android.content.SharedPreferences) -> Unit) {
+        val prefs = WidgetStorage.prefs(context)
+        val previousBooks = prefs.getString(WIDGET_BOOKS_KEY, null)
+        val previousSnapshot = prefs.getString(WIDGET_SNAPSHOTS_KEY, null)
+        try {
+            prefs.edit()
+                .putString(WIDGET_BOOKS_KEY, """[{"id":"book-x","name":"X"}]""")
+                .putString(WIDGET_SNAPSHOTS_KEY, raw)
+                .commit()
+            block(prefs)
+        } finally {
+            prefs.edit().apply {
+                if (previousBooks == null) {
+                    remove(WIDGET_BOOKS_KEY)
+                } else {
+                    putString(WIDGET_BOOKS_KEY, previousBooks)
+                }
                 if (previousSnapshot == null) {
                     remove(WIDGET_SNAPSHOTS_KEY)
                 } else {

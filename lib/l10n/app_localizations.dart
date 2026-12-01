@@ -7538,11 +7538,17 @@ abstract class AppLocalizations {
   /// **'桌面用 •••• 代替金额，并隐藏图表'**
   String get widgetHideAmountsDesc;
 
-  /// No description provided for @widgetTrendPeriod.
+  /// No description provided for @widgetStatsRange.
   ///
   /// In zh, this message translates to:
   /// **'统计范围'**
-  String get widgetTrendPeriod;
+  String get widgetStatsRange;
+
+  /// No description provided for @widgetToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日'**
+  String get widgetToday;
 
   /// No description provided for @widgetTrend7.
   ///
@@ -7562,11 +7568,29 @@ abstract class AppLocalizations {
   /// **'近 90 日'**
   String get widgetTrend90;
 
-  /// No description provided for @widgetBudgetMetric.
+  /// No description provided for @widgetDisplayMetric.
   ///
   /// In zh, this message translates to:
   /// **'显示内容'**
-  String get widgetBudgetMetric;
+  String get widgetDisplayMetric;
+
+  /// No description provided for @widgetNetWorth.
+  ///
+  /// In zh, this message translates to:
+  /// **'净资产'**
+  String get widgetNetWorth;
+
+  /// No description provided for @widgetTotalAssets.
+  ///
+  /// In zh, this message translates to:
+  /// **'总资产'**
+  String get widgetTotalAssets;
+
+  /// No description provided for @widgetTotalLiabilities.
+  ///
+  /// In zh, this message translates to:
+  /// **'总负债'**
+  String get widgetTotalLiabilities;
 
   /// No description provided for @widgetBudgetRemaining.
   ///

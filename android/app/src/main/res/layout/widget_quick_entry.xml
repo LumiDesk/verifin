@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2×1 快速记账。backdrop 是独立的 ImageView，运行时按实例背景色/透明度着色；
-     内容层只负责文字和按钮，二者共用同一套布局给实际组件与 previewLayout。 -->
+     内容层只负责文字和按钮，二者共用同一套布局给实际组件与选择器/应用内预览。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_card"
     android:layout_width="match_parent"

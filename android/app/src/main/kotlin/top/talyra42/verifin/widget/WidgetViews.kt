@@ -19,8 +19,8 @@ import top.talyra42.verifin.WidgetConfigurationActivity
  * 四个模板的 RemoteViews 构建器。
  *
  * 所有数据、点击、颜色和图形都在这里落到同一个 `RemoteViews` 树；没有第二套 UI。
- * 布局的默认值同时服务 `previewLayout`，因此选择器预览和真实组件共享结构、字号和
- * 比例，只是数值是固定样例。
+ * 布局的默认值同时服务选择器 PNG 与应用内预览渲染，因此预览和真实组件共享结构、字号
+ * 和比例，只是数值是固定样例。
  */
 object WidgetViews {
     private val widgetUriScheme = "verifin"
@@ -139,16 +139,9 @@ object WidgetViews {
                             theme = theme,
                         ),
                     )
-                    views.setContentDescription(
-                        R.id.widget_chart,
-                        localized.getString(
-                            if (template == WidgetTemplate.TREND) {
-                                R.string.widget_chart_a11y
-                            } else {
-                                R.string.widget_net_worth_chart_a11y
-                            },
-                        ),
-                    )
+                    // 曲线读屏文案跟随实际指标（本周/近 30 日/总资产…），
+                    // 不再固定成「近 30 日」。
+                    views.setContentDescription(R.id.widget_chart, display.label)
                 } else {
                     views.setViewVisibility(R.id.widget_chart, android.view.View.GONE)
                 }

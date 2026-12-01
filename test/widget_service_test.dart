@@ -85,7 +85,11 @@ void main() {
     final snapshots =
         jsonDecode(saved[widgetSnapshotsKey]!) as Map<String, dynamic>;
     final book = snapshots[controller.activeBook.id] as Map<String, dynamic>;
-    expect((book['quick_entry'] as Map<String, dynamic>)['amount'], '20');
+    expect(
+      ((book['quick_entry'] as Map<String, dynamic>)['today']
+          as Map<String, dynamic>)['amount'],
+      '20',
+    );
     expect(
       calls.any((call) => call == 'app:updateWidgets'),
       isFalse,
@@ -124,21 +128,27 @@ void main() {
     final bookSnapshot = snapshots[book.id] as Map<String, dynamic>;
     expect(bookSnapshot['date'], isNotNull);
     expect(
-      (bookSnapshot['quick_entry'] as Map<String, dynamic>)['amount'],
+      ((bookSnapshot['quick_entry'] as Map<String, dynamic>)['today']
+          as Map<String, dynamic>)['amount'],
       '20',
     );
     expect(
-      (bookSnapshot['budget'] as Map<String, dynamic>).containsKey('usage'),
+      ((bookSnapshot['budget'] as Map<String, dynamic>)['remaining']
+              as Map<String, dynamic>)
+          .containsKey('usage'),
       isFalse,
       reason: '没有预算时不该给出使用率',
     );
-    for (final days in <int>[7, 30, 90]) {
-      expect(
-        bookSnapshot['trend_$days'],
-        isA<Map<String, dynamic>>(),
-        reason: '趋势快照应同时包含 $days 天变体',
-      );
-    }
+    final trend = bookSnapshot['trend'] as Map<String, dynamic>;
+    expect(
+      trend.keys,
+      containsAll(<String>['last7', 'last30', 'last90', 'week', 'month']),
+      reason: '趋势快照应同时包含近期范围与自然周/月变体',
+    );
+    expect(
+      (trend['week'] as Map<String, dynamic>)['points'],
+      isA<List<dynamic>>(),
+    );
   });
 
   test('内容没变化时第二次推送不再写共享存储', () async {
@@ -212,7 +222,8 @@ void main() {
         jsonDecode(saved[widgetSnapshotsKey]!) as Map<String, dynamic>;
     final book = snapshots[controller.activeBook.id] as Map<String, dynamic>;
     expect(
-      (book['quick_entry'] as Map<String, dynamic>)['amount'],
+      ((book['quick_entry'] as Map<String, dynamic>)['today']
+          as Map<String, dynamic>)['amount'],
       '50',
       reason: '后一次推送必须发布包含新交易的快照',
     );

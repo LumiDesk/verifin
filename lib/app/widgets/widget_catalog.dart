@@ -3,12 +3,13 @@ import '../../l10n/app_localizations.dart';
 /// 桌面小组件模板词表——**唯一来源**。
 ///
 /// [key] 是发布契约：原生共享存储、Provider 与选择器都按它对齐，
-/// 一经发布不得修改。新增模板必须同一批改完：本枚举、Kotlin 渲染分支、
-/// `res/xml/<key>_widget_info.xml`、选择器预览布局与 `docs/dev/home-widgets.md`。
+/// 一经发布不得修改。新增模板必须同一批改完：本枚举、指标枚举（Dart 与
+/// `WidgetMetrics.kt`）、Kotlin 渲染分支、`res/xml/<key>_widget_info.xml`、
+/// 选择器预览布局与 `docs/dev/home-widgets.md`。
 ///
-/// 模板与指标是 1:1 的：一个模板恰好展示一个指标、一种呈现方式，因此本项目
-/// **不存在独立的指标词表**——桌面上显示的指标文案由原生 `strings.xml` 提供，
-/// 应用内名称由 [name] 提供，两者由 `test/widget_string_parity_test.dart` 强制一致。
+/// 模板决定「怎么排版」，指标决定「展示哪个数字」：每个模板有一组可选的指标
+/// （见下方各枚举），配置里只存一个 `metric` 字符串，由模板解释。桌面上显示的
+/// 指标文案由原生 `strings.xml` 提供，应用内选项文案由各枚举的 [label] 提供。
 enum WidgetTemplate {
   quickEntry('quick_entry', 'QuickEntryWidgetProvider', 130, 102, 2),
   budget('budget', 'BudgetWidgetProvider', 130, 220, 1),
@@ -56,6 +57,36 @@ enum WidgetTemplate {
   };
 }
 
+/// 模板 × 指标的契约：默认指标、是否支持某个 key、旧配置回退。
+extension WidgetTemplateMetrics on WidgetTemplate {
+  /// 实例没有记录指标（旧配置）或记录值不适用时使用的指标。
+  String get defaultMetricKey => switch (this) {
+    WidgetTemplate.quickEntry => WidgetQuickEntryMetric.today.key,
+    WidgetTemplate.budget => WidgetBudgetMetric.remaining.key,
+    WidgetTemplate.trend => WidgetTrendPeriod.last30.key,
+    WidgetTemplate.netWorth => WidgetNetWorthMetric.net.key,
+  };
+
+  bool supportsMetric(String? key) => switch (this) {
+    WidgetTemplate.quickEntry => WidgetQuickEntryMetric.values.any(
+      (metric) => metric.key == key,
+    ),
+    WidgetTemplate.budget => WidgetBudgetMetric.values.any(
+      (metric) => metric.key == key,
+    ),
+    WidgetTemplate.trend => WidgetTrendPeriod.values.any(
+      (metric) => metric.key == key,
+    ),
+    WidgetTemplate.netWorth => WidgetNetWorthMetric.values.any(
+      (metric) => metric.key == key,
+    ),
+  };
+
+  /// 配置里记录的指标；未知、缺失或不属于该模板时回退默认值。
+  String metricKeyOrFallback(String? key) =>
+      supportsMetric(key) ? key! : defaultMetricKey;
+}
+
 /// 单个桌面实例的外观。默认 [system]（跟随系统深浅色），可在配置页覆盖。
 enum WidgetAppearance {
   system('system'),
@@ -83,10 +114,10 @@ enum WidgetAppearance {
   };
 }
 
-/// 趋势模板与净资产曲线固定的日历日窗口（以今天收尾）。
+/// 趋势/净资产曲线固定的日历日窗口（以今天收尾）。
 const int widgetChartDays = 30;
 
-/// 趋势模板支持的最大统计范围（7/30/90 天）。
+/// 趋势模板支持的最大统计范围（近 90 日）。
 const int widgetTrendMaxDays = 90;
 
 /// 实例背景材质。**只保留给旧实例兼容**：v1.23.2 起配置页不再开放这个选项，
@@ -107,27 +138,80 @@ enum WidgetSurfaceStyle {
   }
 }
 
-/// 趋势模板的统计范围。投影同时生成 7/30/90 天数据，配置只决定读哪一段。
-enum WidgetTrendPeriod {
-  days7(7),
-  days30(30),
-  days90(90);
+/// 快速记账模板的统计区间：今日 / 本周 / 本月支出。
+enum WidgetQuickEntryMetric {
+  today('today'),
+  week('week'),
+  month('month');
 
-  const WidgetTrendPeriod(this.days);
+  const WidgetQuickEntryMetric(this.key);
 
-  final int days;
+  final String key;
 
-  static WidgetTrendPeriod fromDays(int? days) {
-    for (final period in values) {
-      if (period.days == days) return period;
+  static const WidgetQuickEntryMetric fallback = today;
+
+  static WidgetQuickEntryMetric fromKey(String? key) {
+    for (final metric in values) {
+      if (metric.key == key) return metric;
     }
-    return days30;
+    return fallback;
   }
 
   String label(AppLocalizations l10n) => switch (this) {
-    WidgetTrendPeriod.days7 => l10n.widgetTrend7,
-    WidgetTrendPeriod.days30 => l10n.widgetTrend30,
-    WidgetTrendPeriod.days90 => l10n.widgetTrend90,
+    WidgetQuickEntryMetric.today => l10n.widgetToday,
+    WidgetQuickEntryMetric.week => l10n.timeWeek,
+    WidgetQuickEntryMetric.month => l10n.thisMonth,
+  };
+}
+
+/// 趋势模板的统计范围：近 7/30/90 日，以及自然的本周、本月。
+///
+/// 本周从周一开始、本月从 1 号开始，曲线只画已经过去的日子（不补未来的 0 点）。
+enum WidgetTrendPeriod {
+  last7('last7'),
+  last30('last30'),
+  last90('last90'),
+  week('week'),
+  month('month');
+
+  const WidgetTrendPeriod(this.key);
+
+  final String key;
+
+  static const WidgetTrendPeriod fallback = last30;
+
+  static WidgetTrendPeriod fromKey(String? key) {
+    for (final period in values) {
+      if (period.key == key) return period;
+    }
+    return fallback;
+  }
+
+  /// 旧配置只存「近 N 日」的天数；用于解码旧实例。
+  int? get legacyDays => switch (this) {
+    WidgetTrendPeriod.last7 => 7,
+    WidgetTrendPeriod.last30 => 30,
+    WidgetTrendPeriod.last90 => 90,
+    WidgetTrendPeriod.week || WidgetTrendPeriod.month => null,
+  };
+
+  static WidgetTrendPeriod? fromLegacyDays(int? days) {
+    for (final period in values) {
+      if (period.legacyDays == days) return period;
+    }
+    return null;
+  }
+
+  /// 自然周/自然月：跨期后旧快照不能冒充本期数据。
+  bool get isCalendarPeriod =>
+      this == WidgetTrendPeriod.week || this == WidgetTrendPeriod.month;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetTrendPeriod.last7 => l10n.widgetTrend7,
+    WidgetTrendPeriod.last30 => l10n.widgetTrend30,
+    WidgetTrendPeriod.last90 => l10n.widgetTrend90,
+    WidgetTrendPeriod.week => l10n.timeWeek,
+    WidgetTrendPeriod.month => l10n.thisMonth,
   };
 }
 
@@ -150,5 +234,31 @@ enum WidgetBudgetMetric {
   String label(AppLocalizations l10n) => switch (this) {
     WidgetBudgetMetric.remaining => l10n.widgetBudgetRemaining,
     WidgetBudgetMetric.used => l10n.widgetBudgetUsed,
+  };
+}
+
+/// 净资产模板的显示口径：净资产 / 总资产 / 总负债（本位币，缺汇率时不给部分和）。
+enum WidgetNetWorthMetric {
+  net('net'),
+  assets('assets'),
+  liabilities('liabilities');
+
+  const WidgetNetWorthMetric(this.key);
+
+  final String key;
+
+  static const WidgetNetWorthMetric fallback = net;
+
+  static WidgetNetWorthMetric fromKey(String? key) {
+    for (final metric in values) {
+      if (metric.key == key) return metric;
+    }
+    return fallback;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetNetWorthMetric.net => l10n.widgetNetWorth,
+    WidgetNetWorthMetric.assets => l10n.widgetTotalAssets,
+    WidgetNetWorthMetric.liabilities => l10n.widgetTotalLiabilities,
   };
 }
