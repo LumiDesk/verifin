@@ -151,6 +151,7 @@ class AppWidgetBridge {
   /// 请求原生用真实 RemoteViews 渲染一张预览图。
   ///
   /// [widgetId] 大于 0 时原生按实例真实 options 取尺寸；否则使用 width/height。
+  /// [metric] 为空时由原生按模板取默认指标，配置页草稿传入当前选择。
   static Future<Uint8List?> renderPreview({
     required String template,
     required int widthDp,

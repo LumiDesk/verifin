@@ -3,8 +3,9 @@ import '../../l10n/app_localizations.dart';
 /// 桌面小组件模板词表——**唯一来源**。
 ///
 /// [key] 是发布契约：原生共享存储、Provider 与选择器都按它对齐，
-/// 一经发布不得修改。新增模板必须同一批改完：本枚举、Kotlin 渲染分支、
-/// `res/xml/<key>_widget_info.xml`、选择器预览布局与 `docs/dev/home-widgets.md`。
+/// 一经发布不得修改。新增模板必须同一批改完：本枚举、指标枚举（Dart 与
+/// `WidgetMetrics.kt`）、Kotlin 渲染分支、`res/xml/<key>_widget_info.xml`、
+/// 选择器预览布局与 `docs/dev/home-widgets.md`。
 ///
 /// 模板决定「怎么排版」，指标决定「展示哪个数字」：每个模板有一组可选的指标
 /// （见下方各枚举），配置里只存一个 `metric` 字符串，由模板解释。桌面上显示的

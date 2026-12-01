@@ -48,7 +48,8 @@ Dart 侧只负责“取数、格式化、算投影、决定何时发布”，原
   - `WidgetContract.kt`：模板/外观/配置/展示模型与共享键；`SNAPSHOT_VERSION`。
   - `WidgetMetrics.kt`：指标 key、模板默认值与自然周/月判定。
   - `WidgetStorage.kt`：SharedPreferences 读写、三态解析、旧配置兼容、样例数据；沿用旧
-    `HomeWidgetPreferences` 文件名和键名，升级后已有实例配置与快照可直接读取。
+    `HomeWidgetPreferences` 文件名和键名，升级后已有实例配置仍可读取（旧统计范围映射成指标），
+    旧快照需等应用推送 v5 后恢复。
   - `WidgetTheme.kt`：浅/深色令牌、尺寸、旧实例背板材质与实例不透明度；强调色固定品牌蓝。
   - `WidgetGraphics.kt`：按实际像素尺寸绘制预算环、迷你曲线与圆角背景图。
   - `WidgetViews.kt`：四个模板的 RemoteViews 构建、点击 PendingIntent、文本/图形绑定。

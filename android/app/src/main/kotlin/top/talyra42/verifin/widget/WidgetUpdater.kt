@@ -75,11 +75,12 @@ object WidgetUpdater {
 }
 
 /**
- * 每天本地午夜刷新一次，让「今日支出」归零并把组件从昨天的快照里拉出来。
+ * 每天本地午夜刷新一次，让「今日支出」归零、把组件从昨天的快照里拉出来，并让本周/本月
+ * 指标在跨周/跨月时进入同步态。
  *
  * 不要求精确闹钟权限：widget 不需要准点，`setAndAllowWhileIdle` 在 Doze 下会被延迟，
- * 但今日支出在每次渲染时也会按快照日期兜底归零。开机/应用更新后由
- * [WidgetUpdateReceiver] 重新安排。
+ * 但今日支出在每次渲染时也会按快照日期兜底归零，周/月由渲染层按快照日期判断是否跨期。
+ * 开机/应用更新后由 [WidgetUpdateReceiver] 重新安排。
  */
 object WidgetScheduler {
     const val ACTION_UPDATE_ALL = "top.talyra42.verifin.action.WIDGET_UPDATE_ALL"

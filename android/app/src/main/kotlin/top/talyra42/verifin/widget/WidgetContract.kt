@@ -10,8 +10,9 @@ import top.talyra42.verifin.R
 /**
  * 桌面小组件共享存储的键。
  *
- * 沿用旧版 home_widget 的 SharedPreferences 文件名和键名，升级后已有的组件配置与快照
- * 可以原样读取，不必等用户重新配置。文件本身仍是**设备本地**数据，不进备份。
+ * 沿用旧版 home_widget 的 SharedPreferences 文件名和键名，升级后已有的组件配置仍可读取
+ * （旧统计范围/预算口径映射成指标）；快照结构升版后需要等应用推送新快照。文件本身仍是
+ * **设备本地**数据，不进备份。
  */
 const val WIDGET_PREFS = "HomeWidgetPreferences"
 const val WIDGET_SNAPSHOTS_KEY = "verifin.widget.snapshots"
@@ -23,8 +24,8 @@ const val WIDGET_CONFIG_PREFIX = "verifin.widget.config."
 const val SNAPSHOT_VERSION = 5
 
 /**
- * 四个固定模板。模板与指标仍是 1:1，桌面文案只来自原生 `strings.xml`；Dart 只负责
- * 数字和格式化后的金额。
+ * 四个固定模板。模板决定排版，指标决定数字（词表见 [WidgetMetrics]），桌面文案只来自
+ * 原生 `strings.xml`；Dart 只负责数字和格式化后的金额。
  *
  * Provider 类名是**发布契约**：Android 用组件名识别桌面实例，改名会丢失用户已添加的
  * 组件。因此这些类必须留在 `top.talyra42.verifin` 根包，不能随源码一起搬进子包。

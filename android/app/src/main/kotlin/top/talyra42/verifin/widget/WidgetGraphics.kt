@@ -16,11 +16,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * 组件的两个图形叶子：预算环和迷你曲线。
+ * 组件用到的位图：预算环、迷你曲线与实例背景图。
  *
- * Glance 时代每次 render 固定画 720×240 / 192×192；现在按实际落格尺寸画，既减少
- * 位图内存（Android 17 对 RemoteViews 有 `6 * width * height` 上限），也避免宽组件
- * 上的线条被拉粗/拉细。
+ * 按实际落格尺寸绘制，既减少位图内存（Android 17 对 RemoteViews 有
+ * `6 * width * height` 上限），也避免宽组件上的线条被拉粗/拉细。背景图的圆角依赖
+ * 未绘制像素保持透明，必须用 `ARGB_8888`。
  */
 object WidgetGraphics {
     fun ring(usage: Float, sizePx: Int, theme: WidgetTheme): Bitmap {

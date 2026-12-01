@@ -15,7 +15,8 @@ import top.talyra42.verifin.MainActivity
  * 负责：共享状态读写、从 Dart 触发全量刷新、预览渲染、配置会话的 id/尺寸/真实 RemoteViews、
  * 以及配置完成时给 launcher 的 `RESULT_OK`。**不构造 Flutter Controller、不读账本库**。
  *
- * 与旧 `home_widget` 的通道方法保持同名/同语义，Dart 侧只换调用入口，不复制业务逻辑。
+ * 共享状态/刷新方法沿用旧 `home_widget` 的通道名与语义；预览与配置会话是本项目新增的
+ * 方法。Dart 侧只做参数编码，不复制存储/布局逻辑。
  */
 class WidgetBridge(
     private val context: Context,
