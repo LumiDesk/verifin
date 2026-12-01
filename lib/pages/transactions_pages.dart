@@ -15,7 +15,7 @@ import '../app/feedback.dart';
 import '../app/haptics.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
-import '../app/series_math.dart';
+import '../app/transaction_period.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
@@ -24,40 +24,10 @@ import 'entry_detail_page.dart';
 import 'pending_refunds_page.dart';
 import 'sheets.dart';
 import 'transaction_detail_page.dart';
+import 'transaction_filter_widgets.dart';
 
 export 'transaction_detail_page.dart';
-
-enum TransactionTimeFilter {
-  all,
-  year,
-  quarter,
-  month,
-  week,
-  last12Months,
-  last30Days,
-  last6Weeks;
-
-  String label(AppLocalizations l10n) {
-    switch (this) {
-      case TransactionTimeFilter.all:
-        return l10n.timeAll;
-      case TransactionTimeFilter.year:
-        return l10n.timeYear;
-      case TransactionTimeFilter.quarter:
-        return l10n.timeQuarter;
-      case TransactionTimeFilter.month:
-        return l10n.thisMonth;
-      case TransactionTimeFilter.week:
-        return l10n.timeWeek;
-      case TransactionTimeFilter.last12Months:
-        return l10n.timeLast12Months;
-      case TransactionTimeFilter.last30Days:
-        return l10n.timeLast30Days;
-      case TransactionTimeFilter.last6Weeks:
-        return l10n.timeLast6Weeks;
-    }
-  }
-}
+export '../app/transaction_period.dart';
 
 enum TransactionSortOrder {
   dateDesc,
@@ -510,12 +480,30 @@ class _TransactionsPageState extends State<TransactionsPage> {
                           Row(
                             children: <Widget>[
                               _buildTimeFilterAnchor(
-                                builder: (openMenu) => _TransactionFilterBar(
-                                  label: _periodLabel(),
+                                builder: (openMenu) => TransactionPeriodBar(
+                                  label: transactionPeriodLabel(
+                                    _timeFilter,
+                                    _periodAnchor,
+                                    AppLocalizations.of(context),
+                                  ),
                                   showNavigation:
                                       _timeFilter != TransactionTimeFilter.all,
-                                  onPrevious: () => _movePeriod(-1),
-                                  onNext: () => _movePeriod(1),
+                                  onPrevious: () => setState(() {
+                                    _periodAnchor =
+                                        shiftTransactionPeriodAnchor(
+                                          _timeFilter,
+                                          _periodAnchor,
+                                          -1,
+                                        );
+                                  }),
+                                  onNext: () => setState(() {
+                                    _periodAnchor =
+                                        shiftTransactionPeriodAnchor(
+                                          _timeFilter,
+                                          _periodAnchor,
+                                          1,
+                                        );
+                                  }),
                                   onTap: openMenu,
                                 ),
                               ),
@@ -742,7 +730,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           .where((entry) => DateUtils.isSameDay(entry.occurredAt, _visibleDate))
           .toList();
     } else {
-      final period = _activePeriod();
+      final period = transactionPeriodWindow(_timeFilter, _periodAnchor);
       if (period == null) {
         filtered = scopedEntries;
       } else {
@@ -1239,155 +1227,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
       );
       _exitSelection();
     }
-  }
-
-  DateWindow? _activePeriod() {
-    final anchor = dateOnly(_periodAnchor);
-    switch (_timeFilter) {
-      case TransactionTimeFilter.all:
-        return null;
-      case TransactionTimeFilter.year:
-        return DateWindow(
-          start: DateTime(anchor.year),
-          end: DateTime(anchor.year, 12, 31),
-        );
-      case TransactionTimeFilter.quarter:
-        final quarter = ((anchor.month - 1) ~/ 3) + 1;
-        final startMonth = (quarter - 1) * 3 + 1;
-        return DateWindow(
-          start: DateTime(anchor.year, startMonth),
-          end: DateTime(anchor.year, startMonth + 3, 0),
-        );
-      case TransactionTimeFilter.month:
-        return DateWindow(
-          start: DateTime(anchor.year, anchor.month),
-          end: DateTime(anchor.year, anchor.month + 1, 0),
-        );
-      case TransactionTimeFilter.week:
-        final start = addCalendarDays(anchor, -(anchor.weekday - 1));
-        return DateWindow(start: start, end: addCalendarDays(start, 6));
-      case TransactionTimeFilter.last12Months:
-        return DateWindow(
-          start: DateTime(anchor.year, anchor.month - 11),
-          end: DateTime(anchor.year, anchor.month + 1, 0),
-        );
-      case TransactionTimeFilter.last30Days:
-        return DateWindow(start: addCalendarDays(anchor, -29), end: anchor);
-      case TransactionTimeFilter.last6Weeks:
-        final weekEnd = addCalendarDays(anchor, 7 - anchor.weekday);
-        return DateWindow(start: addCalendarDays(weekEnd, -41), end: weekEnd);
-    }
-  }
-
-  String _periodLabel() {
-    final now = DateTime.now();
-    final period = _activePeriod();
-    if (period == null) {
-      return _timeFilter.label(AppLocalizations.of(context));
-    }
-    final anchor = _periodAnchor;
-    switch (_timeFilter) {
-      case TransactionTimeFilter.all:
-        return _timeFilter.label(AppLocalizations.of(context));
-      case TransactionTimeFilter.year:
-        return anchor.year == now.year
-            ? AppLocalizations.of(context).timeYear
-            : AppLocalizations.of(context).yearLabel(anchor.year);
-      case TransactionTimeFilter.quarter:
-        final quarter = ((anchor.month - 1) ~/ 3) + 1;
-        return anchor.year == now.year
-            ? AppLocalizations.of(context).quarterLabel(quarter)
-            : '${twoDigitYear(anchor.year)}.Q$quarter';
-      case TransactionTimeFilter.month:
-        return anchor.year == now.year
-            ? AppLocalizations.of(context).monthNumber(anchor.month)
-            : '${twoDigitYear(anchor.year)}.${anchor.month.toString().padLeft(2, '0')}';
-      case TransactionTimeFilter.week:
-        final week = isoWeekNumber(anchor);
-        final year = isoWeekYear(anchor);
-        return year == now.year
-            ? AppLocalizations.of(context).weekNumber(week)
-            : AppLocalizations.of(context).yearWeek(year, week);
-      case TransactionTimeFilter.last12Months:
-      case TransactionTimeFilter.last30Days:
-        return '${AppLocalizations.of(context).dateMonthDay(period.start)}-${AppLocalizations.of(context).dateMonthDay(period.end)}';
-      case TransactionTimeFilter.last6Weeks:
-        return '${twoDigitYear(isoWeekYear(period.start))}.${isoWeekNumber(period.start).toString().padLeft(2, '0')}-${twoDigitYear(isoWeekYear(period.end))}.${isoWeekNumber(period.end).toString().padLeft(2, '0')}';
-    }
-  }
-
-  void _movePeriod(int direction) {
-    setState(() {
-      switch (_timeFilter) {
-        case TransactionTimeFilter.all:
-          break;
-        case TransactionTimeFilter.year:
-          _periodAnchor = DateTime(
-            _periodAnchor.year + direction,
-            _periodAnchor.month,
-          );
-        case TransactionTimeFilter.quarter:
-          _periodAnchor = DateTime(
-            _periodAnchor.year,
-            _periodAnchor.month + direction * 3,
-          );
-        case TransactionTimeFilter.month:
-          _periodAnchor = DateTime(
-            _periodAnchor.year,
-            _periodAnchor.month + direction,
-          );
-        case TransactionTimeFilter.week:
-          _periodAnchor = addCalendarDays(_periodAnchor, direction * 7);
-        case TransactionTimeFilter.last12Months:
-          _periodAnchor = DateTime(
-            _periodAnchor.year,
-            _periodAnchor.month + direction * 12,
-          );
-        case TransactionTimeFilter.last30Days:
-          _periodAnchor = addCalendarDays(_periodAnchor, direction * 30);
-        case TransactionTimeFilter.last6Weeks:
-          _periodAnchor = addCalendarDays(_periodAnchor, direction * 42);
-      }
-    });
-  }
-}
-
-class _TransactionFilterBar extends StatelessWidget {
-  const _TransactionFilterBar({
-    required this.label,
-    required this.showNavigation,
-    required this.onPrevious,
-    required this.onNext,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool showNavigation;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!showNavigation) {
-      return FilterPill(label: label, onTap: onTap);
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        IconButton(
-          tooltip: AppLocalizations.of(context).prevRange,
-          onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left, size: 18),
-        ),
-        FilterPill(label: label, onTap: onTap),
-        IconButton(
-          tooltip: AppLocalizations.of(context).nextRange,
-          onPressed: onNext,
-          icon: const Icon(Icons.chevron_right, size: 18),
-        ),
-      ],
-    );
   }
 }
 
