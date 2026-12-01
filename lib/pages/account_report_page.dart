@@ -686,7 +686,13 @@ class _AccountReportPageState extends State<AccountReportPage> {
       monthly: monthlyBalance,
     );
     final elapsedDays = elapsedDaysInWindow(window, now: today);
-    final dailyAverage = elapsedDays > 0 && summary.expense > 0
+    // 期间内若已有晚于今天的交易，分子包含尚未发生的支出，除以已过天数会
+    // 得到一个虚高的「日均」；这种情况直接不显示，而不是给用户一个错数。
+    final hasFutureFlow = flowEntries.any(
+      (entry) => dateOnly(entry.occurredAt).isAfter(today),
+    );
+    final dailyAverage =
+        elapsedDays > 0 && summary.expense > 0 && !hasFutureFlow
         ? proratedMinorUnits(summary.expense, 1, elapsedDays)
         : null;
     int? largestExpense;
