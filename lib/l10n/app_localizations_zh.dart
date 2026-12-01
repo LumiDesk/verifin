@@ -4132,6 +4132,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetTrend90 => '近 90 日';
 
   @override
+  String get widgetBudgetMetric => '显示内容';
+
+  @override
+  String get widgetBudgetRemaining => '剩余预算';
+
+  @override
+  String get widgetBudgetUsed => '已用预算';
+
+  @override
   String get reminderNotifBody => '别忘了记录今天的收支～';
 
   @override

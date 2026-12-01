@@ -128,6 +128,7 @@ void main() {
       accent: WidgetAccent.mint,
       hideAmounts: true,
       trendDays: WidgetTrendPeriod.days7,
+      budgetMetric: WidgetBudgetMetric.used,
     );
     final decoded = WidgetInstanceConfig.decode(config.encode())!;
     expect(decoded.surface, WidgetSurfaceStyle.soft);
@@ -135,6 +136,7 @@ void main() {
     expect(decoded.accent, WidgetAccent.mint);
     expect(decoded.hideAmounts, isTrue);
     expect(decoded.trendDays, WidgetTrendPeriod.days7);
+    expect(decoded.budgetMetric, WidgetBudgetMetric.used);
 
     final legacy = WidgetInstanceConfig.decode('{"bookId":"book-1"}')!;
     expect(legacy.surface, WidgetSurfaceStyle.defaultSurface);
@@ -142,6 +144,7 @@ void main() {
     expect(legacy.accent, WidgetAccent.royal);
     expect(legacy.hideAmounts, isFalse);
     expect(legacy.trendDays, WidgetTrendPeriod.days30);
+    expect(legacy.budgetMetric, WidgetBudgetMetric.remaining);
   });
 
   test('配置编码可往返，损坏或缺失账本一律视为未配置', () {

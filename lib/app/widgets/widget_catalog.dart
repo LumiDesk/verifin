@@ -180,3 +180,25 @@ enum WidgetTrendPeriod {
     WidgetTrendPeriod.days90 => l10n.widgetTrend90,
   };
 }
+
+/// 预算模板显示「剩余」还是「已用」。两者共用同一使用率和预算口径。
+enum WidgetBudgetMetric {
+  remaining('remaining'),
+  used('used');
+
+  const WidgetBudgetMetric(this.key);
+
+  final String key;
+
+  static WidgetBudgetMetric fromKey(String? key) {
+    for (final metric in values) {
+      if (metric.key == key) return metric;
+    }
+    return remaining;
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+    WidgetBudgetMetric.remaining => l10n.widgetBudgetRemaining,
+    WidgetBudgetMetric.used => l10n.widgetBudgetUsed,
+  };
+}

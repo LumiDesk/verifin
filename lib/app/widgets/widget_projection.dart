@@ -35,12 +35,16 @@ class WidgetBookSnapshot {
 class WidgetTemplateProjection {
   const WidgetTemplateProjection({
     required this.amount,
+    this.usedAmount,
     this.usage,
     this.points,
   });
 
   /// 已按该账本口径格式化的金额；无法计算时是缺失占位符（`—`）。
   final String amount;
+
+  /// 预算已用金额；仅 budget 模板有预算时存在。
+  final String? usedAmount;
 
   /// 预算使用率（`0`–`1`），仅 `budget` 模板。
   final double? usage;
@@ -50,6 +54,7 @@ class WidgetTemplateProjection {
 
   Map<String, Object?> toJson() => <String, Object?>{
     'amount': amount,
+    if (usedAmount != null) 'usedAmount': usedAmount,
     if (usage != null) 'usage': usage,
     if (points != null) 'points': points,
   };
@@ -76,7 +81,7 @@ class WidgetBookProjection {
 const String widgetMissingAmount = '—';
 
 /// 投影快照的结构版本；与原生 `widgetSnapshotVersion` 必须成对修改。
-const int widgetSnapshotVersion = 3;
+const int widgetSnapshotVersion = 4;
 
 String widgetDateKey(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-'
@@ -187,6 +192,7 @@ WidgetBookProjection buildWidgetBookProjection({
         amount: hasBudget
             ? format(snapshot.budget - budgetSpent)
             : widgetMissingAmount,
+        usedAmount: hasBudget ? format(budgetSpent) : null,
         usage: hasBudget ? budgetSpent / snapshot.budget : null,
       ),
       WidgetTemplate.trend: trend30,

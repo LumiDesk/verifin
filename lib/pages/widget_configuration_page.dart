@@ -216,6 +216,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
   WidgetAccent _accent = WidgetAccent.royal;
   bool _hideAmounts = false;
   WidgetTrendPeriod _trendDays = WidgetTrendPeriod.days30;
+  WidgetBudgetMetric _budgetMetric = WidgetBudgetMetric.remaining;
   bool _loading = true, _failed = false, _saving = false;
 
   @override
@@ -267,6 +268,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
           accent: _accent,
           hideAmounts: _hideAmounts,
           trendDays: _trendDays,
+          budgetMetric: _budgetMetric,
         ),
       );
       // 成功时由原生 finishWidgetConfiguration 关闭本页。
@@ -347,6 +349,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
                           accent: _accent,
                           hideAmounts: _hideAmounts,
                           trendDays: _trendDays,
+                          budgetMetric: _budgetMetric,
                         ),
                         const SizedBox(height: 20),
                         VeriCard(
@@ -474,6 +477,31 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage> {
                                           setState(() => _hideAmounts = value),
                               ),
                               if (session.template ==
+                                  WidgetTemplate.budget) ...<Widget>[
+                                const Divider(height: 1),
+                                AnchoredMenuChoice<WidgetBudgetMetric>(
+                                  values: WidgetBudgetMetric.values,
+                                  selected: _budgetMetric,
+                                  idOf: (value) => 'widget_budget_${value.key}',
+                                  labelOf: (value) => value.label(l),
+                                  onSelected: _saving
+                                      ? (_) {}
+                                      : (value) => setState(
+                                          () => _budgetMetric = value,
+                                        ),
+                                  semanticLabel: l.widgetBudgetMetric,
+                                  builder: (context, openMenu, menuOpen) =>
+                                      SettingsRow(
+                                        key: const Key('widget_budget_metric'),
+                                        icon: Icons.savings_outlined,
+                                        title: l.widgetBudgetMetric,
+                                        trailing: _budgetMetric.label(l),
+                                        trailingIcon: Icons.expand_more,
+                                        onTap: _saving ? null : openMenu,
+                                      ),
+                                ),
+                              ],
+                              if (session.template ==
                                   WidgetTemplate.trend) ...<Widget>[
                                 const Divider(height: 1),
                                 AnchoredMenuChoice<WidgetTrendPeriod>(
@@ -566,6 +594,7 @@ class _WidgetDraftPreview extends StatelessWidget {
     required this.accent,
     required this.hideAmounts,
     required this.trendDays,
+    required this.budgetMetric,
   });
 
   final WidgetTemplate template;
@@ -579,6 +608,7 @@ class _WidgetDraftPreview extends StatelessWidget {
   final WidgetAccent accent;
   final bool hideAmounts;
   final WidgetTrendPeriod trendDays;
+  final WidgetBudgetMetric budgetMetric;
 
   @override
   Widget build(BuildContext context) {
@@ -606,6 +636,7 @@ class _WidgetDraftPreview extends StatelessWidget {
             accent: accent.key,
             hideAmounts: hideAmounts,
             trendDays: trendDays.days,
+            budgetMetric: budgetMetric.key,
             sample: bookId.isEmpty,
             semanticLabel: AppLocalizations.of(context).widgetPreview,
           ),

@@ -20,7 +20,7 @@ const val WIDGET_LOCALE_KEY = "verifin.widget.locale"
 const val WIDGET_CONFIG_PREFIX = "verifin.widget.config."
 
 /** 投影快照的结构版本。修改 shape 时同时提升 Dart 侧 `widgetSnapshotVersion`。 */
-const val SNAPSHOT_VERSION = 3
+const val SNAPSHOT_VERSION = 4
 
 /**
  * 四个固定模板。模板与指标仍是 1:1，桌面文案只来自原生 `strings.xml`；Dart 只负责
@@ -150,6 +150,17 @@ enum class WidgetAccent(val key: String) {
  * `v` 为后续样式、指标和尺寸配置预留；旧版 `{bookId, appearance}` 没有新字段时按默认值
  * 读取。未知字段一律忽略，避免旧代码看到新配置时整体失效。
  */
+/** 预算实例显示「剩余」还是「已用」。 */
+enum class WidgetBudgetMetric(val key: String) {
+    REMAINING("remaining"),
+    USED("used");
+
+    companion object {
+        fun fromKey(value: String?): WidgetBudgetMetric =
+            entries.firstOrNull { it.key == value } ?: REMAINING
+    }
+}
+
 data class WidgetInstanceConfig(
     val bookId: String = "",
     val appearance: WidgetAppearance = WidgetAppearance.SYSTEM,
@@ -158,6 +169,7 @@ data class WidgetInstanceConfig(
     val accent: WidgetAccent = WidgetAccent.ROYAL,
     val hideAmounts: Boolean = false,
     val trendDays: Int = 30,
+    val budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
 ) {
     val isConfigured: Boolean get() = bookId.isNotBlank()
 
@@ -170,6 +182,7 @@ data class WidgetInstanceConfig(
         .put("accent", accent.key)
         .put("hideAmounts", hideAmounts)
         .put("trendDays", trendDays)
+        .put("budgetMetric", budgetMetric.key)
         .toString()
 
     companion object {
@@ -190,6 +203,9 @@ data class WidgetInstanceConfig(
                     hideAmounts = json.optBoolean("hideAmounts", false),
                     trendDays = json.optInt("trendDays", 30)
                         .takeIf { it == 7 || it == 30 || it == 90 } ?: 30,
+                    budgetMetric = WidgetBudgetMetric.fromKey(
+                        json.optString("budgetMetric"),
+                    ),
                 )
             } catch (error: Exception) {
                 android.util.Log.w("VeriFinWidgets", "Invalid instance configuration", error)

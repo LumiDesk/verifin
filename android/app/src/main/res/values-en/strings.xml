@@ -18,6 +18,7 @@
     <!-- Metric line rendered by each template. -->
     <string name="widget_today_expense">Spent today</string>
     <string name="widget_budget_remaining">Budget remaining</string>
+    <string name="widget_budget_used">Budget used</string>
     <string name="widget_trend_period_expense">Last 30 days</string>
     <string name="widget_trend_7d">Last 7 days</string>
     <string name="widget_trend_90d">Last 90 days</string>

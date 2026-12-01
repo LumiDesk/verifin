@@ -4249,6 +4249,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetTrend90 => 'Last 90 days';
 
   @override
+  String get widgetBudgetMetric => 'Show';
+
+  @override
+  String get widgetBudgetRemaining => 'Remaining budget';
+
+  @override
+  String get widgetBudgetUsed => 'Budget used';
+
+  @override
   String get reminderNotifBody => 'Don\'t forget to record today\'s spending!';
 
   @override

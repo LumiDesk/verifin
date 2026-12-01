@@ -156,9 +156,37 @@ void main() {
       'accent': 'mint',
       'hideAmounts': true,
       'trendDays': 30,
+      'budgetMetric': 'remaining',
     });
     expect(calls, contains('app:refreshWidgetInstance'));
     expect(calls, contains('app:finishWidgetConfiguration'));
+  });
+
+  testWidgets('预算模板可选剩余/已用并同步预览', (tester) async {
+    mockChannels(template: 'budget');
+    await pumpPage(tester);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_book')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('旅行').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('widget_budget_metric')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已用预算').last);
+    await tester.pumpAndSettle();
+    expect(draftPreview(tester).budgetMetric, 'used');
+
+    await tester.tap(find.byKey(const Key('widget_save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final config =
+        jsonDecode(saved['${widgetConfigPrefix}42']!) as Map<String, Object?>;
+    expect(config['budgetMetric'], 'used');
   });
 
   testWidgets('趋势模板可选 7/30/90 天并随保存写入', (tester) async {

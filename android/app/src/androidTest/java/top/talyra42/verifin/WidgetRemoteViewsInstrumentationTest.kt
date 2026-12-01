@@ -20,6 +20,7 @@ import top.talyra42.verifin.widget.WIDGET_SNAPSHOTS_KEY
 import top.talyra42.verifin.widget.WidgetAppearance
 import top.talyra42.verifin.widget.WidgetContentState
 import top.talyra42.verifin.widget.WidgetAccent
+import top.talyra42.verifin.widget.WidgetBudgetMetric
 import top.talyra42.verifin.widget.WidgetDisplay
 import top.talyra42.verifin.widget.WidgetInstanceConfig
 import top.talyra42.verifin.widget.WidgetOpacity
@@ -190,6 +191,40 @@ class WidgetRemoteViewsInstrumentationTest {
                 if (previousBooks == null) remove(WIDGET_BOOKS_KEY) else putString(WIDGET_BOOKS_KEY, previousBooks)
                 if (previousSnapshot == null) remove(WIDGET_SNAPSHOTS_KEY) else putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
                 if (previousConfig == null) remove(configKey) else putString(configKey, previousConfig)
+            }.commit()
+        }
+    }
+
+    @Test
+    fun budgetMetricSelectsUsedAmountAndLabel() {
+        val prefs = WidgetStorage.prefs(context)
+        val previousBooks = prefs.getString(WIDGET_BOOKS_KEY, null)
+        val previousSnapshot = prefs.getString(WIDGET_SNAPSHOTS_KEY, null)
+        try {
+            prefs.edit()
+                .putString(WIDGET_BOOKS_KEY, """[{"id":"book-x","name":"X"}]""")
+                .putString(
+                    WIDGET_SNAPSHOTS_KEY,
+                    """{"version":$SNAPSHOT_VERSION,"book-x":{"date":"2026-10-12",""" +
+                        """"budget":{"amount":"70","usedAmount":"30","usage":0.3}}}""",
+                )
+                .commit()
+            val display = WidgetStorage.display(
+                context = context,
+                template = WidgetTemplate.BUDGET,
+                config = WidgetInstanceConfig(
+                    bookId = "book-x",
+                    budgetMetric = WidgetBudgetMetric.USED,
+                ),
+                sample = false,
+                prefs = prefs,
+            )
+            assertEquals("30", display.amount)
+            assertEquals(context.getString(R.string.widget_budget_used), display.label)
+        } finally {
+            prefs.edit().apply {
+                if (previousBooks == null) remove(WIDGET_BOOKS_KEY) else putString(WIDGET_BOOKS_KEY, previousBooks)
+                if (previousSnapshot == null) remove(WIDGET_SNAPSHOTS_KEY) else putString(WIDGET_SNAPSHOTS_KEY, previousSnapshot)
             }.commit()
         }
     }

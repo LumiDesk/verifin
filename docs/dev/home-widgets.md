@@ -11,7 +11,7 @@ Veri Fin 提供四个固定模板的 Android 桌面小组件：快速记账（`q
 | 模板 key | Provider | 选择器/应用内名称 | 桌面指标行 | targetCell | 典型可用尺寸 | 可见卡片比例 | 呈现 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `quick_entry` | `QuickEntryWidgetProvider` | 快速记账 | 今日支出 | 2×1 | 130×102dp | 2:1 | 指标行 + 金额 + 记一笔按钮 |
-| `budget` | `BudgetWidgetProvider` | 预算进度 | 剩余预算 | 2×2 | 130×220dp | 1:1 | 指标行 + 金额 + 使用率环 |
+| `budget` | `BudgetWidgetProvider` | 预算进度 | 剩余/已用预算 | 2×2 | 130×220dp | 1:1 | 指标行 + 金额 + 使用率环 |
 | `trend` | `TrendWidgetProvider` | 收支趋势 | 近 7/30/90 日支出 | 4×2 | 276×220dp | 2:1 | 指标行 + 金额 + 7/30/90 点曲线 |
 | `net_worth` | `NetWorthWidgetProvider` | 净资产 | 净资产 | 2×2 | 130×220dp | 1:1 | 指标行 + 金额 + 30 点曲线 |
 
@@ -56,10 +56,10 @@ Provider 类名是**发布契约**：Android 用组件名识别桌面实例。�
 
 | key（`HomeWidgetPreferences`） | 内容 |
 | --- | --- |
-| `verifin.widget.snapshots` | `{"version":3,"<bookId>":{"date":"yyyy-MM-dd","quick_entry":{"amount":"…"},"budget":{"amount":"…","usage":0.37},"trend":{"amount":"…","points":[…30 点]},"trend_7":{…},"trend_30":{…},"trend_90":{…},"net_worth":{"amount":"…","points":[…30 点]}}}` |
+| `verifin.widget.snapshots` | `{"version":4,"<bookId>":{"date":"yyyy-MM-dd","quick_entry":{"amount":"…"},"budget":{"amount":"…","usedAmount":"…","usage":0.37},"trend":{"amount":"…","points":[…30 点]},"trend_7":{…},"trend_30":{…},"trend_90":{…},"net_worth":{"amount":"…","points":[…30 点]}}}` |
 | `verifin.widget.books` | `[{"id","name"}]`，配置页选择账本用 |
 | `verifin.widget.locale` | 应用语言，原生按它解析桌面文案（不与系统语言混用） |
-| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default/soft","opacity":100,"accent":"royal/mint/amber/indigo","hideAmounts":false,"trendDays":30}` |
+| `verifin.widget.config.<appWidgetId>` | 实例配置 `{"v":1,"bookId":"…","appearance":"system/light/dark","surface":"default/soft","opacity":100,"accent":"royal/mint/amber/indigo","hideAmounts":false,"trendDays":30,"budgetMetric":"remaining/used"}` |
 
 - `amount` 是 Dart 按**该实例所属账本**的单位口径格式化好的字符串（单币种 +「隐藏单位」时不含单位）；
   无法计算（缺汇率、未设预算）时为缺失占位符 `—`。
@@ -168,7 +168,8 @@ Provider 的 `widgetFeatures` **只声明 `reconfigurable`，不声明 `configur
 5. 两个实例选择不同账本/外观/背景/透明度/强调色互不串数据；配置里的账本被删除时回到「点击进入配置」。
 6. 调整背景、不透明度、强调色和隐藏金额时，配置页预览立即变化；保存后桌面按新样式渲染。
 7. 趋势模板切换 7/30/90 天后，配置页预览与桌面的指标行、金额和曲线点数一起变化。
-8. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排。
-9. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
-10. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
-11. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。
+8. 预算模板切换剩余/已用后，指标行和金额一起变化，使用率环不变。
+9. 桌面无实例时改账目：不产生 Provider 刷新与闹钟重排。
+10. 运行 `dart run scripts/widget_previews.dart`：仪器测试全绿并重导出 16 张旧启动器预览图。
+11. 强停后从磁贴记账并立即离开：组件在离开应用前完成刷新，不依赖下次回前台补推。
+12. APK 的依赖树不含 `androidx.glance`、`home_widget` 或 Compose UI。

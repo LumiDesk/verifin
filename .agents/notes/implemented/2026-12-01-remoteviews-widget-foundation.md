@@ -36,6 +36,7 @@
   `hideAmounts` 同时隐藏环/曲线，避免用图形反推数值。
 - 趋势模板增加 7/30/90 天范围：快照 v3 一次下发 `trend_7`/`trend_30`/`trend_90`，
   实例配置 `trendDays` 选择，原生指标行同步切换；默认 30 天。
+- 预算模板增加 `budgetMetric`（remaining/used）：快照同时带 `amount`/`usedAmount`，原生只换金额与指标行。
 
 ## 代价 / 风险
 

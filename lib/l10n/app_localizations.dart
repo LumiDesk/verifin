@@ -7598,6 +7598,24 @@ abstract class AppLocalizations {
   /// **'近 90 日'**
   String get widgetTrend90;
 
+  /// No description provided for @widgetBudgetMetric.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示内容'**
+  String get widgetBudgetMetric;
+
+  /// No description provided for @widgetBudgetRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余预算'**
+  String get widgetBudgetRemaining;
+
+  /// No description provided for @widgetBudgetUsed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已用预算'**
+  String get widgetBudgetUsed;
+
   /// No description provided for @reminderNotifBody.
   ///
   /// In zh, this message translates to:

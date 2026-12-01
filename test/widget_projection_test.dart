@@ -164,6 +164,7 @@ void main() {
     );
     final budget = projection.templates[WidgetTemplate.budget]!;
     expect(budget.amount, _money(6300));
+    expect(budget.usedAmount, _money(3700));
     expect(budget.usage, closeTo(.37, 1e-9));
     expect(budget.points, isNull);
 
@@ -176,6 +177,7 @@ void main() {
       widgetMissingAmount,
     );
     expect(noBudget.templates[WidgetTemplate.budget]!.usage, isNull);
+    expect(noBudget.templates[WidgetTemplate.budget]!.usedAmount, isNull);
   });
 
   test('净资产曲线按期初余额 + 逐日生效日推进，已到账退款在到账日入账', () {

@@ -119,10 +119,16 @@ object WidgetStorage {
         } else {
             30
         }
-        val label = if (template == WidgetTemplate.TREND) {
-            localized.getString(trendLabelRes(trendDays))
-        } else {
-            localized.getString(template.labelRes)
+        val label = when (template) {
+            WidgetTemplate.TREND -> localized.getString(trendLabelRes(trendDays))
+            WidgetTemplate.BUDGET -> localized.getString(
+                if (config.budgetMetric == WidgetBudgetMetric.USED) {
+                    R.string.widget_budget_used
+                } else {
+                    R.string.widget_budget_remaining
+                },
+            )
+            else -> localized.getString(template.labelRes)
         }
         val dark = when (config.appearance) {
             WidgetAppearance.LIGHT -> false
@@ -132,7 +138,13 @@ object WidgetStorage {
                     Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
         if (sample) {
-            return WidgetSamples.display(template, label, dark, trendDays)
+            return WidgetSamples.display(
+                template,
+                label,
+                dark,
+                trendDays,
+                config.budgetMetric,
+            )
         }
         if (!config.isConfigured) {
             return WidgetDisplay(
@@ -172,6 +184,11 @@ object WidgetStorage {
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
         val amount = when {
             expiredToday -> "0"
+            template == WidgetTemplate.BUDGET &&
+                config.budgetMetric == WidgetBudgetMetric.USED ->
+                item?.optString("usedAmount").orEmpty().ifBlank {
+                    item?.optString("amount").orEmpty().ifBlank { "—" }
+                }
             else -> item?.optString("amount").orEmpty().ifBlank { "—" }
         }
         val pointsJson = item?.optJSONArray("points")
@@ -235,6 +252,7 @@ object WidgetSamples {
         label: String,
         dark: Boolean,
         trendDays: Int = 30,
+        budgetMetric: WidgetBudgetMetric = WidgetBudgetMetric.REMAINING,
     ): WidgetDisplay =
         when (template) {
             WidgetTemplate.QUICK_ENTRY -> WidgetDisplay(
@@ -246,7 +264,11 @@ object WidgetSamples {
             WidgetTemplate.BUDGET -> WidgetDisplay(
                 state = WidgetContentState.READY,
                 label = label,
-                amount = "3,872.00",
+                amount = if (budgetMetric == WidgetBudgetMetric.USED) {
+                    "2,128.00"
+                } else {
+                    "3,872.00"
+                },
                 usage = 0.37f,
                 dark = dark,
             )

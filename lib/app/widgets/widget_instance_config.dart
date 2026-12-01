@@ -22,6 +22,7 @@ class WidgetInstanceConfig {
     this.accent = WidgetAccent.royal,
     this.hideAmounts = false,
     this.trendDays = WidgetTrendPeriod.days30,
+    this.budgetMetric = WidgetBudgetMetric.remaining,
   });
 
   static const int schemaVersion = 1;
@@ -33,6 +34,7 @@ class WidgetInstanceConfig {
   final WidgetAccent accent;
   final bool hideAmounts;
   final WidgetTrendPeriod trendDays;
+  final WidgetBudgetMetric budgetMetric;
 
   static WidgetInstanceConfig? decode(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -52,6 +54,9 @@ class WidgetInstanceConfig {
         accent: WidgetAccent.fromKey(decoded['accent'] as String?),
         hideAmounts: decoded['hideAmounts'] == true,
         trendDays: WidgetTrendPeriod.fromDays(decoded['trendDays'] as int?),
+        budgetMetric: WidgetBudgetMetric.fromKey(
+          decoded['budgetMetric'] as String?,
+        ),
       );
     } on Object {
       // 共享存储可能被旧版本/手工修改成任意形状；解析失败一律当作未配置。
@@ -68,6 +73,7 @@ class WidgetInstanceConfig {
     'accent': accent.key,
     'hideAmounts': hideAmounts,
     'trendDays': trendDays.days,
+    'budgetMetric': budgetMetric.key,
   });
 }
 

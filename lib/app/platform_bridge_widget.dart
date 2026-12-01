@@ -163,6 +163,7 @@ class AppWidgetBridge {
     String accent = 'royal',
     bool hideAmounts = false,
     int trendDays = 30,
+    String budgetMetric = 'remaining',
     bool sample = false,
   }) async {
     try {
