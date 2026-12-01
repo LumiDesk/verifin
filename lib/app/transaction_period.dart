@@ -176,7 +176,7 @@ bool transactionPeriodCanStepForward(
   return dateOnly(window.end).isBefore(today);
 }
 
-/// 窗口内已经过去的天数（含今天），用于日均支出。
+/// 窗口内已经过去的天数（含今天）。供需要按已过天数取日均等派生值的调用方使用。
 ///
 /// 窗口完整在过去时返回整段天数；窗口完全在未来时返回 0；跨今天时只算到今天。
 int elapsedDaysInWindow(DateWindow window, {DateTime? now}) {
