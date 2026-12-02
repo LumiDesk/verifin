@@ -98,11 +98,18 @@ class AppLogPage extends StatelessWidget {
           )
         else ...<Widget>[
           VeriCard(
+            // 垂直内边距压到 8：行本身还有 10 的上下留白，首尾行再收窄，
+            // 避免「卡片内边距 + 行内边距」叠加出过大的空白。
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Column(
               children: <Widget>[
                 for (var i = 0; i < records.length; i++) ...<Widget>[
                   if (i > 0) const Divider(height: 1),
-                  _LogTile(record: records[i]),
+                  _LogTile(
+                    record: records[i],
+                    isFirst: i == 0,
+                    isLast: i == records.length - 1,
+                  ),
                 ],
               ],
             ),
@@ -133,32 +140,29 @@ class AppLogPage extends StatelessWidget {
     AppLocalizations l10n,
     AppLogger logger,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(l10n.appLogClearConfirm),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.appLogClear),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.appLogClear,
+      message: l10n.appLogClearConfirm,
+      confirmLabel: l10n.clearLabel,
+      destructive: true,
     );
-    if (confirmed == true) {
+    if (confirmed) {
       logger.clear();
     }
   }
 }
 
 class _LogTile extends StatefulWidget {
-  const _LogTile({required this.record});
+  const _LogTile({
+    required this.record,
+    this.isFirst = false,
+    this.isLast = false,
+  });
 
   final AppLogRecord record;
+  final bool isFirst;
+  final bool isLast;
 
   @override
   State<_LogTile> createState() => _LogTileState();
@@ -209,7 +213,12 @@ class _LogTileState extends State<_LogTile> {
       onTap: _hasStack ? () => setState(() => _expanded = !_expanded) : null,
       borderRadius: BorderRadius.circular(veriRadiusSm),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: EdgeInsets.fromLTRB(
+          4,
+          widget.isFirst ? 2 : 10,
+          4,
+          widget.isLast ? 2 : 10,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

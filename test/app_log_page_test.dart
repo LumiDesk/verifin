@@ -127,4 +127,23 @@ void main() {
     await pumpLogPage(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('清空日志走统一的破坏性确认弹窗', (tester) async {
+    final context = await pumpLogPage(tester);
+
+    await tester.tap(find.byTooltip('清空日志'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('确定要清空全部日志吗？'), findsOneWidget);
+    // 共享 helper：取消是文字按钮，破坏性确认是红色 FilledButton。
+    expect(find.widgetWithText(TextButton, '取消'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, '清除');
+    expect(confirm, findsOneWidget);
+
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(context.logger.records, isEmpty);
+    expect(find.text('暂无日志记录'), findsOneWidget);
+  });
 }
