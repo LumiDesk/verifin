@@ -179,7 +179,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
   ).saveTagOrderDraft(_draftTags.map((tag) => tag.id).toList());
 
   Future<void> _createTag() async {
-    final label = await showTextInputDialog(
+    final label = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).tagAdd,
       label: AppLocalizations.of(context).tagNameLabel,
@@ -216,7 +216,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
   }
 
   Future<void> _renameTag(Tag tag) async {
-    final label = await showTextInputDialog(
+    final label = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).tagRenameTitle,
       label: AppLocalizations.of(context).tagNameLabel,
@@ -242,7 +242,7 @@ class _TagManagementPageState extends State<TagManagementPage> {
   Future<void> _deleteTag(Tag tag) async {
     final controller = VeriFinScope.of(context);
     final usage = controller.tagUsageCount(tag.id);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).tagDeleteTitle,
       message: usage > 0

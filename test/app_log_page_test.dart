@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/common_widgets.dart';
 import 'package:verifin/app/logging/app_logger.dart';
 import 'package:verifin/app/veri_fin_controller.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
@@ -77,5 +78,72 @@ void main() {
     await tester.pump();
 
     expect(find.text('已复制到剪贴板'), findsOneWidget);
+  });
+
+  testWidgets('日志行的圆点与级别同轴，复制按钮贴右', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(414, 800);
+    addTearDown(tester.view.reset);
+    await pumpLogPage(tester);
+    final card = tester.getRect(find.byType(VeriCard).first);
+    final dotFinder = find.descendant(
+      of: find.byType(VeriCard).first,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+      ),
+    );
+    final dot = tester.getRect(dotFinder.first);
+    final level = tester.getRect(find.text('ERROR').first);
+    expect(
+      (dot.center.dy - level.center.dy).abs(),
+      lessThan(2),
+      reason: '圆点应与级别文字同一水平线',
+    );
+
+    // 最右侧的动作按钮（无堆栈时是复制，有堆栈时是展开）的按钮框应贴住内容右缘。
+    final lastAction = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(VeriCard).first,
+            matching: find.byType(IconButton),
+          )
+          .last,
+    );
+    // 卡片左右内边距 14，行内左右内边距 4。
+    expect(
+      card.right - 18 - lastAction.right,
+      lessThan(2),
+      reason: '行尾动作按钮应贴住卡片右缘，而不是停在时间后面',
+    );
+  });
+
+  testWidgets('窄屏 360dp 下日志行不溢出', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await pumpLogPage(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('清空日志走统一的破坏性确认弹窗', (tester) async {
+    final context = await pumpLogPage(tester);
+
+    await tester.tap(find.byTooltip('清空日志'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('确定要清空全部日志吗？'), findsOneWidget);
+    // 共享 helper：取消是文字按钮，破坏性确认是红色 FilledButton。
+    expect(find.widgetWithText(TextButton, '取消'), findsOneWidget);
+    final confirm = find.widgetWithText(FilledButton, '清除');
+    expect(confirm, findsOneWidget);
+
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(context.logger.records, isEmpty);
+    expect(find.text('暂无日志记录'), findsOneWidget);
   });
 }

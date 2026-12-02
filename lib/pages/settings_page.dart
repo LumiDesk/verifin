@@ -20,6 +20,7 @@ import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
 import 'ai_settings_page.dart';
 import 'app_lock_page.dart';
+import 'app_log_page.dart';
 import 'credits_page.dart';
 import 'legal_pages.dart';
 import 'navigation_style_settings_page.dart';
@@ -571,6 +572,20 @@ class _SettingsPageState extends State<SettingsPage> {
                         trailingIcon: Icons.chevron_right,
                         onTap: _openGitHubRepository,
                       ),
+                      const Divider(height: 1),
+                      SettingsRow(
+                        icon: Icons.description_outlined,
+                        title: AppLocalizations.of(context).appLog,
+                        trailing: AppLocalizations.of(context).viewLabel,
+                        trailingIcon: Icons.chevron_right,
+                        onTap: () {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (context) => const AppLogPage(),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -728,7 +743,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         );
       case UpdateAvailable(:final release):
-        final proceed = await showConfirmDialog(
+        final proceed = await showVeriConfirmDialog(
           context,
           title: l10n.updateAvailableTitle,
           message: l10n.updateAvailableMessage(

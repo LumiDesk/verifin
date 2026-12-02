@@ -142,7 +142,7 @@ class _HomeMetricsSettingsPageState extends State<HomeMetricsSettingsPage> {
 
   Future<void> _confirmReset() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.trendResetTitle,
       message: l10n.trendResetMessage,

@@ -5033,7 +5033,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataMgmtSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'备份与恢复本地数据'**
+  /// **'备份、导入与重置'**
   String get dataMgmtSubtitle;
 
   /// No description provided for @exportData.
@@ -5060,11 +5060,17 @@ abstract class AppLocalizations {
   /// **'选择备份文件导入'**
   String get restoreFromFile;
 
-  /// No description provided for @importFromSheets.
+  /// No description provided for @dataSectionImportExport.
   ///
   /// In zh, this message translates to:
-  /// **'导入账单'**
-  String get importFromSheets;
+  /// **'导入与导出'**
+  String get dataSectionImportExport;
+
+  /// No description provided for @dataSectionBackupRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份与恢复'**
+  String get dataSectionBackupRestore;
 
   /// No description provided for @dataSectionLocalBackup.
   ///
@@ -5072,11 +5078,53 @@ abstract class AppLocalizations {
   /// **'本地备份'**
   String get dataSectionLocalBackup;
 
-  /// No description provided for @dataSectionMaintenance.
+  /// No description provided for @dataSectionReset.
   ///
   /// In zh, this message translates to:
-  /// **'应用维护'**
-  String get dataSectionMaintenance;
+  /// **'重置'**
+  String get dataSectionReset;
+
+  /// No description provided for @cloudBackupTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'云备份'**
+  String get cloudBackupTitle;
+
+  /// No description provided for @cloudBackupWebdavSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV'**
+  String get cloudBackupWebdavSection;
+
+  /// No description provided for @cloudBackupWebdavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 WebDAV（群晖、坚果云、Nextcloud 等）。备份统一保存在地址下的 VeriFin 文件夹，配置后可手动上传，也可让自动备份一并上传。'**
+  String get cloudBackupWebdavHint;
+
+  /// No description provided for @backupSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份设置'**
+  String get backupSettingsTitle;
+
+  /// No description provided for @backupSettingsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份与加密'**
+  String get backupSettingsSubtitle;
+
+  /// No description provided for @backupDestinationNeeded.
+  ///
+  /// In zh, this message translates to:
+  /// **'需设置目的地'**
+  String get backupDestinationNeeded;
+
+  /// No description provided for @backupDestinationMissingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份还没有目的地：请先在「本地备份」选择备份目录，或在「云备份」开启自动上传。'**
+  String get backupDestinationMissingHint;
 
   /// No description provided for @downloadCsvTemplate.
   ///
@@ -5402,12 +5450,6 @@ abstract class AppLocalizations {
   /// **'后续备份不加密'**
   String get noEncryptHint;
 
-  /// No description provided for @webdavSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'WebDAV 云备份'**
-  String get webdavSection;
-
   /// No description provided for @webdavServer.
   ///
   /// In zh, this message translates to:
@@ -5455,6 +5497,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'自动上传到 WebDAV'**
   String get autoUploadWebdav;
+
+  /// No description provided for @autoUploadWebdavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份触发时一并上传到 WebDAV'**
+  String get autoUploadWebdavHint;
 
   /// No description provided for @clearWebdav.
   ///
@@ -5639,8 +5687,14 @@ abstract class AppLocalizations {
   /// No description provided for @webdavUrlLabel.
   ///
   /// In zh, this message translates to:
-  /// **'服务器目录地址'**
+  /// **'服务器地址'**
   String get webdavUrlLabel;
+
+  /// No description provided for @webdavAppFolderNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份会保存在该地址下的 VeriFin 文件夹中。'**
+  String get webdavAppFolderNote;
 
   /// No description provided for @webdavUserLabel.
   ///
@@ -5683,6 +5737,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请填写服务器地址'**
   String get fillServerUrl;
+
+  /// No description provided for @webdavTestBeforeSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存前请先测试连接'**
+  String get webdavTestBeforeSave;
 
   /// No description provided for @webdavSaved.
   ///
@@ -6715,6 +6775,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'读取失败：{error}'**
   String readFailed(String error);
+
+  /// No description provided for @webdavLoadingBackups.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取 WebDAV 备份…'**
+  String get webdavLoadingBackups;
 
   /// No description provided for @noWebdavBackups.
   ///
@@ -7789,12 +7855,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'确定要清空全部日志吗？'**
   String get appLogClearConfirm;
-
-  /// No description provided for @appLogCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'共 {count} 条记录'**
-  String appLogCount(int count);
 
   /// No description provided for @cleartextWarnTitle.
   ///

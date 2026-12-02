@@ -154,13 +154,13 @@ void main() {
       ),
     );
     final completer = Completer<String>();
-    final resultFuture = runWithLoadingDialog<String>(
+    final resultFuture = runWithVeriLoadingDialog<String>(
       context: context,
       message: '处理中',
       task: () => completer.future,
     );
     await tester.pump();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(VeriDialog), findsOneWidget);
 
     // 任务还没结束时，用户/回调在弹窗之上推入另一个页面。
     unawaited(
@@ -176,7 +176,7 @@ void main() {
     completer.complete('完成');
     expect(await resultFuture, '完成');
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing, reason: '进度弹窗应关闭');
+    expect(find.byType(VeriDialog), findsNothing, reason: '进度弹窗应关闭');
     expect(find.text('第二页'), findsOneWidget, reason: '任务期间推入的页面不能被一起弹掉');
   });
 

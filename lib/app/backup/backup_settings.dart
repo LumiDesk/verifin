@@ -179,8 +179,18 @@ class BackupFileInfo {
   }
 }
 
-/// 自动备份文件名前缀，与手动导出（`verifin-backup-`）区分。
+/// 自动备份文件名前缀，与手动导出（[manualBackupFilePrefix]）区分。
 const String autoBackupFilePrefix = 'verifin-auto-';
+
+/// 手动导出/立即备份文件名前缀。
+const String manualBackupFilePrefix = 'verifin-backup-';
+
+/// 是否是本应用生成的备份文件名。用于在 WebDAV 旧目录里挑选历史备份，
+/// 避免把用户网盘里的其它 zip/json 列进恢复列表。
+bool isVerifinBackupFileName(String name) {
+  return name.startsWith(manualBackupFilePrefix) ||
+      name.startsWith(autoBackupFilePrefix);
+}
 
 /// 根据保留份数，从 [files] 中挑出应删除的旧自动备份（按修改时间倒序保留最新 N 份）。
 /// 只处理自动备份文件（前缀 [autoBackupFilePrefix]），手动导出不参与清理。

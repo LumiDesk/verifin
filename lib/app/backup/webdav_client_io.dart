@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'backup_progress.dart';
+import 'backup_settings.dart';
 import 'webdav_config.dart';
 
 /// WebDAV 操作异常，面向用户可读。
@@ -27,6 +28,29 @@ const Duration _responseTimeout = Duration(seconds: 60);
 const int _maxWebdavListingBytes = 4 * 1024 * 1024;
 
 HttpClient _newClient() => HttpClient()..connectionTimeout = _connectTimeout;
+
+/// 连通性测试写入的探针文件：先验证真的能在这里创建文件，再允许保存配置。
+const String _writeProbeFilename = 'verifin-write-test.tmp';
+
+/// 应用备份目录不存在/无法创建时的提示。
+const String _folderUnavailableMessage = '备份目录不存在或无法创建，请检查服务器地址和账号权限';
+
+/// 应用备份目录没有写权限时的提示。
+const String _writeDeniedMessage = '没有写入权限，请检查账号是否有在该目录创建文件的权限';
+
+String _writeStatusMessage(int status) {
+  switch (status) {
+    case 401:
+    case 403:
+      return _writeDeniedMessage;
+    case 404:
+      return _folderUnavailableMessage;
+    case 405:
+      return '服务器不允许写入文件';
+    default:
+      return '服务器返回错误（$status）';
+  }
+}
 
 const String _propfindBody =
     '<?xml version="1.0" encoding="utf-8"?>'
@@ -98,6 +122,15 @@ Uri _collectionUri(WebdavConfig config) {
   return uri;
 }
 
+/// 备份实际写入的应用文件夹 URL（配置地址 + /VeriFin/）。
+Uri _folderUri(WebdavConfig config) {
+  final uri = Uri.tryParse(webdavBackupFolderUrl(config.url));
+  if (uri == null || !uri.hasScheme) {
+    throw const WebdavException('WebDAV 地址无效');
+  }
+  return uri;
+}
+
 /// 把 PROPFIND 返回的 href（可能是服务器绝对路径）解析为完整 URL。
 Uri _resolveHref(WebdavConfig config, String href) {
   final base = _collectionUri(config);
@@ -106,18 +139,14 @@ Uri _resolveHref(WebdavConfig config, String href) {
 
 Future<void> _ensureCollection(
   HttpClient client,
+  Uri uri,
   WebdavConfig config, {
   required Duration responseTimeout,
   bool Function()? isCancelled,
 }) async {
   try {
     _throwIfCancelled(isCancelled);
-    final request = await _open(
-      client,
-      'MKCOL',
-      _collectionUri(config),
-      config,
-    );
+    final request = await _open(client, 'MKCOL', uri, config);
     final response = await request.close().timeout(responseTimeout);
     await response.drain<void>();
     // 201 创建成功；405/301 通常表示已存在，忽略。
@@ -131,12 +160,16 @@ Future<void> _ensureCollection(
 Future<void> webdavTestConnection(WebdavConfig config) async {
   final client = _newClient();
   try {
-    final request = await _open(
+    final folder = _folderUri(config);
+    // 与真正上传保持一致：目录不存在就先创建。坚果云等网盘不允许在根目录
+    // 创建文件，但在根目录创建文件夹是允许的。
+    await _ensureCollection(
       client,
-      'PROPFIND',
-      _collectionUri(config),
+      folder,
       config,
+      responseTimeout: _responseTimeout,
     );
+    final request = await _open(client, 'PROPFIND', folder, config);
     request.headers.set('Depth', '0');
     request.headers.contentType = ContentType(
       'application',
@@ -147,12 +180,54 @@ Future<void> webdavTestConnection(WebdavConfig config) async {
     final response = await request.close().timeout(_responseTimeout);
     await response.drain<void>();
     if (response.statusCode >= 400) {
-      throw WebdavException(_statusMessage(response.statusCode));
+      throw WebdavException(
+        response.statusCode == 404
+            ? _folderUnavailableMessage
+            : _statusMessage(response.statusCode),
+      );
     }
+    // 只读目录也会「连接成功」，但上传必然失败。这里真的写一个探针文件，
+    // 让测试通过等于「能在这里创建备份文件」。
+    await _probeWrite(client, config, folder);
   } catch (error) {
     _fail(error);
   } finally {
     client.close(force: true);
+  }
+}
+
+Future<void> _probeWrite(
+  HttpClient client,
+  WebdavConfig config,
+  Uri folder,
+) async {
+  final target = Uri.parse(
+    joinWebdavUrl(folder.toString(), _writeProbeFilename),
+  );
+  final body = utf8.encode('verifin');
+  try {
+    final request = await _open(client, 'PUT', target, config);
+    request.headers.contentType = ContentType(
+      'text',
+      'plain',
+      charset: 'utf-8',
+    );
+    request.contentLength = body.length;
+    request.add(body);
+    final response = await request.close().timeout(_responseTimeout);
+    await response.drain<void>();
+    if (response.statusCode >= 400) {
+      throw WebdavException(_writeStatusMessage(response.statusCode));
+    }
+  } finally {
+    // 探针只用于写权限探测，尽力删除；清理失败不影响测试结论。
+    try {
+      final delete = await _open(client, 'DELETE', target, config);
+      final response = await delete.close().timeout(_responseTimeout);
+      await response.drain<void>();
+    } catch (_) {
+      // 探针文件不超过几字节，下次测试会覆盖同名文件。
+    }
   }
 }
 
@@ -176,43 +251,76 @@ Future<Uint8List> _readResponseLimited(
 Future<List<WebdavRemoteFile>> webdavList(WebdavConfig config) async {
   final client = _newClient();
   try {
-    final request = await _open(
+    final byName = <String, WebdavRemoteFile>{};
+    for (final file in await _listCollection(
       client,
-      'PROPFIND',
-      _collectionUri(config),
+      _folderUri(config),
       config,
-    );
-    request.headers.set('Depth', '1');
-    request.headers.contentType = ContentType(
-      'application',
-      'xml',
-      charset: 'utf-8',
-    );
-    request.write(_propfindBody);
-    final response = await request.close().timeout(_responseTimeout);
-    final body = utf8.decode(
-      await _readResponseLimited(
-        response,
-        maxBytes: _maxWebdavListingBytes,
-        tooLargeMessage: 'WebDAV 文件列表响应过大',
-      ).timeout(_responseTimeout),
-    );
-    if (response.statusCode >= 400) {
-      throw WebdavException(_statusMessage(response.statusCode));
+      allowMissing: true,
+    )) {
+      byName[file.name] = file;
     }
-    return parsePropfindResponse(body)
-        .where(
-          (file) =>
-              file.name.endsWith('.json') ||
-              file.name.endsWith('.zip') ||
-              file.name.endsWith('.verifin'),
-        )
-        .toList();
+    // 旧版本直接写在配置目录（没有 VeriFin 子目录）。升级后仍然列出，避免
+    // 用户看不到已有备份；只认本应用的备份文件名，不碰网盘里的其它文件。
+    try {
+      final legacy = await _listCollection(
+        client,
+        _collectionUri(config),
+        config,
+        allowMissing: true,
+      );
+      for (final file in legacy) {
+        if (isVerifinBackupFileName(file.name)) {
+          byName.putIfAbsent(file.name, () => file);
+        }
+      }
+    } catch (_) {
+      // 根目录可能不允许列目录；旧备份不可见不影响新目录。
+    }
+    return byName.values.toList();
   } catch (error) {
     _fail(error);
   } finally {
     client.close(force: true);
   }
+}
+
+Future<List<WebdavRemoteFile>> _listCollection(
+  HttpClient client,
+  Uri uri,
+  WebdavConfig config, {
+  required bool allowMissing,
+}) async {
+  final request = await _open(client, 'PROPFIND', uri, config);
+  request.headers.set('Depth', '1');
+  request.headers.contentType = ContentType(
+    'application',
+    'xml',
+    charset: 'utf-8',
+  );
+  request.write(_propfindBody);
+  final response = await request.close().timeout(_responseTimeout);
+  final body = utf8.decode(
+    await _readResponseLimited(
+      response,
+      maxBytes: _maxWebdavListingBytes,
+      tooLargeMessage: 'WebDAV 文件列表响应过大',
+    ).timeout(_responseTimeout),
+  );
+  if (response.statusCode == 404 && allowMissing) {
+    return const <WebdavRemoteFile>[];
+  }
+  if (response.statusCode >= 400) {
+    throw WebdavException(_statusMessage(response.statusCode));
+  }
+  return parsePropfindResponse(body)
+      .where(
+        (file) =>
+            file.name.endsWith('.json') ||
+            file.name.endsWith('.zip') ||
+            file.name.endsWith('.verifin'),
+      )
+      .toList();
 }
 
 Future<void> webdavDelete(WebdavConfig config, String href) async {
@@ -250,12 +358,15 @@ Future<void> webdavUploadFile(
   try {
     await _ensureCollection(
       client,
+      _folderUri(config),
       config,
       responseTimeout: responseTimeout,
       isCancelled: isCancelled,
     );
     _throwIfCancelled(isCancelled);
-    final target = Uri.parse(joinWebdavUrl(config.url, filename));
+    final target = Uri.parse(
+      joinWebdavUrl(webdavBackupFolderUrl(config.url), filename),
+    );
     final request = await _open(client, 'PUT', target, config);
     request.headers.contentType = ContentType('application', 'octet-stream');
     request.headers.contentLength = await File(cachePath).length();
@@ -264,7 +375,7 @@ Future<void> webdavUploadFile(
     final response = await request.close().timeout(responseTimeout);
     await response.drain<void>().timeout(responseTimeout);
     if (response.statusCode >= 400) {
-      throw WebdavException(_statusMessage(response.statusCode));
+      throw WebdavException(_writeStatusMessage(response.statusCode));
     }
   } catch (error) {
     _fail(error);

@@ -44,6 +44,9 @@ void main() {
           const CategoryManagementPage(),
           const TagManagementPage(),
           const DataManagementPage(),
+          const LocalBackupPage(),
+          const CloudBackupPage(),
+          const BackupSettingsPage(),
           const CreditsPage(),
         ]) {
           // 路由返回在下方显式执行，不能先等待 push 完成。

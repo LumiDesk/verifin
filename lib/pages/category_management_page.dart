@@ -266,7 +266,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
     final typeLabel = (parent?.type ?? _type).label(
       AppLocalizations.of(context),
     );
-    final label = await showTextInputDialog(
+    final label = await showVeriTextInputDialog(
       context: context,
       title: parent == null
           ? AppLocalizations.of(context).addCategoryTitle(typeLabel)
@@ -418,7 +418,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
     }
     final targetLabel = controller.categoryById(targetId).label;
     final count = controller.categoryUsageCount(category.id);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.mergeCategoryConfirmTitle,
       message: l10n.mergeCategoryConfirmMessage(
@@ -478,7 +478,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
   }
 
   Future<void> _renameCategory(Category category) async {
-    final label = await showTextInputDialog(
+    final label = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).renameCategoryTitle,
       label: AppLocalizations.of(context).categoryNameLabel,
@@ -566,7 +566,7 @@ class _CategoryManagementPageState extends State<CategoryManagementPage> {
       return;
     }
 
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).deleteCategoryTitle,
       message: AppLocalizations.of(

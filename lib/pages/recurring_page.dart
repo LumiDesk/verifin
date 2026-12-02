@@ -1021,7 +1021,7 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
   }
 
   Future<void> _editNote() async {
-    final note = await showTextInputDialog(
+    final note = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).commonNote,
       label: AppLocalizations.of(context).commonNote,
@@ -1128,7 +1128,7 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
   }
 
   Future<void> _delete() async {
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).recurringDeleteTitle,
       message: AppLocalizations.of(context).recurringDeleteMessage,

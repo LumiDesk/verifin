@@ -109,7 +109,7 @@ class BackupService {
   /// 手动「立即备份」文件名，带日期时间，与自动备份前缀区分。未加密为 `.zip`，
   /// 加密为 `.json`。
   static String manualBackupFilename(DateTime now, [String ext = 'zip']) {
-    return 'verifin-backup-${_stamp(now)}.$ext';
+    return '$manualBackupFilePrefix${_stamp(now)}.$ext';
   }
 
   /// 自动备份文件名，使用 [autoBackupFilePrefix] 前缀便于识别与清理。

@@ -59,7 +59,7 @@ Future<AttachmentPickOutcome?> pickAndAddAttachments({
   final progress = ValueNotifier<String>(l10n.attachAdding);
   final AttachmentPickOutcome outcome;
   try {
-    outcome = await runWithLoadingDialog<AttachmentPickOutcome>(
+    outcome = await runWithVeriLoadingDialog<AttachmentPickOutcome>(
       context: context,
       message: l10n.attachAdding,
       progressMessage: progress,

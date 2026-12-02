@@ -2806,7 +2806,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themePickerTitle => 'Choose theme';
 
   @override
-  String get dataMgmtSubtitle => 'Back up and restore local data';
+  String get dataMgmtSubtitle => 'Backups, import and reset';
 
   @override
   String get exportData => 'Export to file';
@@ -2821,13 +2821,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreFromFile => 'Pick a backup file';
 
   @override
-  String get importFromSheets => 'Import bills';
+  String get dataSectionImportExport => 'Import & export';
+
+  @override
+  String get dataSectionBackupRestore => 'Backup & restore';
 
   @override
   String get dataSectionLocalBackup => 'Local backup';
 
   @override
-  String get dataSectionMaintenance => 'Maintenance';
+  String get dataSectionReset => 'Reset';
+
+  @override
+  String get cloudBackupTitle => 'Cloud backup';
+
+  @override
+  String get cloudBackupWebdavSection => 'WebDAV';
+
+  @override
+  String get cloudBackupWebdavHint =>
+      'WebDAV is supported (Synology, Nutstore, Nextcloud, etc.). Backups are stored in a VeriFin folder under the address. Once configured, you can upload manually or include the upload in automatic backups.';
+
+  @override
+  String get backupSettingsTitle => 'Backup settings';
+
+  @override
+  String get backupSettingsSubtitle => 'Automatic backup and encryption';
+
+  @override
+  String get backupDestinationNeeded => 'Set a destination';
+
+  @override
+  String get backupDestinationMissingHint =>
+      'Automatic backup has no destination yet: choose a backup folder in Local backup, or enable auto upload in Cloud backup.';
 
   @override
   String get downloadCsvTemplate => 'Download CSV template';
@@ -3011,9 +3037,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noEncryptHint => 'Future backups unencrypted';
 
   @override
-  String get webdavSection => 'WebDAV cloud backup';
-
-  @override
   String get webdavServer => 'WebDAV server';
 
   @override
@@ -3036,6 +3059,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoUploadWebdav => 'Auto-upload to WebDAV';
+
+  @override
+  String get autoUploadWebdavHint =>
+      'Also upload to WebDAV whenever an automatic backup runs';
 
   @override
   String get clearWebdav => 'Clear WebDAV config';
@@ -3140,7 +3167,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearLabel => 'Clear';
 
   @override
-  String get webdavUrlLabel => 'Server folder URL';
+  String get webdavUrlLabel => 'Server URL';
+
+  @override
+  String get webdavAppFolderNote =>
+      'Backups are stored in a VeriFin folder under this address.';
 
   @override
   String get webdavUserLabel => 'Username';
@@ -3164,6 +3195,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fillServerUrl => 'Enter the server URL';
+
+  @override
+  String get webdavTestBeforeSave => 'Test the connection before saving';
 
   @override
   String get webdavSaved => 'WebDAV config saved';
@@ -3738,6 +3772,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String readFailed(String error) {
     return 'Read failed: $error';
   }
+
+  @override
+  String get webdavLoadingBackups => 'Loading backups from WebDAV…';
 
   @override
   String get noWebdavBackups => 'No backups found on WebDAV';
@@ -4348,11 +4385,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLogClearConfirm => 'Clear all logs?';
-
-  @override
-  String appLogCount(int count) {
-    return '$count records';
-  }
 
   @override
   String get cleartextWarnTitle => 'Cleartext transmission risk';

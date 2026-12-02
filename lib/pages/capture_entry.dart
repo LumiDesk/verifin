@@ -31,7 +31,7 @@ Future<bool> ensureAiConfigured(BuildContext context) async {
     return true;
   }
   final l10n = AppLocalizations.of(context);
-  final goToSettings = await showConfirmDialog(
+  final goToSettings = await showVeriConfirmDialog(
     context,
     title: l10n.aiEntryNotConfiguredTitle,
     message: l10n.aiEntryNotConfiguredBody,
@@ -181,7 +181,7 @@ Future<void> startCapturedTextEntry(BuildContext context, String text) async {
 
 Future<void> _showVisionUnsupported(BuildContext context) async {
   final l10n = AppLocalizations.of(context);
-  final goToSettings = await showConfirmDialog(
+  final goToSettings = await showVeriConfirmDialog(
     context,
     title: l10n.captureEntryFailedTitle,
     message: l10n.visionEntryUnsupported,
@@ -236,7 +236,7 @@ Future<AiEntryDraft?> _runCaptureParse(
   AiEntryDraft? draft;
   String? errorText;
   try {
-    draft = await runWithLoadingDialog<AiEntryDraft>(
+    draft = await runWithVeriLoadingDialog<AiEntryDraft>(
       context: context,
       message: l10n.captureEntryRecognizing,
       task: task,
@@ -260,7 +260,7 @@ Future<AiEntryDraft?> _runCaptureParse(
   }
 
   if (errorText != null && context.mounted) {
-    await showInfoDialog(
+    await showVeriInfoDialog(
       context: context,
       title: l10n.captureEntryFailedTitle,
       message: errorText,

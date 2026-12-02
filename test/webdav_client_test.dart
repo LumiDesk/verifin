@@ -44,6 +44,151 @@ void main() {
     return file;
   }
 
+  String multistatus(Iterable<String> hrefs) {
+    final responses = hrefs
+        .map((href) => '<d:response><d:href>$href</d:href></d:response>')
+        .join();
+    return '<?xml version="1.0" encoding="utf-8"?>'
+        '<d:multistatus xmlns:d="DAV:">$responses</d:multistatus>';
+  }
+
+  test('测试连接在 VeriFin 目录写入探针并删除', () async {
+    final requests = <String>[];
+    final server = await startServer((request) async {
+      requests.add('${request.method} ${request.uri.path}');
+      switch (request.method) {
+        case 'MKCOL':
+          request.response.statusCode = HttpStatus.created;
+        case 'PROPFIND':
+          request.response.statusCode = 207;
+          request.response.headers.contentType = ContentType(
+            'application',
+            'xml',
+            charset: 'utf-8',
+          );
+          request.response.write(multistatus(const <String>[]));
+        case 'PUT':
+          await request.drain<void>();
+          request.response.statusCode = HttpStatus.created;
+        case 'DELETE':
+          request.response.statusCode = HttpStatus.noContent;
+        default:
+          request.response.statusCode = HttpStatus.methodNotAllowed;
+      }
+      await request.response.close();
+    });
+
+    await webdavTestConnection(configFor(server));
+
+    expect(requests, <String>[
+      'MKCOL /dav/VeriFin/',
+      'PROPFIND /dav/VeriFin/',
+      'PUT /dav/VeriFin/verifin-write-test.tmp',
+      'DELETE /dav/VeriFin/verifin-write-test.tmp',
+    ]);
+  });
+
+  test('测试连接在目录不可写时给出可操作错误', () async {
+    final server = await startServer((request) async {
+      switch (request.method) {
+        case 'MKCOL':
+          request.response.statusCode = HttpStatus.created;
+        case 'PROPFIND':
+          request.response.statusCode = 207;
+          request.response.headers.contentType = ContentType(
+            'application',
+            'xml',
+            charset: 'utf-8',
+          );
+          request.response.write(multistatus(const <String>[]));
+        case 'PUT':
+          await request.drain<void>();
+          request.response.statusCode = HttpStatus.notFound;
+        default:
+          request.response.statusCode = HttpStatus.noContent;
+      }
+      await request.response.close();
+    });
+
+    await expectLater(
+      webdavTestConnection(configFor(server)),
+      throwsA(
+        isA<WebdavException>().having(
+          (error) => error.message,
+          'message',
+          contains('备份目录'),
+        ),
+      ),
+    );
+  });
+
+  test('上传写入 VeriFin 目录', () async {
+    final paths = <String>[];
+    final server = await startServer((request) async {
+      paths.add('${request.method} ${request.uri.path}');
+      if (request.method == 'PUT') {
+        await request.drain<void>();
+      }
+      request.response.statusCode = request.method == 'MKCOL'
+          ? HttpStatus.created
+          : HttpStatus.created;
+      await request.response.close();
+    });
+    final file = await temporaryFile('verifin_upload_folder', 16);
+
+    await webdavUploadFile(
+      configFor(server),
+      'verifin-backup-20260101-000000.zip',
+      file.path,
+    );
+
+    expect(
+      paths,
+      contains('PUT /dav/VeriFin/verifin-backup-20260101-000000.zip'),
+    );
+  });
+
+  test('恢复列表合并 VeriFin 目录，并只挑出旧目录里的本应用备份', () async {
+    final server = await startServer((request) async {
+      if (request.method != 'PROPFIND') {
+        request.response.statusCode = HttpStatus.methodNotAllowed;
+        await request.response.close();
+        return;
+      }
+      request.response.headers.contentType = ContentType(
+        'application',
+        'xml',
+        charset: 'utf-8',
+      );
+      switch (request.uri.path) {
+        case '/dav/VeriFin/':
+          request.response.statusCode = 207;
+          request.response.write(
+            multistatus(const <String>[
+              '/dav/VeriFin/verifin-backup-20260102-000000.zip',
+            ]),
+          );
+        case '/dav/':
+          request.response.statusCode = 207;
+          request.response.write(
+            multistatus(const <String>[
+              '/dav/verifin-backup-20260101-000000.zip',
+              '/dav/other.zip',
+            ]),
+          );
+        default:
+          request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+
+    final files = await webdavList(configFor(server));
+    final names = files.map((file) => file.name).toList();
+    expect(names, contains('verifin-backup-20260101-000000.zip'));
+    expect(names, contains('verifin-backup-20260102-000000.zip'));
+    expect(names, isNot(contains('other.zip')));
+  });
+
   test('upload can be cancelled while streaming the request body', () async {
     final server = await startServer((request) async {
       if (request.method == 'MKCOL') {

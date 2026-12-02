@@ -550,7 +550,7 @@ class _RefundSheetState extends State<_RefundSheet> {
 
   Future<void> _editNote() async {
     final l10n = AppLocalizations.of(context);
-    final value = await showTextInputDialog(
+    final value = await showVeriTextInputDialog(
       context: context,
       title: l10n.commonNote,
       label: l10n.commonNote,
@@ -602,7 +602,7 @@ class _RefundSheetState extends State<_RefundSheet> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.refundRecordsTitle,
       message: l10n.refundDeleteConfirm,

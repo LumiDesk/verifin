@@ -366,7 +366,7 @@ class _AssetDisplaySettingsPageState extends State<AssetDisplaySettingsPage> {
 
   Future<void> _enterCustomCoverUrl() async {
     final l10n = AppLocalizations.of(context);
-    final url = await showTextInputDialog(
+    final url = await showVeriTextInputDialog(
       context: context,
       title: l10n.coverCustomTitle,
       label: l10n.coverUrlLabel,
@@ -392,7 +392,7 @@ class _AssetDisplaySettingsPageState extends State<AssetDisplaySettingsPage> {
     if (crop == null || !mounted) {
       return;
     }
-    final dataUrl = await runWithLoadingDialog<String?>(
+    final dataUrl = await runWithVeriLoadingDialog<String?>(
       context: context,
       message: l10n.coverGenerating,
       task: () => cropImageDataUrl(

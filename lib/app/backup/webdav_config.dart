@@ -11,7 +11,8 @@ class WebdavConfig {
     this.autoUpload = false,
   });
 
-  /// 备份所在的 WebDAV 目录 URL（集合），如 `https://dav.example.com/verifin/`。
+  /// WebDAV 服务器地址（集合），如 `https://dav.jianguoyun.com/dav/`。
+  /// 备份实际写入该地址下的 [webdavBackupFolder] 文件夹。
   final String url;
   final String username;
   final String password;
@@ -96,6 +97,21 @@ String normalizeCollectionUrl(String url) {
 /// 拼接集合 URL 与文件名，得到文件的完整 URL。
 String joinWebdavUrl(String collectionUrl, String filename) {
   return '${normalizeCollectionUrl(collectionUrl)}${Uri.encodeComponent(filename)}';
+}
+
+/// 备份在 WebDAV 上的应用文件夹名。
+///
+/// 不直接写用户配置的根目录：坚果云等网盘不允许在根目录创建文件，
+/// 统一的子文件夹也让用户在网盘里一眼认出本应用的备份。
+const String webdavBackupFolder = 'VeriFin';
+
+/// 备份实际写入的集合 URL：配置地址下的 [webdavBackupFolder] 文件夹。
+String webdavBackupFolderUrl(String collectionUrl) {
+  final base = normalizeCollectionUrl(collectionUrl);
+  if (base.isEmpty) {
+    return '';
+  }
+  return '$base$webdavBackupFolder/';
 }
 
 /// 从 WebDAV 文件列表挑出应删除的旧自动备份（只处理 [autoBackupFilePrefix] 前缀，
