@@ -13,6 +13,7 @@ import '../app/haptics.dart';
 import '../app/model_lookup.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/text_preview.dart';
 import '../app/money.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
@@ -350,7 +351,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                         label: AppLocalizations.of(context).commonNote,
                         value: _noteController.text.trim().isEmpty
                             ? AppLocalizations.of(context).noteHint
-                            : _noteController.text.trim(),
+                            : notePreview(_noteController.text.trim()),
                         placeholder: _noteController.text.trim().isEmpty,
                         onTap: _editNote,
                       ),
@@ -1236,6 +1237,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       label: AppLocalizations.of(context).commonNote,
       initialValue: _noteController.text,
       allowEmpty: true,
+      maxLength: kMaxNoteLength,
     );
     if (note != null && mounted) {
       setState(() => _noteController.text = note);

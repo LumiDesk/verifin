@@ -8,6 +8,7 @@ import '../app/entry_currency_draft.dart';
 import '../app/ledger_math.dart';
 import '../app/model_lookup.dart';
 import '../app/models.dart';
+import '../app/text_preview.dart';
 import '../app/money.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
@@ -216,7 +217,7 @@ class _RefundRow extends StatelessWidget {
                   Text(
                     '${settled ? l10n.refundStatusSettled : l10n.refundStatusPending}'
                     ' · ${recordDateLabel(l10n, date)}'
-                    '${refund.note.isEmpty ? '' : ' · ${refund.note}'}',
+                    '${refund.note.isEmpty ? '' : ' · ${notePreview(refund.note)}'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -555,6 +556,7 @@ class _RefundSheetState extends State<_RefundSheet> {
       label: l10n.commonNote,
       initialValue: _note,
       allowEmpty: true,
+      maxLength: kMaxNoteLength,
     );
     if (value == null || !mounted) {
       return;

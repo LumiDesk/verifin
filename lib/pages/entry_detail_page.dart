@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/ai/ai_entry_parser.dart';
 import '../app/id_generator.dart';
@@ -928,6 +929,9 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
                       key: const Key('entry_note_field'),
                       controller: _noteController,
                       maxLines: 1,
+                      inputFormatters: <TextInputFormatter>[
+                        LengthLimitingTextInputFormatter(kMaxNoteLength),
+                      ],
                       decoration: InputDecoration(
                         labelText: AppLocalizations.of(context).commonNote,
                         hintText: AppLocalizations.of(context).noteHint,

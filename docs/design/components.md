@@ -173,7 +173,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `bindAutoSaveText` | 纯函数 | `app/auto_save.dart` | 把 `TextEditingController` 接到自动保存：输入法组合期间不触发，组合结束后按防抖提交；返回移除监听的函数 |
 | `AutoSaveFailureBanner` | Widget | `common_widgets.dart` | 自动保存失败的页内提示（只有失败时出现），提供重试；成功与保存中不占版面 |
 | `AutoSavePopScope` | Widget | `common_widgets.dart` | 自动保存页的返回守卫：无未落盘改动时直接退出；有改动先 `flush()`，成功才退出，失败才询问是否放弃修改并离开。与 `UnsavedChangesGuard` 的三选一对话框不同 |
-| `showTextInputDialog` | Dialog 函数 | `sheets.dart` | **统一文本输入**；`allowEmpty`、`keyboardType`；返回 trim 后 `String?` |
+| `showTextInputDialog` | Dialog 函数 | `sheets.dart` | **统一文本输入**；`allowEmpty`、`keyboardType`、`maxLength`（传入时用 `LengthLimitingTextInputFormatter` 限长）；返回 trim 后 `String?` |
 | `showOptionSheet<T>` | Sheet 函数 | `sheets.dart` | 动态、较长或需 `sectionOf` 分区的通用单选底部弹窗；2–8 项静态受控单选优先用 `AnchoredMenuChoice<T>`；返回 `T?` |
 | `showVeriModalSheet<T>` | Sheet 函数 | `sheets.dart` | 领域弹窗的统一 chrome 入口；页面需要自定义内容时使用它，不得直接调用 `showModalBottomSheet`；支持拖拽把手、滚动控制、安全区、表面色和泛型返回值 |
 | `showLedgerBookEditorSheet` | Sheet 函数 | `sheets.dart` | 新建账本统一表单，同时收集名称与本位币，返回命名 record；取消返回 `null` |
@@ -218,6 +218,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | 信用类账户 | `credit_card.dart` | `nextDueDate` `daysUntilDue` `nextStatementDate` `currentBillingCycle` `usedCredit` `availableCredit` `billingCycleExpense`；卡号 `cardLast4Of`（在 `models.dart`） |
 | 记账自动识别 | `category_suggest.dart` | `suggestEntry`（推断类型/分类/标签/备注）；`EntrySuggestion`；`lastUsedAccountIdForCategory`（该分类上次用过的账户，记账页在自动识别开启时用它预选账户） |
 | 多币种草稿缩放 | `entry_currency_draft.dart` | `scaleDependentCurrencyAmount`——手工/导入/旧数据或固定周期规则改原币金额时保持既有结算比例，并按目标币种规整 |
+| 长文本预览 | `text_preview.dart` | `notePreview`（取前 N 个 Unicode 码点 + 省略号）：列表/摘要渲染备注前必须走它，避免历史超长备注参与整段布局；备注输入上限是 `models/ledger_entry.dart` 的 `kMaxNoteLength`（10k） |
 | 账目数据校验 | `ledger_data_validation.dart` | `validateLedgerEntries` `LedgerDataValidationIssue`——交易聚合、账单导入和备份恢复共用的三层金额/退款/引用校验 |
 | 附件选择与压缩 | `app/attachment_picker.dart`、`app/attachment_picker_image_picker.dart` | `pickAttachmentImages`（相册一次多选、拍照单张；按顺序逐张压缩并回调，返回 `AttachmentPickOutcome{picked,added,failed,stoppedEarly,error}`；`debugAttachmentPickImagesOverride` 供测试注入）、`compressAttachmentImage`（纯函数，最长边 1600 / JPEG 80）。页面统一经 `pickAndAddAttachments` 调用，不得直接创建 `ImagePicker` |
 | 附件存储与备份管线 | `attachments/attachment_store.dart`、`backup/backup_archive.dart`、`backup/legacy_json_stream.dart`、`backup/backup_service.dart`、`backup/backup_storage_*.dart` | `AttachmentStore`——附件字节**唯一入口**（文件存储 + 导入暂存 + 孤儿回收 + 迁移期按需物化；生产 `FileAttachmentStore`、测试 `InMemoryAttachmentStore`），绘制层禁止自行拼附件路径或直接用 `File`；`packBackupArchiveToFile` / `unpackBackupArchiveFile`（流式 zip，附件 store 模式、逐条落盘）；`rewriteLegacyBackupJson`（旧版内嵌 base64 备份的前向事件流重写）。**恢复入口**：`BackupService.chooseBackupFile()`（自带 SAF 选择器，只回传 `PickedBackupFile{uri,name,size}`，不要用 `file_selector`——它会把整份文件读进内存）、`BackupService.stageBackupFile(uri)`（原生流式复制到缓存，返回 `StagedCacheFile{path,byteSize,owned}`，**只有 `owned` 才允许调用方删除**）、`availableBackupStorageBytes`（Android `StatFs` 解包空间预检）。旧库 `data_url` 的读取与回收在仓储层：`loadAttachmentDataUrl`/`attachmentIdsWithLegacyData`/`clearAttachmentDataUrl`、`hasLegacyAttachmentColumn`、`dropLegacyAttachmentData`（迁移完成后去列 + VACUUM），`loadAttachments` **只读元数据列** |

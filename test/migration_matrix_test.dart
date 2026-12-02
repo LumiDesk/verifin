@@ -123,6 +123,39 @@ void main() {
     }
   });
 
+  test('超长备注：v20/v21 迁移不整行读取用户文本（Issue 134）', () async {
+    final path = '${tempDir.path}/oversized_note.db';
+    final raw = await databaseFactoryFfi.openDatabase(path);
+    for (final statement in _schemaV1) {
+      await raw.execute(statement);
+    }
+    await _seedV1Data(raw);
+    for (var version = 2; version <= 19; version++) {
+      await AppDatabase.migrations[version]!(raw);
+    }
+    // 1M 个中文字符约 3MB UTF-8，超过 Android CursorWindow 的 2MB 单行上限。
+    final hugeNote = '长' * 1000000;
+    await raw.update('entries', <String, Object?>{
+      'note': hugeNote,
+    }, where: "id = 'e1'");
+    await raw.execute('PRAGMA user_version = 19');
+
+    // 直接经迁移注册表跑 v20/v21，并用守卫库禁掉 `SELECT *`：
+    // ffi 没有 CursorWindow 语义，这样才能在 CI 里锁住「不得整行读取」。
+    final guarded = _NoSelectAllDatabase(raw);
+    await AppDatabase.migrations[20]!(guarded);
+    await AppDatabase.migrations[21]!(guarded);
+
+    final row = (await raw.query(
+      'entries',
+      columns: const <String>['note', 'amount'],
+      where: "id = 'e1'",
+    )).single;
+    expect(row['note'], hugeNote);
+    expect(row['amount'], 2550);
+    await raw.close();
+  });
+
   for (var start = 1; start < AppDatabase.schemaVersion; start++) {
     test('v$start 起步升级到最新：结构与全新库一致、数据完整幸存', () async {
       final path = '${tempDir.path}/from_v$start.db';
@@ -788,4 +821,177 @@ Future<Map<String, Object?>> _describeSchema(Database db) async {
       .map((row) => row['name'] as String)
       .toList();
   return description;
+}
+
+/// 迁移读取守卫：对 entries/accounts/recurring_rules 的无 `columns` 查询
+/// （即 `SELECT *`）直接失败。Android 上 `SELECT *` 会把 `note` 等大文本塞进
+/// 2MB 的 CursorWindow；ffi 没有窗口语义，只能靠这个守卫兜住回归（Issue 134）。
+class _NoSelectAllDatabase implements Database {
+  _NoSelectAllDatabase(this._inner);
+
+  final Database _inner;
+
+  static const Set<String> _userTextTables = <String>{
+    'entries',
+    'accounts',
+    'recurring_rules',
+  };
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) {
+    if (_userTextTables.contains(table) && columns == null) {
+      throw StateError('迁移不得对 $table 执行 SELECT *（Issue 134）');
+    }
+    return _inner.query(
+      table,
+      distinct: distinct,
+      columns: columns,
+      where: where,
+      whereArgs: whereArgs,
+      groupBy: groupBy,
+      having: having,
+      orderBy: orderBy,
+      limit: limit,
+      offset: offset,
+    );
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) => _inner.rawQuery(sql, arguments);
+
+  @override
+  Future<QueryCursor> rawQueryCursor(
+    String sql,
+    List<Object?>? arguments, {
+    int? bufferSize,
+  }) => _inner.rawQueryCursor(sql, arguments, bufferSize: bufferSize);
+
+  @override
+  Future<QueryCursor> queryCursor(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+    int? bufferSize,
+  }) => _inner.queryCursor(
+    table,
+    distinct: distinct,
+    columns: columns,
+    where: where,
+    whereArgs: whereArgs,
+    groupBy: groupBy,
+    having: having,
+    orderBy: orderBy,
+    limit: limit,
+    offset: offset,
+    bufferSize: bufferSize,
+  );
+
+  @override
+  Future<void> execute(String sql, [List<Object?>? arguments]) =>
+      _inner.execute(sql, arguments);
+
+  @override
+  Future<int> rawInsert(String sql, [List<Object?>? arguments]) =>
+      _inner.rawInsert(sql, arguments);
+
+  @override
+  Future<int> rawUpdate(String sql, [List<Object?>? arguments]) =>
+      _inner.rawUpdate(sql, arguments);
+
+  @override
+  Future<int> update(
+    String table,
+    Map<String, Object?> values, {
+    String? where,
+    List<Object?>? whereArgs,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) => _inner.update(
+    table,
+    values,
+    where: where,
+    whereArgs: whereArgs,
+    conflictAlgorithm: conflictAlgorithm,
+  );
+
+  @override
+  Future<int> rawDelete(String sql, [List<Object?>? arguments]) =>
+      _inner.rawDelete(sql, arguments);
+
+  @override
+  Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) =>
+      _inner.delete(table, where: where, whereArgs: whereArgs);
+
+  @override
+  Future<int> insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) => _inner.insert(
+    table,
+    values,
+    nullColumnHack: nullColumnHack,
+    conflictAlgorithm: conflictAlgorithm,
+  );
+
+  @override
+  Batch batch() => _inner.batch();
+
+  @override
+  Database get database => _inner.database;
+
+  @override
+  String get path => _inner.path;
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function(Transaction txn) action, {
+    bool? exclusive,
+  }) => _inner.transaction(action, exclusive: exclusive);
+
+  @override
+  Future<T> readTransaction<T>(Future<T> Function(Transaction txn) action) =>
+      _inner.readTransaction(action);
+
+  // 接口完整性需要转发这两个测试专用方法；实际不会被迁移调用。
+  @override
+  Future<T> devInvokeMethod<T>(String method, [Object? arguments]) =>
+      // ignore: deprecated_member_use
+      _inner.devInvokeMethod<T>(method, arguments);
+
+  @override
+  Future<T> devInvokeSqlMethod<T>(
+    String method,
+    String sql, [
+    List<Object?>? arguments,
+  ]) =>
+      // ignore: deprecated_member_use
+      _inner.devInvokeSqlMethod<T>(method, sql, arguments);
 }

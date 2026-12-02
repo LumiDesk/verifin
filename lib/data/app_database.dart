@@ -679,10 +679,34 @@ class AppDatabase {
       return;
     }
     await db.execute(_entriesTableV21Named(_entriesTableV21Name));
+    // 先整表 SQL 拷贝（金额仍是 REAL，下一轮再按 id 更新为整数）：`note` 等
+    // 大文本不经过 CursorWindow，见 `_copySharedColumns` 的说明。
+    await _copySharedColumns(
+      db,
+      source: 'entries',
+      target: _entriesTableV21Name,
+    );
     const pageSize = 2000;
     var offset = 0;
     while (true) {
-      final rows = await db.query('entries', limit: pageSize, offset: offset);
+      final rows = await db.query(
+        'entries',
+        columns: const <String>[
+          'id',
+          'amount',
+          'currency_code',
+          'account_amount',
+          'account_id',
+          'to_account_amount',
+          'to_account_id',
+          'base_amount',
+          'fee',
+          'refunded_amount',
+          'book_id',
+        ],
+        limit: pageSize,
+        offset: offset,
+      );
       if (rows.isEmpty) {
         break;
       }
@@ -698,23 +722,28 @@ class AppDatabase {
         final bookCurrency =
             bookCurrencies[row['book_id'] as String? ?? ''] ??
             defaultCurrencyCode;
-        final mapped = Map<String, Object?>.of(row);
-        mapped['amount'] = _realToMinor(row['amount'], entryCurrency);
-        mapped['account_amount'] = _realToMinorOrNull(
-          row['account_amount'],
-          accountCurrency,
+        batch.update(
+          _entriesTableV21Name,
+          <String, Object?>{
+            'amount': _realToMinor(row['amount'], entryCurrency),
+            'account_amount': _realToMinorOrNull(
+              row['account_amount'],
+              accountCurrency,
+            ),
+            'to_account_amount': _realToMinorOrNull(
+              row['to_account_amount'],
+              toAccountCurrency,
+            ),
+            'base_amount': _realToMinor(row['base_amount'], bookCurrency),
+            'fee': _realToMinor(row['fee'], accountCurrency),
+            'refunded_amount': _realToMinor(
+              row['refunded_amount'],
+              entryCurrency,
+            ),
+          },
+          where: 'id = ?',
+          whereArgs: <Object?>[row['id']],
         );
-        mapped['to_account_amount'] = _realToMinorOrNull(
-          row['to_account_amount'],
-          toAccountCurrency,
-        );
-        mapped['base_amount'] = _realToMinor(row['base_amount'], bookCurrency);
-        mapped['fee'] = _realToMinor(row['fee'], accountCurrency);
-        mapped['refunded_amount'] = _realToMinor(
-          row['refunded_amount'],
-          entryCurrency,
-        );
-        batch.insert(_entriesTableV21Name, mapped);
       }
       await batch.commit(noResult: true);
       offset += rows.length;
@@ -737,20 +766,33 @@ class AppDatabase {
       return;
     }
     await db.execute(_accountsTableV21Named(_accountsTableV21Name));
-    final rows = await db.query('accounts');
+    // `note` 等文本列走 SQLite 内部拷贝，只回读余额相关小列。
+    await _copySharedColumns(
+      db,
+      source: 'accounts',
+      target: _accountsTableV21Name,
+    );
+    final rows = await db.query(
+      'accounts',
+      columns: const <String>[
+        'id',
+        'initial_balance',
+        'credit_limit',
+        'currency_code',
+      ],
+    );
     final batch = db.batch();
     for (final row in rows) {
       final currency = (row['currency_code'] as String?) ?? defaultCurrencyCode;
-      final mapped = Map<String, Object?>.of(row);
-      mapped['initial_balance'] = _realToMinor(
-        row['initial_balance'],
-        currency,
+      batch.update(
+        _accountsTableV21Name,
+        <String, Object?>{
+          'initial_balance': _realToMinor(row['initial_balance'], currency),
+          'credit_limit': _realToMinorOrNull(row['credit_limit'], currency),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
       );
-      mapped['credit_limit'] = _realToMinorOrNull(
-        row['credit_limit'],
-        currency,
-      );
-      batch.insert(_accountsTableV21Name, mapped);
     }
     await batch.commit(noResult: true);
     await db.execute('DROP TABLE accounts');
@@ -772,7 +814,26 @@ class AppDatabase {
       return;
     }
     await db.execute(_recurringRulesTableV21Named(_recurringRulesTableV21Name));
-    final rows = await db.query('recurring_rules');
+    // `note` 等文本列走 SQLite 内部拷贝，只回读金额相关小列。
+    await _copySharedColumns(
+      db,
+      source: 'recurring_rules',
+      target: _recurringRulesTableV21Name,
+    );
+    final rows = await db.query(
+      'recurring_rules',
+      columns: const <String>[
+        'id',
+        'amount',
+        'currency_code',
+        'account_amount',
+        'account_id',
+        'to_account_amount',
+        'to_account_id',
+        'base_amount',
+        'book_id',
+      ],
+    );
     final batch = db.batch();
     for (final row in rows) {
       final ruleCurrency =
@@ -784,18 +845,23 @@ class AppDatabase {
       final bookCurrency =
           bookCurrencies[row['book_id'] as String? ?? ''] ??
           defaultCurrencyCode;
-      final mapped = Map<String, Object?>.of(row);
-      mapped['amount'] = _realToMinor(row['amount'], ruleCurrency);
-      mapped['account_amount'] = _realToMinorOrNull(
-        row['account_amount'],
-        accountCurrency,
+      batch.update(
+        _recurringRulesTableV21Name,
+        <String, Object?>{
+          'amount': _realToMinor(row['amount'], ruleCurrency),
+          'account_amount': _realToMinorOrNull(
+            row['account_amount'],
+            accountCurrency,
+          ),
+          'to_account_amount': _realToMinorOrNull(
+            row['to_account_amount'],
+            toAccountCurrency,
+          ),
+          'base_amount': _realToMinor(row['base_amount'], bookCurrency),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
       );
-      mapped['to_account_amount'] = _realToMinorOrNull(
-        row['to_account_amount'],
-        toAccountCurrency,
-      );
-      mapped['base_amount'] = _realToMinor(row['base_amount'], bookCurrency);
-      batch.insert(_recurringRulesTableV21Name, mapped);
     }
     await batch.commit(noResult: true);
     await db.execute('DROP TABLE recurring_rules');
@@ -883,10 +949,29 @@ class AppDatabase {
       return; // 结构已比 user_version 新（迁移矩阵会构造这种库）
     }
     await db.execute(_entriesTableNamed(_entriesTableV20Name));
+    // 整表拷贝在 SQLite 内部用 `INSERT ... SELECT` 完成：`note`/`tag_ids` 里可能
+    // 有一条超过 Android CursorWindow 2MB 上限的超长行，先 `SELECT *` 再在 Dart
+    // 里逐行 insert 会让升级事务直接抛 `Row too big`（Issue 134）。日期新列先占位，
+    // 随后只读小列按 id 批量换算——结果数据与旧实现完全一致。
+    await _copySharedColumns(
+      db,
+      source: 'entries',
+      target: _entriesTableV20Name,
+      omitted: const <String>{'occurred_at', 'settled_at'},
+      placeholders: const <String, Object?>{
+        'occurred_date': '',
+        'occurred_time': 0,
+      },
+    );
     const pageSize = 2000;
     var offset = 0;
     while (true) {
-      final rows = await db.query('entries', limit: pageSize, offset: offset);
+      final rows = await db.query(
+        'entries',
+        columns: const <String>['id', 'occurred_at', 'settled_at'],
+        limit: pageSize,
+        offset: offset,
+      );
       if (rows.isEmpty) {
         break;
       }
@@ -897,21 +982,24 @@ class AppDatabase {
             ? null
             : DateTime.fromMillisecondsSinceEpoch(occurredMillis);
         final settledMillis = row['settled_at'] as int?;
-        final mapped = Map<String, Object?>.of(row)
-          ..remove('occurred_at')
-          ..remove('settled_at');
-        mapped['occurred_date'] = occurredLocal == null
-            ? calendarDateKey(DateTime.now())
-            : calendarDateKey(occurredLocal);
-        mapped['occurred_time'] = occurredLocal == null
-            ? 0
-            : calendarSecondOfDay(occurredLocal);
-        mapped['settled_date'] = settledMillis == null
-            ? null
-            : calendarDateKey(
-                DateTime.fromMillisecondsSinceEpoch(settledMillis),
-              );
-        batch.insert(_entriesTableV20Name, mapped);
+        batch.update(
+          _entriesTableV20Name,
+          <String, Object?>{
+            'occurred_date': occurredLocal == null
+                ? calendarDateKey(DateTime.now())
+                : calendarDateKey(occurredLocal),
+            'occurred_time': occurredLocal == null
+                ? 0
+                : calendarSecondOfDay(occurredLocal),
+            'settled_date': settledMillis == null
+                ? null
+                : calendarDateKey(
+                    DateTime.fromMillisecondsSinceEpoch(settledMillis),
+                  ),
+          },
+          where: 'id = ?',
+          whereArgs: <Object?>[row['id']],
+        );
       }
       await batch.commit(noResult: true);
       offset += rows.length;
@@ -939,11 +1027,18 @@ class AppDatabase {
       return;
     }
     await db.execute(_recurringRulesTableNamed(_recurringRulesTableV20Name));
+    // 同 entries：文本列走 SQLite 内部拷贝，日期先占位再按 id 批量换算。
+    await _copySharedColumns(
+      db,
+      source: 'recurring_rules',
+      target: _recurringRulesTableV20Name,
+    );
     const pageSize = 2000;
     var offset = 0;
     while (true) {
       final rows = await db.query(
         'recurring_rules',
+        columns: const <String>['id', 'start_date', 'next_run_date'],
         limit: pageSize,
         offset: offset,
       );
@@ -952,16 +1047,25 @@ class AppDatabase {
       }
       final batch = db.batch();
       for (final row in rows) {
-        final mapped = Map<String, Object?>.of(row);
-        final startMillis = mapped.remove('start_date') as int?;
-        final nextMillis = mapped.remove('next_run_date') as int?;
-        mapped['start_date'] = startMillis == null
-            ? calendarDateKey(DateTime.now())
-            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(startMillis));
-        mapped['next_run_date'] = nextMillis == null
-            ? calendarDateKey(DateTime.now())
-            : calendarDateKey(DateTime.fromMillisecondsSinceEpoch(nextMillis));
-        batch.insert(_recurringRulesTableV20Name, mapped);
+        final startMillis = row['start_date'] as int?;
+        final nextMillis = row['next_run_date'] as int?;
+        batch.update(
+          _recurringRulesTableV20Name,
+          <String, Object?>{
+            'start_date': startMillis == null
+                ? calendarDateKey(DateTime.now())
+                : calendarDateKey(
+                    DateTime.fromMillisecondsSinceEpoch(startMillis),
+                  ),
+            'next_run_date': nextMillis == null
+                ? calendarDateKey(DateTime.now())
+                : calendarDateKey(
+                    DateTime.fromMillisecondsSinceEpoch(nextMillis),
+                  ),
+          },
+          where: 'id = ?',
+          whereArgs: <Object?>[row['id']],
+        );
       }
       await batch.commit(noResult: true);
       offset += rows.length;
@@ -985,6 +1089,53 @@ class AppDatabase {
       }
     }
     return null;
+  }
+
+  /// 表的列名（按建表顺序），迁移重建用于求「源表 / 目标表」的列交集。
+  static Future<List<String>> _tableColumns(Database db, String table) async {
+    final rows = await db.rawQuery('PRAGMA table_info($table)');
+    return <String>[
+      for (final row in rows)
+        if (row['name'] case final String name) name,
+    ];
+  }
+
+  /// 迁移重建的整表拷贝：只搬 [source] 与 [target] 的同名列，**不读进 Dart**。
+  ///
+  /// Android 的查询结果先装进 CursorWindow（默认 2MB/行）；`note` 这类无界文本
+  /// 一旦超过上限，`SELECT *` 就会抛 `Row too big to fit into CursorWindow`，让
+  /// 整个升级事务回滚（Issue 134）。`INSERT INTO ... SELECT ...` 完全在 SQLite
+  /// 内部完成，不产生游标窗口。
+  ///
+  /// [omitted] 排除旧表有、新表没有的列（如 v19 的 `occurred_at`/`settled_at`）；
+  /// [placeholders] 给新表新增的 NOT NULL 列填占位值，随后由调用方只读小列更新。
+  /// 目标表已有该列时以 [placeholders] 为准，避免 INSERT 出现重复列。
+  static Future<void> _copySharedColumns(
+    Database db, {
+    required String source,
+    required String target,
+    Set<String> omitted = const <String>{},
+    Map<String, Object?> placeholders = const <String, Object?>{},
+  }) async {
+    final sourceColumns = (await _tableColumns(db, source)).toSet();
+    final targetColumns = (await _tableColumns(db, target)).toSet();
+    final shared = <String>[
+      for (final column in sourceColumns)
+        if (!omitted.contains(column) &&
+            targetColumns.contains(column) &&
+            !placeholders.containsKey(column))
+          column,
+    ];
+    final insertColumns = <String>[...shared, ...placeholders.keys];
+    final selectValues = <String>[
+      ...shared,
+      for (var index = 0; index < placeholders.length; index++) '?',
+    ];
+    await db.execute(
+      'INSERT INTO $target (${insertColumns.join(', ')}) '
+      'SELECT ${selectValues.join(', ')} FROM $source',
+      placeholders.values.toList(growable: false),
+    );
   }
 
   /// 把全局标签复制到每个账本，并重写交易的 `tag_ids`。

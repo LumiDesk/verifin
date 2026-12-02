@@ -6,6 +6,7 @@ import '../app/currency_math.dart';
 import '../app/haptics.dart';
 import '../app/model_lookup.dart';
 import '../app/models.dart';
+import '../app/text_preview.dart';
 import '../app/veri_fin_scope.dart';
 import '../l10n/app_localizations.dart';
 import 'refund_editor.dart';
@@ -102,7 +103,7 @@ class _PendingRefundRow extends StatelessWidget {
     final context1 = expense == null
         ? ''
         : (expense.note.isNotEmpty
-              ? expense.note
+              ? notePreview(expense.note)
               : controller.categoryById(expense.categoryId).label);
     final accountName = accountDisplayName(
       controller.accounts,

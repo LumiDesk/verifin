@@ -13,6 +13,7 @@ import '../app/feedback.dart';
 import '../app/haptics.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/text_preview.dart';
 import '../app/money.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
@@ -241,7 +242,7 @@ class _RecurringRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    rule.note.isEmpty ? category.label : rule.note,
+                    rule.note.isEmpty ? category.label : notePreview(rule.note),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1026,6 +1027,7 @@ class _RecurringRuleEditPageState extends State<RecurringRuleEditPage> {
       label: AppLocalizations.of(context).commonNote,
       initialValue: _noteController.text,
       allowEmpty: true,
+      maxLength: kMaxNoteLength,
     );
     if (note != null && mounted) {
       _change(() => _noteController.text = note);

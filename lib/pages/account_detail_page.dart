@@ -19,6 +19,7 @@ import '../app/haptics.dart';
 import '../app/icon_catalog.dart';
 import '../app/ledger_math.dart';
 import '../app/models.dart';
+import '../app/text_preview.dart';
 import '../app/money.dart';
 import '../app/series_math.dart';
 import '../app/veri_fin_scope.dart';
@@ -410,7 +411,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
                         title: AppLocalizations.of(context).commonNote,
                         trailing: currentAccount.note.isEmpty
                             ? AppLocalizations.of(context).commonNoneShort
-                            : currentAccount.note,
+                            : notePreview(currentAccount.note),
                         trailingIcon: Icons.chevron_right,
                         onTap: () => _editAccountNote(currentAccount),
                       ),
@@ -933,6 +934,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       label: AppLocalizations.of(context).commonNote,
       initialValue: account.note,
       allowEmpty: true,
+      maxLength: kMaxNoteLength,
     );
     if (note != null && mounted) {
       _apply(() => _draftAccount = account.copyWith(note: note));

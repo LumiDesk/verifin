@@ -32,7 +32,15 @@ String decodeUtf16Bytes(Uint8List bytes) => utf16.decode(bytes);
 // CSV / TSV 分词
 // ---------------------------------------------------------------------------
 
+/// 单个 CSV/TSV 字段的字符上限。第三方导出里一个未转义的引号会让 parser 把后续
+/// 内容全吞进同一字段；超过上限直接失败，避免静默产出一条数 MB 的备注。
+const int _maxDelimitedFieldChars = 100000;
+
 /// 解析 CSV（兼容引号包裹、字段内逗号与换行、双引号转义、CRLF）。
+///
+/// 只有**字段开头**的 `"` 才开启引号字段；未加引号字段中间的 `"` 按普通字符
+/// 处理。旧实现把任意位置的 `"` 都当成引号开始，商户名里一个未配对的引号就会
+/// 把文件后续行吞进同一字段（Issue 134 的超长备注来源之一）。
 List<List<String>> parseCsv(String input) {
   final rows = <List<String>>[];
   var field = StringBuffer();
@@ -40,6 +48,13 @@ List<List<String>> parseCsv(String input) {
   var inQuotes = false;
   var fieldStarted = false;
   var rowHasContent = false;
+
+  void writeChar(String char) {
+    if (field.length >= _maxDelimitedFieldChars) {
+      throw const FormatException('CSV 字段过长（可能存在未转义的引号），请检查导出文件');
+    }
+    field.write(char);
+  }
 
   void endField() {
     row.add(field.toString());
@@ -62,22 +77,28 @@ List<List<String>> parseCsv(String input) {
     if (inQuotes) {
       if (char == '"') {
         if (i + 1 < input.length && input[i + 1] == '"') {
-          field.write('"');
+          writeChar('"');
           i++;
         } else {
           inQuotes = false;
         }
       } else {
-        field.write(char);
+        writeChar(char);
         rowHasContent = true;
       }
       continue;
     }
     switch (char) {
       case '"':
-        inQuotes = true;
+        if (!fieldStarted) {
+          inQuotes = true;
+          rowHasContent = true;
+        } else {
+          // 字段中间的引号按字面量处理：RFC 4180 只允许引号包裹整个字段。
+          writeChar(char);
+          rowHasContent = true;
+        }
         fieldStarted = true;
-        rowHasContent = true;
         break;
       case ',':
         endField();
@@ -88,7 +109,7 @@ List<List<String>> parseCsv(String input) {
         endRow();
         break;
       default:
-        field.write(char);
+        writeChar(char);
         if (char.trim().isNotEmpty) {
           rowHasContent = true;
         }
@@ -107,6 +128,9 @@ List<List<String>> parseCsv(String input) {
 List<List<String>> parseTsv(String input) {
   final rows = <List<String>>[];
   for (final rawLine in input.split('\n')) {
+    if (rawLine.length > _maxDelimitedFieldChars) {
+      throw const FormatException('TSV 行过长（可能存在格式错误），请检查导出文件');
+    }
     final line = rawLine.replaceAll('\r', '');
     if (line.trim().isEmpty) {
       continue;
