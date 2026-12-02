@@ -5099,7 +5099,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudBackupWebdavHint.
   ///
   /// In zh, this message translates to:
-  /// **'支持 WebDAV（群晖、坚果云、Nextcloud 等）。配置后可手动上传，也可让自动备份一并上传。'**
+  /// **'支持 WebDAV（群晖、坚果云、Nextcloud 等）。备份统一保存在地址下的 VeriFin 文件夹，配置后可手动上传，也可让自动备份一并上传。'**
   String get cloudBackupWebdavHint;
 
   /// No description provided for @backupSettingsTitle.
@@ -5687,8 +5687,14 @@ abstract class AppLocalizations {
   /// No description provided for @webdavUrlLabel.
   ///
   /// In zh, this message translates to:
-  /// **'服务器目录地址'**
+  /// **'服务器地址'**
   String get webdavUrlLabel;
+
+  /// No description provided for @webdavAppFolderNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份会保存在该地址下的 VeriFin 文件夹中。'**
+  String get webdavAppFolderNote;
 
   /// No description provided for @webdavUserLabel.
   ///

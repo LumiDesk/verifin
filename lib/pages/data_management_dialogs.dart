@@ -354,7 +354,17 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
               keyboardType: TextInputType.url,
               decoration: InputDecoration(
                 labelText: l10n.webdavUrlLabel,
-                hintText: 'https://dav.example.com/verifin/',
+                hintText: 'https://dav.example.com/dav/',
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.webdavAppFolderNote,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
+                height: 1.4,
               ),
             ),
             const SizedBox(height: 8),

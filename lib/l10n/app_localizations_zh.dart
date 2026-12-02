@@ -2781,7 +2781,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudBackupWebdavHint =>
-      '支持 WebDAV（群晖、坚果云、Nextcloud 等）。配置后可手动上传，也可让自动备份一并上传。';
+      '支持 WebDAV（群晖、坚果云、Nextcloud 等）。备份统一保存在地址下的 VeriFin 文件夹，配置后可手动上传，也可让自动备份一并上传。';
 
   @override
   String get backupSettingsTitle => '备份设置';
@@ -3101,7 +3101,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearLabel => '清除';
 
   @override
-  String get webdavUrlLabel => '服务器目录地址';
+  String get webdavUrlLabel => '服务器地址';
+
+  @override
+  String get webdavAppFolderNote => '备份会保存在该地址下的 VeriFin 文件夹中。';
 
   @override
   String get webdavUserLabel => '账号';

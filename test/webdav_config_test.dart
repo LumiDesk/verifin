@@ -51,6 +51,20 @@ void main() {
     });
   });
 
+  group('webdavBackupFolderUrl', () {
+    test('备份地址指向配置地址下的 VeriFin 文件夹', () {
+      expect(
+        webdavBackupFolderUrl('https://dav.jianguoyun.com/dav/'),
+        'https://dav.jianguoyun.com/dav/VeriFin/',
+      );
+      expect(
+        webdavBackupFolderUrl('https://dav.example.com/backups'),
+        'https://dav.example.com/backups/VeriFin/',
+      );
+      expect(webdavBackupFolderUrl('  '), '');
+    });
+  });
+
   group('WebdavConfig', () {
     test('encode/decode 往返', () {
       const config = WebdavConfig(

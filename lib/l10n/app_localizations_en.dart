@@ -2840,7 +2840,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudBackupWebdavHint =>
-      'WebDAV is supported (Synology, Nutstore, Nextcloud, etc.). Once configured, you can upload manually or include the upload in automatic backups.';
+      'WebDAV is supported (Synology, Nutstore, Nextcloud, etc.). Backups are stored in a VeriFin folder under the address. Once configured, you can upload manually or include the upload in automatic backups.';
 
   @override
   String get backupSettingsTitle => 'Backup settings';
@@ -3167,7 +3167,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearLabel => 'Clear';
 
   @override
-  String get webdavUrlLabel => 'Server folder URL';
+  String get webdavUrlLabel => 'Server URL';
+
+  @override
+  String get webdavAppFolderNote =>
+      'Backups are stored in a VeriFin folder under this address.';
 
   @override
   String get webdavUserLabel => 'Username';
