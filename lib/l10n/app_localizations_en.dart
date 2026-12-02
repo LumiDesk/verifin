@@ -2806,7 +2806,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themePickerTitle => 'Choose theme';
 
   @override
-  String get dataMgmtSubtitle => 'Back up and restore local data';
+  String get dataMgmtSubtitle => 'Backups, import and reset';
 
   @override
   String get exportData => 'Export to file';
@@ -2824,10 +2824,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFromSheets => 'Import bills';
 
   @override
+  String get dataSectionBackupRestore => 'Backup & restore';
+
+  @override
   String get dataSectionLocalBackup => 'Local backup';
 
   @override
-  String get dataSectionMaintenance => 'Maintenance';
+  String get dataSectionReset => 'Reset';
+
+  @override
+  String get localBackupPageSubtitle => 'Backup folder and manual backup';
+
+  @override
+  String get cloudBackupTitle => 'Cloud backup';
+
+  @override
+  String get cloudBackupSubtitle => 'Upload to your own cloud storage';
+
+  @override
+  String get cloudBackupWebdavSection => 'WebDAV';
+
+  @override
+  String get cloudBackupWebdavHint =>
+      'WebDAV is supported (Synology, Nutstore, Nextcloud, etc.). Once configured, you can upload manually or include the upload in automatic backups.';
+
+  @override
+  String get backupSettingsTitle => 'Backup settings';
+
+  @override
+  String get backupSettingsSubtitle => 'Automatic backup and encryption';
+
+  @override
+  String get backupDestinationNeeded => 'Set a destination';
+
+  @override
+  String get backupDestinationMissingHint =>
+      'Automatic backup has no destination yet: choose a backup folder in Local backup, or enable auto upload in Cloud backup.';
 
   @override
   String get downloadCsvTemplate => 'Download CSV template';
@@ -3011,9 +3043,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noEncryptHint => 'Future backups unencrypted';
 
   @override
-  String get webdavSection => 'WebDAV cloud backup';
-
-  @override
   String get webdavServer => 'WebDAV server';
 
   @override
@@ -3036,6 +3065,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoUploadWebdav => 'Auto-upload to WebDAV';
+
+  @override
+  String get autoUploadWebdavHint =>
+      'Also upload to WebDAV whenever an automatic backup runs';
 
   @override
   String get clearWebdav => 'Clear WebDAV config';

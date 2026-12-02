@@ -1,5 +1,5 @@
-// 数据管理页：从 profile_pages 拆出。集中导出/导入/初始化与备份子系统
-// （本地目录 SAF、加密、WebDAV、账单导入）的入口与流程。
+// 数据管理页：备份与恢复的入口中枢。具体流程在四个 part 里：
+// 共享命令（actions）、本地备份、云备份、备份设置；账单导入与初始化仍在本页。
 import 'dart:async';
 import 'dart:io';
 
@@ -24,1241 +24,120 @@ import '../app/ledger_math.dart';
 import '../l10n/app_localizations.dart';
 import '../app/veri_fin_controller.dart';
 import '../app/veri_fin_scope.dart';
-import 'app_log_page.dart';
 import 'import_preview_page.dart';
 import 'sheets.dart';
 
+part 'data_management_actions.dart';
+part 'data_management_backup_settings_page.dart';
+part 'data_management_cloud_page.dart';
 part 'data_management_dialogs.dart';
+part 'data_management_local_page.dart';
 
 const List<int> _backupIntervalOptions = <int>[1, 3, 6, 12, 24, 48, 72];
 const List<int> _backupRetentionOptions = <int>[3, 5, 10, 20, 50];
 
-class DataManagementPage extends StatefulWidget {
+class DataManagementPage extends StatelessWidget {
   const DataManagementPage({super.key});
-
-  @override
-  State<DataManagementPage> createState() => _DataManagementPageState();
-}
-
-class _DataManagementPageState extends State<DataManagementPage> {
-  late final AutoSave _autoSave;
-  late BackupFrequency _draftFrequency;
-  late int _draftIntervalHours;
-  late int _draftRetention;
-  late bool _draftWebdavAutoUpload;
-  bool _initialized = false;
-
-  @override
-  void dispose() {
-    _autoSave.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_initialized) {
-      return;
-    }
-    _initialized = true;
-    final controller = VeriFinScope.of(context);
-    final backup = controller.backupSettings;
-    _draftFrequency = backup.frequency;
-    _draftIntervalHours = backup.intervalHours;
-    _draftRetention = backup.retention;
-    _draftWebdavAutoUpload = controller.webdavConfig.autoUpload;
-    _autoSave = AutoSave(save: _save, logger: controller.logger);
-  }
-
-  void _apply(VoidCallback update) {
-    setState(update);
-    _autoSave.schedule(immediate: true);
-  }
 
   @override
   Widget build(BuildContext context) {
     final controller = VeriFinScope.of(context);
-
-    return AutoSavePopScope(
-      autoSave: _autoSave,
-      child: Scaffold(
-        body: SafeArea(
-          child: VeriPage(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
-              children: <Widget>[
-                VeriHeader(
-                  title: AppLocalizations.of(context).dataManagement,
-                  subtitle: AppLocalizations.of(context).dataMgmtSubtitle,
-                  showBack: true,
-                ),
-                const SizedBox(height: 10),
-                AutoSaveFailureBanner(autoSave: _autoSave),
-                _sectionLabel(
-                  context,
-                  AppLocalizations.of(context).dataSectionLocalBackup,
-                ),
-                VeriCard(
-                  child: Column(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: Icons.folder_outlined,
-                        title: AppLocalizations.of(context).backupDirLabel,
-                        trailing: controller.backupSettings.hasDirectory
-                            ? controller.backupSettings.directoryLabel
-                            : AppLocalizations.of(context).notChosen,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () =>
-                            _chooseBackupDirectory(context, controller),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.backup_outlined,
-                        title: AppLocalizations.of(context).backupNow,
-                        trailing: _lastBackupLabel(
-                          AppLocalizations.of(context),
-                          controller.backupSettings,
-                        ),
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _backupNow(context, controller),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.download_outlined,
-                        title: AppLocalizations.of(context).exportData,
-                        trailing: AppLocalizations.of(context).jsonBackup,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _exportData(context, controller),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.upload_file_outlined,
-                        title: AppLocalizations.of(context).importData,
-                        trailing: AppLocalizations.of(context).restoreFromFile,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _confirmImport(context, controller),
-                      ),
-                      if (controller.backupSettings.hasDirectory) ...<Widget>[
-                        const Divider(),
-                        SettingsRow(
-                          icon: Icons.link_off,
-                          title: AppLocalizations.of(context).clearBackupDir,
-                          trailing: AppLocalizations.of(
-                            context,
-                          ).stopLocalBackup,
-                          trailingIcon: Icons.chevron_right,
-                          contentColor: veriSemantic(context, veriExpense),
-                          onTap: () =>
-                              _clearBackupDirectory(context, controller),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (controller.backupSettings.hasDirectory) ...<Widget>[
-                  const SizedBox(height: 10),
-                  _sectionLabel(
-                    context,
-                    AppLocalizations.of(context).autoBackup,
-                  ),
-                  VeriCard(
-                    child: Column(
-                      children: <Widget>[
-                        AnchoredMenuChoice<BackupFrequency>(
-                          values: BackupFrequency.values,
-                          selected: _draftFrequency,
-                          idOf: (value) => 'backup_frequency_${value.name}',
-                          labelOf: (value) =>
-                              value.label(AppLocalizations.of(context)),
-                          iconOf: (value) => switch (value) {
-                            BackupFrequency.manual => Icons.touch_app_outlined,
-                            BackupFrequency.onOpen => Icons.launch_outlined,
-                            BackupFrequency.onEntry => Icons.post_add_outlined,
-                            BackupFrequency.everyNHours =>
-                              Icons.schedule_outlined,
-                          },
-                          onSelected: (value) =>
-                              _apply(() => _draftFrequency = value),
-                          semanticLabel: AppLocalizations.of(
-                            context,
-                          ).pickBackupFrequency,
-                          builder: (context, openMenu, menuOpen) => SettingsRow(
-                            icon: Icons.schedule_outlined,
-                            title: AppLocalizations.of(
-                              context,
-                            ).backupFrequencyLabel,
-                            trailing: _draftFrequency.label(
-                              AppLocalizations.of(context),
-                            ),
-                            trailingIcon: Icons.chevron_right,
-                            onTap: openMenu,
-                          ),
-                        ),
-                        if (_draftFrequency ==
-                            BackupFrequency.everyNHours) ...<Widget>[
-                          const Divider(),
-                          AnchoredMenuChoice<int>(
-                            values: _backupIntervalOptions,
-                            selected:
-                                _backupIntervalOptions.contains(
-                                  _draftIntervalHours,
-                                )
-                                ? _draftIntervalHours
-                                : 24,
-                            idOf: (value) => 'backup_interval_$value',
-                            labelOf: (value) => AppLocalizations.of(
-                              context,
-                            ).everyNHoursLabel(value),
-                            onSelected: (value) =>
-                                _apply(() => _draftIntervalHours = value),
-                            semanticLabel: AppLocalizations.of(
-                              context,
-                            ).backupIntervalTitle,
-                            builder: (context, openMenu, menuOpen) =>
-                                SettingsRow(
-                                  icon: Icons.hourglass_bottom_outlined,
-                                  title: AppLocalizations.of(
-                                    context,
-                                  ).backupIntervalLabel,
-                                  trailing: AppLocalizations.of(
-                                    context,
-                                  ).everyNHoursLabel(_draftIntervalHours),
-                                  trailingIcon: Icons.chevron_right,
-                                  onTap: openMenu,
-                                ),
-                          ),
-                        ],
-                        const Divider(),
-                        AnchoredMenuChoice<int>(
-                          values: _backupRetentionOptions,
-                          selected:
-                              _backupRetentionOptions.contains(_draftRetention)
-                              ? _draftRetention
-                              : 10,
-                          idOf: (value) => 'backup_retention_$value',
-                          labelOf: (value) =>
-                              AppLocalizations.of(context).latestNCopies(value),
-                          onSelected: (value) =>
-                              _apply(() => _draftRetention = value),
-                          semanticLabel: AppLocalizations.of(
-                            context,
-                          ).retentionTitle,
-                          builder: (context, openMenu, menuOpen) => SettingsRow(
-                            icon: Icons.inventory_2_outlined,
-                            title: AppLocalizations.of(context).retentionLabel,
-                            trailing: AppLocalizations.of(
-                              context,
-                            ).latestNCopies(_draftRetention),
-                            trailingIcon: Icons.chevron_right,
-                            onTap: openMenu,
-                          ),
-                        ),
-                      ],
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: VeriPage(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
+            children: <Widget>[
+              VeriHeader(
+                title: l10n.dataManagement,
+                subtitle: l10n.dataMgmtSubtitle,
+                showBack: true,
+              ),
+              const SizedBox(height: 10),
+              _sectionLabel(context, l10n.dataSectionBackupRestore),
+              VeriCard(
+                child: Column(
+                  children: <Widget>[
+                    SettingsRow(
+                      icon: Icons.folder_outlined,
+                      title: l10n.dataSectionLocalBackup,
+                      trailing: controller.backupSettings.hasDirectory
+                          ? l10n.configuredLabel
+                          : l10n.notChosen,
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () => _openPage(context, const LocalBackupPage()),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                _sectionLabel(
-                  context,
-                  AppLocalizations.of(context).backupEncryption,
+                    const Divider(),
+                    SettingsRow(
+                      icon: Icons.cloud_outlined,
+                      title: l10n.cloudBackupTitle,
+                      trailing: controller.webdavConfig.isConfigured
+                          ? l10n.configuredLabel
+                          : l10n.notConfigured,
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () => _openPage(context, const CloudBackupPage()),
+                    ),
+                    const Divider(),
+                    SettingsRow(
+                      icon: Icons.tune_outlined,
+                      title: l10n.backupSettingsTitle,
+                      trailing: _backupSettingsSummary(l10n, controller),
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () =>
+                          _openPage(context, const BackupSettingsPage()),
+                    ),
+                  ],
                 ),
-                VeriCard(
-                  child: Column(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: Icons.enhanced_encryption_outlined,
-                        title: AppLocalizations.of(context).encryptionKey,
-                        trailing: controller.backupEncryptionEnabled
-                            ? AppLocalizations.of(context).enabledLabel
-                            : AppLocalizations.of(context).notSet,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _editBackupPassphrase(context, controller),
-                      ),
-                      if (controller.backupEncryptionEnabled) ...<Widget>[
-                        const Divider(),
-                        SettingsRow(
-                          icon: Icons.no_encryption_outlined,
-                          title: AppLocalizations.of(
-                            context,
-                          ).clearEncryptionKey,
-                          trailing: AppLocalizations.of(context).noEncryptHint,
-                          trailingIcon: Icons.chevron_right,
-                          contentColor: veriSemantic(context, veriExpense),
-                          onTap: () =>
-                              _confirmClearPassphrase(context, controller),
-                        ),
-                      ],
-                    ],
-                  ),
+              ),
+              const SizedBox(height: 10),
+              _sectionLabel(context, l10n.importFromSheets),
+              VeriCard(
+                child: Column(
+                  children: <Widget>[
+                    SettingsRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: l10n.importBillFile,
+                      trailing: l10n.importBillFileHint,
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () => _importFromPlatform(context, controller),
+                    ),
+                    const Divider(),
+                    SettingsRow(
+                      icon: Icons.file_download_outlined,
+                      title: l10n.downloadCsvTemplate,
+                      trailing: l10n.excelHint,
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () => _downloadCsvTemplate(context),
+                    ),
+                    const Divider(),
+                    SettingsRow(
+                      icon: Icons.table_view_outlined,
+                      title: l10n.exportTransactionsCsv,
+                      trailing: l10n.excelHint,
+                      trailingIcon: Icons.chevron_right,
+                      onTap: () => _exportTransactionsCsv(context, controller),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                _sectionLabel(
-                  context,
-                  AppLocalizations.of(context).webdavSection,
+              ),
+              const SizedBox(height: 10),
+              _sectionLabel(context, l10n.dataSectionReset),
+              VeriCard(
+                child: SettingsRow(
+                  icon: Icons.restart_alt,
+                  title: l10n.resetData,
+                  trailing: l10n.deleteAllLocal,
+                  trailingIcon: Icons.chevron_right,
+                  contentColor: veriSemantic(context, veriExpense),
+                  onTap: () => _confirmReset(context, controller),
                 ),
-                VeriCard(
-                  child: Column(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: Icons.cloud_outlined,
-                        title: AppLocalizations.of(context).webdavServer,
-                        trailing: controller.webdavConfig.isConfigured
-                            ? AppLocalizations.of(context).configuredLabel
-                            : AppLocalizations.of(context).notConfigured,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _editWebdav(context, controller),
-                      ),
-                      if (controller.webdavConfig.isConfigured) ...<Widget>[
-                        const Divider(),
-                        SettingsRow(
-                          icon: Icons.cloud_upload_outlined,
-                          title: AppLocalizations.of(context).uploadToWebdav,
-                          trailing: AppLocalizations.of(context).uploadNow,
-                          trailingIcon: Icons.chevron_right,
-                          onTap: () => _uploadToWebdav(context, controller),
-                        ),
-                        const Divider(),
-                        SettingsRow(
-                          icon: Icons.cloud_download_outlined,
-                          title: AppLocalizations.of(context).restoreFromWebdav,
-                          trailing: AppLocalizations.of(context).chooseBackup,
-                          trailingIcon: Icons.chevron_right,
-                          onTap: () => _restoreFromWebdav(context, controller),
-                        ),
-                        const Divider(),
-                        CompactSwitchRow(
-                          icon: Icons.sync_outlined,
-                          title: Text(
-                            AppLocalizations.of(context).autoUploadWebdav,
-                          ),
-                          value: _draftWebdavAutoUpload,
-                          onChanged: (value) =>
-                              _apply(() => _draftWebdavAutoUpload = value),
-                        ),
-                        const Divider(),
-                        SettingsRow(
-                          icon: Icons.cloud_off_outlined,
-                          title: AppLocalizations.of(context).clearWebdav,
-                          trailing: AppLocalizations.of(
-                            context,
-                          ).disconnectLabel,
-                          trailingIcon: Icons.chevron_right,
-                          contentColor: veriSemantic(context, veriExpense),
-                          onTap: () => _confirmClearWebdav(context, controller),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _sectionLabel(
-                  context,
-                  AppLocalizations.of(context).importFromSheets,
-                ),
-                VeriCard(
-                  child: Column(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: AppLocalizations.of(context).importBillFile,
-                        trailing: AppLocalizations.of(
-                          context,
-                        ).importBillFileHint,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _importFromPlatform(context, controller),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.file_download_outlined,
-                        title: AppLocalizations.of(context).downloadCsvTemplate,
-                        trailing: AppLocalizations.of(context).excelHint,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => _downloadCsvTemplate(context),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.table_view_outlined,
-                        title: AppLocalizations.of(
-                          context,
-                        ).exportTransactionsCsv,
-                        trailing: AppLocalizations.of(context).excelHint,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () =>
-                            _exportTransactionsCsv(context, controller),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _sectionLabel(
-                  context,
-                  AppLocalizations.of(context).dataSectionMaintenance,
-                ),
-                VeriCard(
-                  child: Column(
-                    children: <Widget>[
-                      SettingsRow(
-                        icon: Icons.description_outlined,
-                        title: AppLocalizations.of(context).appLog,
-                        trailing: AppLocalizations.of(context).viewLabel,
-                        trailingIcon: Icons.chevron_right,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (context) => const AppLogPage(),
-                          ),
-                        ),
-                      ),
-                      const Divider(),
-                      SettingsRow(
-                        icon: Icons.restart_alt,
-                        title: AppLocalizations.of(context).resetData,
-                        trailing: AppLocalizations.of(context).deleteAllLocal,
-                        trailingIcon: Icons.chevron_right,
-                        contentColor: veriSemantic(context, veriExpense),
-                        onTap: () => _confirmReset(context, controller),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
-
-  static Widget _sectionLabel(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  static String _lastBackupLabel(
-    AppLocalizations l10n,
-    BackupSettings settings,
-  ) {
-    final last = settings.lastBackupAt;
-    if (last == null) {
-      return l10n.neverBackedUp;
-    }
-    String two(int v) => v.toString().padLeft(2, '0');
-    return l10n.lastBackupAt(
-      '${last.year}-${two(last.month)}-${two(last.day)} '
-      '${two(last.hour)}:${two(last.minute)}',
-    );
-  }
-
-  void _notify(
-    BuildContext context, {
-    required String message,
-    VeriFeedbackTone tone = VeriFeedbackTone.info,
-    VeriFeedbackDuration duration = VeriFeedbackDuration.standard,
-    VeriFeedbackPriority priority = VeriFeedbackPriority.normal,
-    String? dedupeKey,
-  }) {
-    unawaited(
-      VeriFeedbackHost.of(context).showMessage(
-        message: message,
-        tone: tone,
-        duration: duration,
-        priority: priority,
-        dedupeKey: dedupeKey,
-      ),
-    );
-  }
-
-  Future<void> _chooseBackupDirectory(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    try {
-      final picked = await BackupService.chooseDirectory();
-      if (picked == null || !context.mounted) {
-        return;
-      }
-      controller.setBackupDirectory(picked.uri, picked.label);
-      _notify(
-        context,
-        message: AppLocalizations.of(context).chosenBackupDir(picked.label),
-        tone: VeriFeedbackTone.success,
-      );
-    } catch (error) {
-      controller.logger?.error('选择备份目录失败', source: 'backup', error: error);
-      if (context.mounted) {
-        _notify(
-          context,
-          message: _backupErrorText(AppLocalizations.of(context), error),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'backup-directory',
-        );
-      }
-    }
-  }
-
-  /// 以阻塞进度对话框执行 [task]：显示阶段进度、百分比与取消按钮。
-  ///
-  /// 返回任务结果；用户取消或任务抛出 [BackupCancelledException] 时返回 null
-  /// （调用方据此提示「已取消」）。对话框与进度状态在 finally 中统一收尾。
-  Future<T?> _runWithProgress<T>(
-    BuildContext context,
-    VeriFinController controller,
-    String title,
-    Future<T> Function(bool Function() isCancelled) task,
-  ) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final cancellation = BackupCancellation();
-    controller.reportBackupProgress(null);
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _BackupProgressDialog(
-          title: title,
-          controller: controller,
-          cancellation: cancellation,
-        ),
-      ),
-    );
-    try {
-      return await task(() => cancellation.cancelled);
-    } on BackupCancelledException {
-      return null;
-    } finally {
-      controller.reportBackupProgress(null);
-      if (navigator.canPop()) {
-        navigator.pop();
-      }
-    }
-  }
-
-  /// 提示用户操作已取消（调用点需先确认 `context.mounted`）。
-  void _notifyCancelled(BuildContext context) {
-    unawaited(
-      VeriFeedbackHost.of(context).showMessage(
-        message: AppLocalizations.of(context).backupCancelled,
-        tone: VeriFeedbackTone.info,
-        dedupeKey: 'backup-cancelled',
-      ),
-    );
-  }
-
-  Future<void> _backupNow(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    if (!controller.backupSettings.hasDirectory) {
-      await _chooseBackupDirectory(context, controller);
-      if (!context.mounted || !controller.backupSettings.hasDirectory) {
-        return;
-      }
-    }
-    final l10n = AppLocalizations.of(context);
-    final feedback = VeriFeedbackHost.of(context);
-    try {
-      final now = DateTime.now();
-      // 备份可能上 GB（打包 / 加密 / 写盘 / 校验），全程显示阶段进度并可取消。
-      final result = await _runWithProgress(
-        context,
-        controller,
-        l10n.backingUp,
-        (isCancelled) async {
-          final cacheDirectory = await controller.ensureBackupCacheDirectory();
-          return BackupService.writeManualBackup(
-            settings: controller.backupSettings,
-            content: controller.exportDataJson(),
-            store: controller.attachmentStore,
-            cacheDirectory: cacheDirectory,
-            now: now,
-            passphrase: controller.backupPassphrase,
-            onProgress: controller.reportBackupProgress,
-            isCancelled: isCancelled,
-          );
-        },
-      );
-      if (result == null) {
-        if (context.mounted) {
-          _notifyCancelled(context);
-        }
-        return;
-      }
-      controller.recordBackupTime(now);
-      VeriHaptics.commit();
-      unawaited(
-        feedback.showMessage(
-          message: l10n.backedUpFile(result.filename),
-          tone: VeriFeedbackTone.success,
-        ),
-      );
-    } catch (error) {
-      controller.logger?.error('手动备份失败', source: 'backup', error: error);
-      VeriHaptics.emphasis();
-      unawaited(
-        feedback.showMessage(
-          message: _backupErrorText(l10n, error),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'manual-backup',
-        ),
-      );
-    }
-  }
-
-  static String _backupErrorText(AppLocalizations l10n, Object error) {
-    // 已知的、面向用户可读的领域异常（加密 / WebDAV）展示其自带消息；
-    // FormatException（空文件 / 格式无效，其内部 message 是硬编码中文）与其它
-    // 技术异常（平台 / 文件系统等）统一给本地化友好文案，不把原始技术信息暴露给用户。
-    if (error is BackupCryptoException) {
-      return error.message;
-    }
-    if (error is WebdavException) {
-      return error.message;
-    }
-    if (error is BackupVerificationException) {
-      return l10n.backupVerifyFailed;
-    }
-    if (error is FormatException) {
-      return l10n.backupInvalidFile;
-    }
-    return l10n.backupFailedRetry;
-  }
-
-  Future<void> _exportData(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    try {
-      // 未加密→zip（附件不膨胀）、加密→文本信封，都先落到缓存文件再流式写出。
-      final saved = await _runWithProgress<bool>(
-        context,
-        controller,
-        AppLocalizations.of(context).backingUp,
-        (isCancelled) async {
-          final prepared = await BackupService.prepare(
-            json: controller.exportDataJson(),
-            store: controller.attachmentStore,
-            cacheDirectory: await controller.ensureBackupCacheDirectory(),
-            passphrase: controller.backupPassphrase,
-            now: DateTime.now(),
-            auto: false,
-            onProgress: controller.reportBackupProgress,
-            isCancelled: isCancelled,
-          );
-          try {
-            final mimeType = controller.backupEncryptionEnabled
-                ? 'application/json'
-                : 'application/zip';
-            final receipt = await BackupService.exportToDownloads(
-              prepared,
-              mimeType: mimeType,
-            );
-            if (receipt != null) {
-              return true;
-            }
-            // Android 10 以下或桌面：回退到系统「保存到」选择器（需要整份字节）。
-            return await downloadBytesFile(
-              filename: prepared.filename,
-              bytes: await File(prepared.cachePath).readAsBytes(),
-              mimeType: mimeType,
-            );
-          } finally {
-            await BackupService.deletePrepared(prepared);
-          }
-        },
-      );
-      if (saved == null) {
-        if (context.mounted) {
-          _notifyCancelled(context);
-        }
-        return;
-      }
-      if (saved && context.mounted) {
-        VeriHaptics.commit();
-        final hint = controller.backupEncryptionEnabled
-            ? AppLocalizations.of(context).encryptedSuffix
-            : '';
-        _notify(
-          context,
-          message: AppLocalizations.of(context).exportedTo(hint),
-          tone: VeriFeedbackTone.success,
-        );
-      }
-    } catch (error) {
-      controller.logger?.error('数据导出失败', source: 'export', error: error);
-      VeriHaptics.emphasis();
-      if (context.mounted) {
-        _notify(
-          context,
-          message: AppLocalizations.of(context).exportFailed,
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'data-export',
-        );
-      }
-    }
-  }
-
-  /// 从缓存里的备份文件导入：格式判定（zip/加密信封/明文）统一走
-  /// [BackupService.decodeBackupFile]，加密信封在此弹窗索要口令解密后导入。
-  /// 返回是否成功导入；用户取消解密返回 false。空/坏文件抛 FormatException
-  /// 由调用方提示。
-  Future<bool> _importBackupCacheFile(
-    BuildContext context,
-    VeriFinController controller,
-    String cachePath, {
-    bool Function()? isCancelled,
-  }) async {
-    // 附件先解到独立暂存存储，全部解析成功后才并入主存储；任何失败直接丢弃暂存，
-    // 现有数据零改动。
-    final staging = await controller.attachmentStore.createStagingStore();
-    try {
-      final decoded = await BackupService.decodeBackupFile(
-        cachePath: cachePath,
-        sink: staging,
-        onProgress: controller.reportBackupProgress,
-        isCancelled: isCancelled,
-      );
-      switch (decoded) {
-        case PlainBackupJson(:final json):
-          await controller.importDataJson(
-            json,
-            readStagedAttachment: staging.readBytes,
-          );
-          return true;
-        case EncryptedBackupEnvelope(:final envelope):
-          if (!context.mounted) {
-            return false;
-          }
-          final decrypted = await _decryptForImport(
-            context,
-            controller,
-            envelope,
-          );
-          if (decrypted == null) {
-            return false;
-          }
-          final json = await BackupService.prepareDecryptedLegacyJson(
-            decrypted,
-            staging,
-          );
-          await controller.importDataJson(
-            json,
-            readStagedAttachment: staging.readBytes,
-          );
-          return true;
-        case EncryptedStreamBackup():
-          if (!context.mounted) {
-            return false;
-          }
-          return await _importEncryptedStream(
-            context,
-            controller,
-            cachePath,
-            isCancelled: isCancelled,
-          );
-      }
-    } finally {
-      await controller.attachmentStore.discardStagingStore(staging);
-    }
-  }
-
-  /// 新版加密容器：先试设备保存的口令，失败或未设置则弹窗；口令错误可重试。
-  /// 解密、解包、导入全程流式，GB 级加密备份也不会整包进内存。
-  Future<bool> _importEncryptedStream(
-    BuildContext context,
-    VeriFinController controller,
-    String encryptedPath, {
-    bool Function()? isCancelled,
-  }) async {
-    final cacheDirectory = await controller.ensureBackupCacheDirectory();
-    var triedSavedPassphrase = false;
-    var errorText = '';
-    while (true) {
-      if (!context.mounted) {
-        return false;
-      }
-      String? passphrase;
-      if (!triedSavedPassphrase) {
-        triedSavedPassphrase = true;
-        final saved = controller.backupPassphrase;
-        if (saved.isNotEmpty) {
-          passphrase = saved;
-        }
-      }
-      passphrase ??= await _promptPassphrase(
-        context,
-        title: AppLocalizations.of(context).enterBackupKeyTitle,
-        message: AppLocalizations.of(context).enterBackupKeyMessage,
-        errorText: errorText,
-      );
-      if (passphrase == null) {
-        return false;
-      }
-      final String zipPath;
-      try {
-        zipPath = await BackupService.decryptStreamToZip(
-          encryptedPath: encryptedPath,
-          cacheDirectory: cacheDirectory,
-          passphrase: passphrase,
-          onProgress: controller.reportBackupProgress,
-          isCancelled: isCancelled,
-        );
-      } on BackupCryptoException catch (error) {
-        errorText = error.message;
-        continue;
-      }
-      try {
-        final staging = await controller.attachmentStore.createStagingStore();
-        try {
-          final json = await BackupService.unpackCacheZip(
-            cachePath: zipPath,
-            sink: staging,
-            onProgress: controller.reportBackupProgress,
-            isCancelled: isCancelled,
-          );
-          await controller.importDataJson(
-            json,
-            readStagedAttachment: staging.readBytes,
-          );
-          return true;
-        } finally {
-          await controller.attachmentStore.discardStagingStore(staging);
-        }
-      } finally {
-        await BackupService.deleteCachePath(zipPath);
-      }
-    }
-  }
-
-  /// 把外部备份文件流式落到缓存再导入；无论成败都清理缓存。
-  ///
-  /// 用流式复制而不是先读整份字节：用户可能选择 GB 级备份，整份读入会直接 OOM
-  /// （Issue 45）。返回是否成功导入；用户取消或文件不可读返回 false。
-  Future<bool> _importBackupFileUri(
-    BuildContext context,
-    VeriFinController controller,
-    String fileUri, {
-    bool Function()? isCancelled,
-  }) async {
-    final staged = await BackupService.stageBackupFile(fileUri);
-    if (staged == null || !context.mounted) {
-      return false;
-    }
-    try {
-      return await _importBackupCacheFile(
-        context,
-        controller,
-        staged.path,
-        isCancelled: isCancelled,
-      );
-    } finally {
-      // 只删本应用为本次导入新建的临时副本；用户自己的原文件不动。
-      if (staged.owned) {
-        await BackupService.deleteCachePath(staged.path);
-      }
-    }
-  }
-
-  /// 处理加密备份的解密：先尝试已保存口令，失败或未设置则弹窗要求输入，
-  /// 输入错误可重试。返回明文；用户取消返回 null。
-  Future<String?> _decryptForImport(
-    BuildContext context,
-    VeriFinController controller,
-    String content,
-  ) async {
-    final saved = controller.backupPassphrase;
-    if (saved.isNotEmpty) {
-      try {
-        return await BackupService.decryptEnvelope(content, saved);
-      } on BackupCryptoException {
-        // 已保存口令不匹配（可能来自其他设备/旧口令），改为手动输入。
-      }
-    }
-    var errorText = '';
-    while (true) {
-      if (!context.mounted) {
-        return null;
-      }
-      final passphrase = await _promptPassphrase(
-        context,
-        title: AppLocalizations.of(context).enterBackupKeyTitle,
-        message: AppLocalizations.of(context).enterBackupKeyMessage,
-        errorText: errorText,
-      );
-      if (passphrase == null) {
-        return null;
-      }
-      try {
-        return await BackupService.decryptEnvelope(content, passphrase);
-      } on BackupCryptoException catch (error) {
-        errorText = error.message;
-      }
-    }
-  }
-
-  Future<String?> _promptPassphrase(
-    BuildContext context, {
-    required String title,
-    required String message,
-    String errorText = '',
-  }) {
-    return showDialog<String>(
-      context: context,
-      builder: (context) => _PassphrasePromptDialog(
-        title: title,
-        message: message,
-        errorText: errorText,
-      ),
-    );
-  }
-
-  Future<void> _editBackupPassphrase(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final isChange = controller.backupEncryptionEnabled;
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => _SetPassphraseDialog(isChange: isChange),
-    );
-    if (result != null && result.isNotEmpty) {
-      controller.setBackupPassphrase(result);
-      if (context.mounted) {
-        _notify(
-          context,
-          message: AppLocalizations.of(context).keySet,
-          tone: VeriFeedbackTone.success,
-        );
-      }
-    }
-  }
-
-  Future<void> _confirmClearPassphrase(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: AppLocalizations.of(context).clearKeyTitle,
-      message: AppLocalizations.of(context).clearKeyMessage,
-      confirmLabel: AppLocalizations.of(context).clearLabel,
-      destructive: true,
-    );
-    if (confirmed) {
-      controller.clearBackupPassphrase();
-    }
-  }
-
-  Future<void> _editWebdav(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final existing = controller.webdavConfig;
-    final saved = await showDialog<WebdavConfig>(
-      context: context,
-      builder: (context) => _WebdavEditDialog(existing: existing),
-    );
-    if (saved != null && saved.isConfigured) {
-      if (!context.mounted) return;
-      // http 发往公网主机会明文暴露账号密码，保存前提醒确认。
-      if (!await confirmCleartextIfRisky(context, saved.url)) return;
-      controller.setWebdavConfig(saved);
-      if (mounted) {
-        setState(() => _draftWebdavAutoUpload = saved.autoUpload);
-      }
-      if (context.mounted) {
-        _notify(
-          context,
-          message: AppLocalizations.of(context).webdavSaved,
-          tone: VeriFeedbackTone.success,
-        );
-      }
-    }
-  }
-
-  Future<void> _clearBackupDirectory(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
-      context,
-      title: l10n.clearBackupDir,
-      message: l10n.clearBackupDirConfirm,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) {
-      return;
-    }
-    controller.clearBackupDirectory();
-    _apply(() => _draftFrequency = BackupFrequency.manual);
-  }
-
-  Future<bool> _save() =>
-      VeriFinScope.of(context).saveDataManagementPreferencesDraft(
-        frequency: _draftFrequency,
-        intervalHours: _draftIntervalHours,
-        retention: _draftRetention,
-        webdavAutoUpload: _draftWebdavAutoUpload,
-      );
-
-  Future<void> _uploadToWebdav(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final feedback = VeriFeedbackHost.of(context);
-    final l10n = AppLocalizations.of(context);
-    String? uploadedName;
-    try {
-      // 上传可能上 GB：打包 + 上传全程显示进度并可取消。
-      final uploaded = await _runWithProgress<bool>(
-        context,
-        controller,
-        l10n.uploadingWebdav,
-        (isCancelled) async {
-          final now = DateTime.now();
-          final prepared = await BackupService.prepare(
-            json: controller.exportDataJson(),
-            store: controller.attachmentStore,
-            cacheDirectory: await controller.ensureBackupCacheDirectory(),
-            passphrase: controller.backupPassphrase,
-            now: now,
-            auto: false,
-            onProgress: controller.reportBackupProgress,
-            isCancelled: isCancelled,
-          );
-          try {
-            await webdavUploadFile(
-              controller.webdavConfig,
-              prepared.filename,
-              prepared.cachePath,
-              isCancelled: isCancelled,
-            );
-            controller.recordBackupTime(now);
-            uploadedName = prepared.filename;
-            return true;
-          } finally {
-            await BackupService.deletePrepared(prepared);
-          }
-        },
-      );
-      if (uploaded == null) {
-        if (context.mounted) {
-          _notifyCancelled(context);
-        }
-        return;
-      }
-      unawaited(
-        feedback.showMessage(
-          message: l10n.uploadedFile(uploadedName ?? ''),
-          tone: VeriFeedbackTone.success,
-          dedupeKey: 'webdav-upload',
-        ),
-      );
-    } catch (error) {
-      controller.logger?.error('WebDAV 上传失败', source: 'webdav', error: error);
-      unawaited(
-        feedback.showMessage(
-          message: l10n.uploadFailed('$error'),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'webdav-upload',
-        ),
-      );
-    }
-  }
-
-  Future<void> _restoreFromWebdav(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final feedback = VeriFeedbackHost.of(context);
-    final l10n = AppLocalizations.of(context);
-    List<WebdavRemoteFile> files;
-    try {
-      files = await webdavList(controller.webdavConfig);
-    } catch (error) {
-      controller.logger?.error('WebDAV 读取失败', source: 'webdav', error: error);
-      unawaited(
-        feedback.showMessage(
-          message: l10n.readFailed('$error'),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'webdav-restore',
-        ),
-      );
-      return;
-    }
-    if (!context.mounted) {
-      return;
-    }
-    if (files.isEmpty) {
-      unawaited(
-        feedback.showMessage(
-          message: AppLocalizations.of(context).noWebdavBackups,
-        ),
-      );
-      return;
-    }
-    files.sort((a, b) {
-      final at = a.modifiedAt;
-      final bt = b.modifiedAt;
-      if (at == null || bt == null) {
-        return b.name.compareTo(a.name);
-      }
-      return bt.compareTo(at);
-    });
-    final chosen = await showVeriModalSheet<WebdavRemoteFile>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                AppLocalizations.of(context).chooseRestoreBackup,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
-            for (final file in files)
-              ListTile(
-                leading: const Icon(Icons.insert_drive_file_outlined),
-                title: Text(file.name),
-                subtitle: file.modifiedAt == null
-                    ? null
-                    : Text(
-                        '${l10n.dateMonthDay(file.modifiedAt!.toLocal())} '
-                        '${formatTime(file.modifiedAt!.toLocal())}',
-                      ),
-                onTap: () => Navigator.of(context).pop(file),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (chosen == null || !context.mounted) {
-      return;
-    }
-    final confirmed = await showConfirmDialog(
-      context,
-      title: AppLocalizations.of(context).restoreFromThisTitle,
-      message: AppLocalizations.of(context).restoreFromThisMessage(chosen.name),
-      confirmLabel: AppLocalizations.of(context).restoreLabel,
-    );
-    if (!confirmed) {
-      return;
-    }
-    if (!context.mounted) {
-      return;
-    }
-    try {
-      // 远端备份可能很大：先流式下载到缓存文件，再按统一路径导入；全程可取消。
-      final imported = await _runWithProgress<bool>(
-        context,
-        controller,
-        l10n.restoreLabel,
-        (isCancelled) async {
-          final cachePath = BackupService.restoreCachePath(
-            await controller.ensureBackupCacheDirectory(),
-          );
-          try {
-            await webdavDownloadToFile(
-              controller.webdavConfig,
-              chosen.href,
-              cachePath,
-              isCancelled: isCancelled,
-            );
-            if (!context.mounted) {
-              return false;
-            }
-            return await _importBackupCacheFile(
-              context,
-              controller,
-              cachePath,
-              isCancelled: isCancelled,
-            );
-          } finally {
-            await BackupService.deleteCachePath(cachePath);
-          }
-        },
-      );
-      if (imported == null) {
-        if (context.mounted) {
-          _notifyCancelled(context);
-        }
-        return;
-      }
-      if (imported) {
-        VeriHaptics.commit();
-      } else {
-        VeriHaptics.emphasis();
-      }
-      if (imported && context.mounted) {
-        unawaited(
-          feedback.showMessage(
-            message: AppLocalizations.of(context).restoredFromWebdav,
-            tone: VeriFeedbackTone.success,
-            dedupeKey: 'webdav-restore',
-          ),
-        );
-      }
-    } on FormatException catch (error) {
-      controller.logger?.error('WebDAV 恢复格式错误', source: 'webdav', error: error);
-      unawaited(
-        feedback.showMessage(
-          message: l10n.restoreFailedFormat,
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'webdav-restore',
-        ),
-      );
-    } catch (error) {
-      controller.logger?.error('WebDAV 恢复失败', source: 'webdav', error: error);
-      unawaited(
-        feedback.showMessage(
-          message: l10n.restoreFailedError('$error'),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'webdav-restore',
-        ),
-      );
-    }
-  }
-
-  Future<void> _confirmClearWebdav(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: AppLocalizations.of(context).clearWebdavTitle,
-      message: AppLocalizations.of(context).clearWebdavMessage,
-      confirmLabel: AppLocalizations.of(context).clearLabel,
-      destructive: true,
-    );
-    if (confirmed) {
-      controller.clearWebdavConfig();
-    }
   }
 
   Future<void> _downloadCsvTemplate(BuildContext context) async {
@@ -1842,117 +721,81 @@ class _DataManagementPageState extends State<DataManagementPage> {
       ),
     );
   }
+}
 
-  Future<void> _confirmImport(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    final confirmed = await showConfirmDialog(
+/// 页面内分区的说明文字（非交互）。
+Widget _hintText(BuildContext context, String text) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+        height: 1.5,
+      ),
+    ),
+  );
+}
+
+Widget _sectionLabel(BuildContext context, String text) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+/// 打开数据管理下的二级页面。
+void _openPage(BuildContext context, Widget page) {
+  Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (_) => page));
+}
+
+/// 首层「备份设置」行的状态摘要：手动 / 频率 / 缺目的地。
+String _backupSettingsSummary(
+  AppLocalizations l10n,
+  VeriFinController controller,
+) {
+  final settings = controller.backupSettings;
+  final webdav = controller.webdavConfig;
+  final hasDestination =
+      settings.hasDirectory || (webdav.isConfigured && webdav.autoUpload);
+  if (settings.frequency != BackupFrequency.manual && !hasDestination) {
+    return l10n.backupDestinationNeeded;
+  }
+  return settings.frequency.label(l10n);
+}
+
+Future<void> _confirmReset(
+  BuildContext context,
+  VeriFinController controller,
+) async {
+  if (!await confirmResetAllData(context) || !context.mounted) {
+    return;
+  }
+  final reset = await controller.resetAllData();
+  VeriHaptics.emphasis();
+  if (!context.mounted) {
+    return;
+  }
+  if (!reset) {
+    _notify(
       context,
-      title: AppLocalizations.of(context).importLocalTitle,
-      message: AppLocalizations.of(context).importLocalMessage,
-      confirmLabel: AppLocalizations.of(context).chooseFile,
+      message: AppLocalizations.of(context).saveFailed,
+      tone: VeriFeedbackTone.error,
+      duration: VeriFeedbackDuration.long,
+      priority: VeriFeedbackPriority.high,
+      dedupeKey: 'reset-data',
     );
-    if (!confirmed || !context.mounted) {
-      return;
-    }
-    try {
-      // 只挑文件、不读字节：拿到 SAF URI 后由导入进度流程内流式复制（Issue 45）。
-      final picked = await BackupService.chooseBackupFile();
-      if (picked == null) {
-        return;
-      }
-      if (!context.mounted) {
-        return;
-      }
-      final imported = await _runWithProgress<bool>(
-        context,
-        controller,
-        AppLocalizations.of(context).restoreLabel,
-        (isCancelled) => _importBackupFileUri(
-          context,
-          controller,
-          picked.uri,
-          isCancelled: isCancelled,
-        ),
-      );
-      if (imported == null) {
-        if (context.mounted) {
-          _notifyCancelled(context);
-        }
-        return;
-      }
-      if (imported) {
-        VeriHaptics.commit();
-      } else {
-        VeriHaptics.emphasis();
-      }
-      if (imported && context.mounted) {
-        _notify(
-          context,
-          message: AppLocalizations.of(context).importedLocal,
-          tone: VeriFeedbackTone.success,
-        );
-      }
-    } on FormatException catch (error) {
-      controller.logger?.error('本地备份格式错误', source: 'import', error: error);
-      if (context.mounted) {
-        _notify(
-          context,
-          // 用异常自带的原因（如「不支持的备份版本：3」），比统一的「格式不正确」
-          // 更能让用户知道下一步该做什么。
-          message: AppLocalizations.of(
-            context,
-          ).importFailedWithMessage(error.message),
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'local-backup-import',
-        );
-      }
-    } catch (error) {
-      controller.logger?.error('本地备份导入失败', source: 'import', error: error);
-      if (context.mounted) {
-        _notify(
-          context,
-          message: AppLocalizations.of(context).importFailedCheckFile,
-          tone: VeriFeedbackTone.error,
-          duration: VeriFeedbackDuration.long,
-          priority: VeriFeedbackPriority.high,
-          dedupeKey: 'local-backup-import',
-        );
-      }
-    }
+    return;
   }
-
-  Future<void> _confirmReset(
-    BuildContext context,
-    VeriFinController controller,
-  ) async {
-    if (!await confirmResetAllData(context) || !context.mounted) {
-      return;
-    }
-    final reset = await controller.resetAllData();
-    VeriHaptics.emphasis();
-    if (!context.mounted) {
-      return;
-    }
-    if (!reset) {
-      _notify(
-        context,
-        message: AppLocalizations.of(context).saveFailed,
-        tone: VeriFeedbackTone.error,
-        duration: VeriFeedbackDuration.long,
-        priority: VeriFeedbackPriority.high,
-        dedupeKey: 'reset-data',
-      );
-      return;
-    }
-    _autoSave.discardPending();
-    if (context.mounted) {
-      Navigator.of(context).pop();
-    }
-  }
+  Navigator.of(context).pop();
 }
 
 class _PlatformOption {
@@ -1975,5 +818,3 @@ class _PlatformOption {
   /// 注意：这是记账/支付软件的品牌图标，与账户图标（`assets/account_icons/`）不同。
   final String? assetPath;
 }
-
-/// 备份进行中的不可关闭转圈弹窗。

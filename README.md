@@ -80,7 +80,7 @@ Veri Fin 已上架 Google Play，也可以从官网或 GitHub Releases 获取安
 - **[Google Play](https://play.google.com/store/apps/details?id=top.talyra42.verifin)**：推荐大多数用户使用，由商店按设备架构分发并自动更新；应用内隐藏「检查更新」入口。
 - **[GitHub Releases](https://github.com/LumiDesk/verifin/releases)** / **[官网](https://verifin.talyra42.top/)**：GitHub 分发版提供 `arm64-v8a` APK；应用内「检查更新」只查询 GitHub 正式版并跳转对应 Release 页面，不下载、不安装 APK。
 
-两个渠道使用同一个 `applicationId` 和同一签名，账目数据都只保存在设备本地。升级或切换渠道时可直接覆盖安装，**不要卸载旧版本或清除应用数据**；换机、重装或切换渠道前，仍建议先在「数据管理」导出备份。
+两个渠道使用同一个 `applicationId` 和同一签名，账目数据都只保存在设备本地。升级或切换渠道时可直接覆盖安装，**不要卸载旧版本或清除应用数据**；换机、重装或切换渠道前，仍建议先在「数据管理 → 本地备份」导出备份。
 
 ## 开发
 

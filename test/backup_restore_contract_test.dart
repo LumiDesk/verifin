@@ -92,7 +92,7 @@ void main() {
       contains('this.owned = true'),
     );
     expect(
-      File('lib/pages/data_management_page.dart').readAsStringSync(),
+      File('lib/pages/data_management_actions.dart').readAsStringSync(),
       contains('if (staged.owned)'),
     );
   });

@@ -882,33 +882,42 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     notifyListeners();
   }
 
-  void setWebdavAutoUpload(bool enabled) {
-    setWebdavConfig(_webdavConfig.copyWith(autoUpload: enabled));
+  /// 显式保存「自动上传到 WebDAV」开关（云备份子页的 AutoSave 用）。
+  /// 只有平台确认写入成功后才更新内存镜像。
+  Future<bool> saveWebdavAutoUpload(bool enabled) async {
+    final next = _webdavConfig.copyWith(autoUpload: enabled);
+    if (next.isConfigured) {
+      try {
+        await _store.writeAndFlush(_webdavKey, next.encode());
+      } catch (error, stackTrace) {
+        _handlePersistError(error, stackTrace);
+        return false;
+      }
+    }
+    _webdavConfig = next;
+    notifyListeners();
+    return true;
   }
 
-  Future<bool> saveDataManagementPreferencesDraft({
+  /// 显式保存自动备份频率/间隔/保留份数（备份设置子页的 AutoSave 用）。
+  /// 目的地（本地目录 / WebDAV 自动上传）由各自的配置独立管理。
+  Future<bool> saveBackupSettingsDraft({
     required BackupFrequency frequency,
     required int intervalHours,
     required int retention,
-    required bool webdavAutoUpload,
   }) async {
-    final nextBackup = _backupSettings.copyWith(
+    final next = _backupSettings.copyWith(
       frequency: frequency,
       intervalHours: intervalHours < 1 ? 1 : intervalHours,
       retention: retention < 1 ? 1 : retention,
     );
-    final nextWebdav = _webdavConfig.copyWith(autoUpload: webdavAutoUpload);
     try {
-      await _store.writeAndFlush(_backupSettingsKey, nextBackup.encode());
-      if (nextWebdav.isConfigured) {
-        await _store.writeAndFlush(_webdavKey, nextWebdav.encode());
-      }
+      await _store.writeAndFlush(_backupSettingsKey, next.encode());
     } catch (error, stackTrace) {
       _handlePersistError(error, stackTrace);
       return false;
     }
-    _backupSettings = nextBackup;
-    _webdavConfig = nextWebdav;
+    _backupSettings = next;
     notifyListeners();
     return true;
   }

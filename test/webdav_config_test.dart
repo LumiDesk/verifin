@@ -142,7 +142,7 @@ void main() {
           password: 'p',
         ),
       );
-      controller.setWebdavAutoUpload(true);
+      expect(await controller.saveWebdavAutoUpload(true), isTrue);
 
       final reloaded = await makeController(store);
       expect(reloaded.webdavConfig.isConfigured, isTrue);

@@ -2747,7 +2747,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themePickerTitle => '选择主题模式';
 
   @override
-  String get dataMgmtSubtitle => '备份与恢复本地数据';
+  String get dataMgmtSubtitle => '备份、导入与重置';
 
   @override
   String get exportData => '导出为文件';
@@ -2765,10 +2765,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importFromSheets => '导入账单';
 
   @override
+  String get dataSectionBackupRestore => '备份与恢复';
+
+  @override
   String get dataSectionLocalBackup => '本地备份';
 
   @override
-  String get dataSectionMaintenance => '应用维护';
+  String get dataSectionReset => '重置';
+
+  @override
+  String get localBackupPageSubtitle => '备份目录与手动备份';
+
+  @override
+  String get cloudBackupTitle => '云备份';
+
+  @override
+  String get cloudBackupSubtitle => '上传到自己的云盘';
+
+  @override
+  String get cloudBackupWebdavSection => 'WebDAV';
+
+  @override
+  String get cloudBackupWebdavHint =>
+      '支持 WebDAV（群晖、坚果云、Nextcloud 等）。配置后可手动上传，也可让自动备份一并上传。';
+
+  @override
+  String get backupSettingsTitle => '备份设置';
+
+  @override
+  String get backupSettingsSubtitle => '自动备份与加密';
+
+  @override
+  String get backupDestinationNeeded => '需设置目的地';
+
+  @override
+  String get backupDestinationMissingHint =>
+      '自动备份还没有目的地：请先在「本地备份」选择备份目录，或在「云备份」开启自动上传。';
 
   @override
   String get downloadCsvTemplate => '下载 CSV 模板';
@@ -2949,9 +2981,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noEncryptHint => '后续备份不加密';
 
   @override
-  String get webdavSection => 'WebDAV 云备份';
-
-  @override
   String get webdavServer => 'WebDAV 服务器';
 
   @override
@@ -2974,6 +3003,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoUploadWebdav => '自动上传到 WebDAV';
+
+  @override
+  String get autoUploadWebdavHint => '自动备份触发时一并上传到 WebDAV';
 
   @override
   String get clearWebdav => '清除 WebDAV 配置';

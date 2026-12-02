@@ -189,6 +189,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('备份设置'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('备份频率'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('每次打开应用'));
@@ -210,6 +212,9 @@ void main() {
           child: zhMaterialApp(home: const DataManagementPage()),
         ),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('本地备份'));
       await tester.pumpAndSettle();
 
       // 取消时目录授权保留。
@@ -258,12 +263,16 @@ void main() {
       await tester.tap(find.byKey(const Key('open_data_management')));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('备份设置'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('备份频率'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('每次打开应用'));
       await tester.pumpAndSettle();
       expect(controller.backupSettings.frequency, BackupFrequency.onOpen);
 
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('初始化数据'));
       await tester.tap(find.text('初始化数据'));
       await tester.pumpAndSettle();

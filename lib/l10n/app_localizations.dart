@@ -5033,7 +5033,7 @@ abstract class AppLocalizations {
   /// No description provided for @dataMgmtSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'备份与恢复本地数据'**
+  /// **'备份、导入与重置'**
   String get dataMgmtSubtitle;
 
   /// No description provided for @exportData.
@@ -5066,17 +5066,77 @@ abstract class AppLocalizations {
   /// **'导入账单'**
   String get importFromSheets;
 
+  /// No description provided for @dataSectionBackupRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份与恢复'**
+  String get dataSectionBackupRestore;
+
   /// No description provided for @dataSectionLocalBackup.
   ///
   /// In zh, this message translates to:
   /// **'本地备份'**
   String get dataSectionLocalBackup;
 
-  /// No description provided for @dataSectionMaintenance.
+  /// No description provided for @dataSectionReset.
   ///
   /// In zh, this message translates to:
-  /// **'应用维护'**
-  String get dataSectionMaintenance;
+  /// **'重置'**
+  String get dataSectionReset;
+
+  /// No description provided for @localBackupPageSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份目录与手动备份'**
+  String get localBackupPageSubtitle;
+
+  /// No description provided for @cloudBackupTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'云备份'**
+  String get cloudBackupTitle;
+
+  /// No description provided for @cloudBackupSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传到自己的云盘'**
+  String get cloudBackupSubtitle;
+
+  /// No description provided for @cloudBackupWebdavSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebDAV'**
+  String get cloudBackupWebdavSection;
+
+  /// No description provided for @cloudBackupWebdavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 WebDAV（群晖、坚果云、Nextcloud 等）。配置后可手动上传，也可让自动备份一并上传。'**
+  String get cloudBackupWebdavHint;
+
+  /// No description provided for @backupSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份设置'**
+  String get backupSettingsTitle;
+
+  /// No description provided for @backupSettingsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份与加密'**
+  String get backupSettingsSubtitle;
+
+  /// No description provided for @backupDestinationNeeded.
+  ///
+  /// In zh, this message translates to:
+  /// **'需设置目的地'**
+  String get backupDestinationNeeded;
+
+  /// No description provided for @backupDestinationMissingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份还没有目的地：请先在「本地备份」选择备份目录，或在「云备份」开启自动上传。'**
+  String get backupDestinationMissingHint;
 
   /// No description provided for @downloadCsvTemplate.
   ///
@@ -5402,12 +5462,6 @@ abstract class AppLocalizations {
   /// **'后续备份不加密'**
   String get noEncryptHint;
 
-  /// No description provided for @webdavSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'WebDAV 云备份'**
-  String get webdavSection;
-
   /// No description provided for @webdavServer.
   ///
   /// In zh, this message translates to:
@@ -5455,6 +5509,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'自动上传到 WebDAV'**
   String get autoUploadWebdav;
+
+  /// No description provided for @autoUploadWebdavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动备份触发时一并上传到 WebDAV'**
+  String get autoUploadWebdavHint;
 
   /// No description provided for @clearWebdav.
   ///
