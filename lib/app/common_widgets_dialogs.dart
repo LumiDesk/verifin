@@ -72,6 +72,18 @@ class VeriDialog extends StatelessWidget {
       VeriDialogTone.warning => veriSemantic(context, veriWarning),
       VeriDialogTone.danger => veriSemantic(context, veriExpense),
     };
+    // 全局输入框是「填充 + 无边框」，填充色与弹窗卡片同为纯白（深色下也同为
+    // 卡片色），未聚焦时输入框会整块消失。弹窗内改用浅一档的填充色加细描边，
+    // 让账号/密码这类未聚焦字段保持可见；页面表单不受影响。
+    final dialogFieldTheme = theme.inputDecorationTheme.copyWith(
+      fillColor: isDark ? veriSurfaceDark : veriSurfaceAltLight,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(veriRadiusMd),
+        borderSide: BorderSide(
+          color: isDark ? Colors.white.withValues(alpha: 0.12) : veriLine,
+        ),
+      ),
+    );
     return SafeArea(
       child: AnimatedPadding(
         duration: const Duration(milliseconds: 160),
@@ -100,67 +112,77 @@ class VeriDialog extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (icon != null || title != null) ...<Widget>[
-                          Row(
-                            children: <Widget>[
-                              if (icon != null) ...<Widget>[
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: toneColor.withValues(
-                                      alpha: isDark ? 0.2 : 0.1,
+                  child: Theme(
+                    key: const ValueKey('veri_dialog_theme'),
+                    data: theme.copyWith(
+                      inputDecorationTheme: dialogFieldTheme,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          if (icon != null || title != null) ...<Widget>[
+                            Row(
+                              children: <Widget>[
+                                if (icon != null) ...<Widget>[
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: toneColor.withValues(
+                                        alpha: isDark ? 0.2 : 0.1,
+                                      ),
+                                      shape: BoxShape.circle,
                                     ),
-                                    shape: BoxShape.circle,
+                                    child: Icon(
+                                      icon,
+                                      size: 21,
+                                      color: toneColor,
+                                    ),
                                   ),
-                                  child: Icon(icon, size: 21, color: toneColor),
-                                ),
-                                const SizedBox(width: 12),
+                                  const SizedBox(width: 12),
+                                ],
+                                if (title != null)
+                                  Expanded(
+                                    child: Text(
+                                      title!,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0,
+                                          ),
+                                    ),
+                                  ),
                               ],
-                              if (title != null)
-                                Expanded(
-                                  child: Text(
-                                    title!,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0,
-                                        ),
-                                  ),
+                            ),
+                            if (message != null || content != null)
+                              const SizedBox(height: 12),
+                          ],
+                          if (message != null)
+                            Text(
+                              message!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                height: 1.5,
+                                color: theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.66,
                                 ),
-                            ],
-                          ),
-                          if (message != null || content != null)
-                            const SizedBox(height: 12),
-                        ],
-                        if (message != null)
-                          Text(
-                            message!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.5,
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.66,
                               ),
                             ),
-                          ),
-                        if (content != null) ...<Widget>[
-                          if (message != null) const SizedBox(height: 14),
-                          Flexible(
-                            child: SingleChildScrollView(child: content),
-                          ),
+                          if (content != null) ...<Widget>[
+                            if (message != null) const SizedBox(height: 14),
+                            Flexible(
+                              child: SingleChildScrollView(child: content),
+                            ),
+                          ],
+                          if (actions.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 18),
+                            _VeriDialogActions(actions: actions),
+                          ],
                         ],
-                        if (actions.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 18),
-                          _VeriDialogActions(actions: actions),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/app_theme.dart';
 import 'package:verifin/app/common_widgets.dart';
 import 'package:verifin/pages/sheets.dart';
 
@@ -201,5 +202,55 @@ void main() {
 
     expect(find.byType(VeriDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('弹窗内输入框有可见的填充与启用态描边', (tester) async {
+    late BuildContext pageContext;
+    await pumpHost(
+      tester,
+      Builder(
+        builder: (context) {
+          pageContext = context;
+          return TextButton(
+            onPressed: () => showVeriDialog<void>(
+              context: pageContext,
+              builder: (dialogContext) => VeriDialog(
+                title: '输入',
+                content: const TextField(
+                  decoration: InputDecoration(labelText: '名称'),
+                ),
+                actions: <VeriDialogAction>[
+                  VeriDialogAction(
+                    label: '关闭',
+                    onPressed: (context) => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            child: const Text('打开'),
+          );
+        },
+      ),
+    );
+
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+
+    final fieldTheme = tester
+        .widget<Theme>(find.byKey(const ValueKey('veri_dialog_theme')))
+        .data;
+    final decoration = fieldTheme.inputDecorationTheme;
+    expect(decoration.fillColor, isNotNull);
+    expect(
+      decoration.fillColor,
+      isNot(veriContentSurfaceColor(fieldTheme.brightness)),
+      reason: '弹窗输入框的填充不能与卡片同色，否则未聚焦时看不见',
+    );
+    final enabled = decoration.enabledBorder;
+    expect(enabled, isA<OutlineInputBorder>());
+    expect(
+      (enabled as OutlineInputBorder).borderSide.color,
+      isNot(Colors.transparent),
+    );
   });
 }
