@@ -1,62 +1,5 @@
 part of 'data_management_page.dart';
 
-/// 备份/恢复的阻塞进度对话框：阶段文案 + 进度条 + 百分比 + 取消。
-///
-/// 进度来自 [VeriFinController.backupProgressListenable]；取消按钮置位
-/// [BackupCancellation]，服务层在条目/分块之间检查后中止并清理临时文件。
-class _BackupProgressDialog extends StatelessWidget {
-  const _BackupProgressDialog({
-    required this.title,
-    required this.controller,
-    required this.cancellation,
-  });
-
-  final String title;
-  final VeriFinController controller;
-  final BackupCancellation cancellation;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        content: ValueListenableBuilder<BackupProgress?>(
-          valueListenable: controller.backupProgressListenable,
-          builder: (context, progress, _) {
-            final fraction = progress?.fraction;
-            final label = progress == null
-                ? title
-                : _backupPhaseLabel(l10n, progress.phase);
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(label),
-                const SizedBox(height: 14),
-                LinearProgressIndicator(value: fraction),
-                if (fraction != null) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(
-                    '${(fraction * 100).round()}%',
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: cancellation.cancel,
-            child: Text(l10n.commonCancel),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 String _backupPhaseLabel(AppLocalizations l10n, BackupPhase phase) {
   switch (phase) {
     case BackupPhase.preparing:
@@ -112,8 +55,9 @@ class _PassphrasePromptDialogState extends State<_PassphrasePromptDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(widget.title),
+    return VeriDialog(
+      title: widget.title,
+      icon: Icons.lock_outline_rounded,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,14 +75,15 @@ class _PassphrasePromptDialogState extends State<_PassphrasePromptDialog> {
           ),
         ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+      actions: <VeriDialogAction>[
+        VeriDialogAction(
+          label: l10n.commonCancel,
+          onPressed: (context) => Navigator.of(context).pop(),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(l10n.okLabel),
+        VeriDialogAction(
+          label: l10n.okLabel,
+          kind: VeriDialogActionKind.primary,
+          onPressed: (context) => Navigator.of(context).pop(_controller.text),
         ),
       ],
     );
@@ -170,8 +115,9 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(widget.isChange ? l10n.changeKeyTitle : l10n.setKeyTitle),
+    return VeriDialog(
+      title: widget.isChange ? l10n.changeKeyTitle : l10n.setKeyTitle,
+      icon: Icons.enhanced_encryption_outlined,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,13 +141,15 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
           ),
         ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+      actions: <VeriDialogAction>[
+        VeriDialogAction(
+          label: l10n.commonCancel,
+          onPressed: (context) => Navigator.of(context).pop(),
         ),
-        FilledButton(
-          onPressed: () {
+        VeriDialogAction(
+          label: l10n.commonSave,
+          kind: VeriDialogActionKind.primary,
+          onPressed: (context) {
             final key = _keyController.text;
             if (key.length < 4) {
               setState(() => _errorText = l10n.keyTooShort);
@@ -213,7 +161,6 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
             }
             Navigator.of(context).pop(key);
           },
-          child: Text(l10n.commonSave),
         ),
       ],
     );
@@ -341,71 +288,70 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.webdavServer),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            TextField(
-              controller: _urlController,
-              autofocus: true,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: l10n.webdavUrlLabel,
-                hintText: 'https://dav.example.com/dav/',
-              ),
+    return VeriDialog(
+      title: l10n.webdavServer,
+      icon: Icons.cloud_sync_outlined,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _urlController,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: l10n.webdavUrlLabel,
+              hintText: 'https://dav.example.com/dav/',
             ),
-            const SizedBox(height: 4),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.webdavAppFolderNote,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.6),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _userController,
+            decoration: InputDecoration(labelText: l10n.webdavUserLabel),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _passController,
+            obscureText: true,
+            decoration: InputDecoration(labelText: l10n.webdavPassLabel),
+          ),
+          if (_statusText != null ||
+              (_hasUrl && !_testPassed && !_testing)) ...<Widget>[
+            const SizedBox(height: 10),
             Text(
-              l10n.webdavAppFolderNote,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.6),
-                height: 1.4,
-              ),
+              _statusText ?? AppLocalizations.of(context).webdavTestBeforeSave,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _userController,
-              decoration: InputDecoration(labelText: l10n.webdavUserLabel),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _passController,
-              obscureText: true,
-              decoration: InputDecoration(labelText: l10n.webdavPassLabel),
-            ),
-            if (_statusText != null ||
-                (_hasUrl && !_testPassed && !_testing)) ...<Widget>[
-              const SizedBox(height: 10),
-              Text(
-                _statusText ??
-                    AppLocalizations.of(context).webdavTestBeforeSave,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
           ],
-        ),
+        ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+      actions: <VeriDialogAction>[
+        VeriDialogAction(
+          label: l10n.commonCancel,
+          onPressed: (context) => Navigator.of(context).pop(),
         ),
         // 地址非空即可先测试连接；测试通过后再保存，避免把错误配置落库。
-        TextButton(
-          onPressed: _testing || !_hasUrl ? null : _test,
-          child: Text(l10n.testConnection),
+        VeriDialogAction(
+          label: l10n.testConnection,
+          onPressed: (_testing || !_hasUrl) ? null : (context) => _test(),
         ),
         // 地址填好还不够：必须测试通过，避免把错误配置落库。
-        FilledButton(
+        VeriDialogAction(
+          label: l10n.commonSave,
+          kind: VeriDialogActionKind.primary,
           onPressed: _testPassed
-              ? () => Navigator.of(context).pop(_current())
+              ? (context) => Navigator.of(context).pop(_current())
               : null,
-          child: Text(l10n.commonSave),
         ),
       ],
     );

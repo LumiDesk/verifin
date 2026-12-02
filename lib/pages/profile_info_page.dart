@@ -228,7 +228,7 @@ class _ProfileInfoPageState extends State<ProfileInfoPage> {
     if (crop == null || !mounted) {
       return;
     }
-    final avatar = await runWithLoadingDialog<String?>(
+    final avatar = await runWithVeriLoadingDialog<String?>(
       context: context,
       message: AppLocalizations.of(context).avatarGenerating,
       task: () => cropImageDataUrl(

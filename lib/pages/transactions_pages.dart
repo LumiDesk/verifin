@@ -1124,7 +1124,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   Future<void> _batchDelete() async {
     final count = _selectedIds.length;
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).deleteEntriesTitle(count),
       message: AppLocalizations.of(context).deleteEntriesMessage,

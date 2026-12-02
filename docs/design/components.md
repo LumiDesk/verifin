@@ -88,7 +88,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `showAccountIconSheet` | Sheet 函数 | `sheets.dart` + `account_icon_picker.dart` | 账户图标选择；按通用、支付、信用、投资理财、卡组织、跨境与数字账户、银行分组网格浏览，支持中英文名、简称和机构缩写搜索 |
 | `confirmDeleteAccount` | Dialog 函数 | `sheets.dart` | 删账户流程（有流水→隐藏/删除三选；级联提示停用周期规则）；返回命令是否完成，由带 Guard 的调用页统一退出 |
 | `CardNumberFields` | Widget | `common_widgets.dart` | 完整卡号 + 后四位输入组，含「后四位跟随卡号」开关（信用卡/储蓄卡录入用）；**受控**：`follows`/`onFollowsChanged` 由调用方持久化（`Account.cardLast4Follows`），组件不自行反推 |
-| `showCardNumberDialog` | Dialog 函数 | `sheets.dart` | 编辑完整卡号+后四位+跟随开关，返回 `({number, last4, follows})?`（内部用 `CardNumberFields`，后四位以 `cardLast4Of` 归一化） |
+| `showVeriCardNumberDialog` | Dialog 函数 | `sheets.dart` | 编辑完整卡号+后四位+跟随开关，返回 `({number, last4, follows})?`（内部用 `CardNumberFields`，后四位以 `cardLast4Of` 归一化） |
 | `showCreditRepaymentSheet` | Sheet 函数 | `credit_repayment_sheet.dart` | 信用卡/信用账户还款弹窗：预填欠款、扣款账户（字段展示所选账户图标，选择复用 `showAccountPickerSheet`，可选「无账户（代还）」）、跨币种转出金额、日期与备注；底部取消/确认，确认后落一笔转账，取消或下滑关闭不落库 |
 | `AccountSectionCard` | Widget | `common_widgets.dart` | 资产页账户分区卡（可折叠 + 分区合计）；普通资产页折叠状态由 Controller 按账本/视图模式持久化，资产显示设置页修改后立即自动保存；同时服务类型、文件夹分组和隐藏账户等分区，拖拽只由 `sectionDragIndex != null` 开启，`sectionDragImmediate` 控制即时/延迟拖拽。展开/折叠与拖动排序的触感由内部经 `VeriHaptics` 发送（一次拖动只有「抓住 + 落下」两次），不再接收 `hapticsEnabled` 参数 |
 | `accountBalanceColor` | 纯函数 | `common_widgets.dart` | **账户余额上色**（不计入资产=弱化，负=红，正=青绿） |
@@ -136,7 +136,7 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 | `VeriCalendarHeatmap` | Widget | `common_widgets_heatmap.dart` | 月历热力图：12 个月各一张迷你日历，按天着色（值越大越深，无记录为浅底）。固定尺寸格子 + `RepaintBoundary`，格子尺寸按可用宽度一次算出（默认 4 列），领空格不生成 Widget；调用方传 `year` / `dailyValues` / 深浅两色 / 月份文案。配套纯函数 `heatmapDayIndexOfYear` 把日期映射成 `dailyValues` 下标（**必须走 `calendarDaysBetween`**，`difference().inDays` 在夏令时地区会少算一天）。看板「收支热力」卡用它 |
 | `EntryTagField` | Widget | `common_widgets.dart` | 记账表单标签行 |
 | `AttachmentsEditor` | Widget | `attachments_editor.dart` | 多图片附件横向缩略图、全屏查看和逐张删除；默认自带标题与拍照/相册添加入口（相册一次可多选），记账页的轻量元数据布局通过 `showHeader:false` / `showAddButton:false` 只复用缩略图条，添加入口由页面标签触发。可选 `logger` 用于记录批量添加失败；不要绕过它自己包 `ImagePicker` |
-| `pickAndAddAttachments` / `attachmentAddMenuEntries` | 函数 | `attachments_editor.dart` | 批量附件添加的统一入口：相册多选/拍照单张 → 逐张压缩 → `onAddBytes`；期间用 `runWithLoadingDialog` 显示不可关闭的进度弹窗，页面离开时停止后续处理；单张失败跳过并计数，结束后轻提示。`attachmentAddMenuEntries` 提供记账页 chip 与交易详情附件卡共用的来源菜单（相册项带「可一次选择多张」副标题） |
+| `pickAndAddAttachments` / `attachmentAddMenuEntries` | 函数 | `attachments_editor.dart` | 批量附件添加的统一入口：相册多选/拍照单张 → 逐张压缩 → `onAddBytes`；期间用 `runWithVeriLoadingDialog` 显示不可关闭的进度弹窗，页面离开时停止后续处理；单张失败跳过并计数，结束后轻提示。`attachmentAddMenuEntries` 提供记账页 chip 与交易详情附件卡共用的来源菜单（相册项带「可一次选择多张」副标题） |
 | `TagSelectorSheet` / `pickEntryTags` | Widget / Sheet 函数 | `entry_sheets.dart` / `sheets.dart` | 交易标签多选（即时新建）/ 接 controller 的弹窗封装。**标签同样是账本内数据**（`Tag.bookId`）：列表取 `controller.tags`（当前账本），跨账本数据用 `tagsForBook(bookId)` |
 | `RefundSection` / `showRefundSheet` | Widget / Sheet 函数 | `refund_editor.dart` | 支出详情页的受控「退款」区（列退款明细+净支出+添加）/ 添加·编辑退款弹窗（金额截剩余可退、到账账户、已到账开关+到账日期、发起日期、备注、删除）；默认剩余可退金额为原币整数 minor unit；Sheet 确认只把退款草稿交回父交易，父交易页自动保存时与本体、附件原子提交。待退款清单独立编辑时由调用方在 Sheet 确认后提交 |
 | `PendingRefundsPage` | Widget | `pending_refunds_page.dart` | 「待退款」清单页（汇总当前账本所有待到账退款、一键标记已到账核销）；入口在交易列表页头 |
@@ -165,22 +165,24 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 
 | 名称 | 类型 | 位置 | 用途 / 返回约定 |
 |---|---|---|---|
-| `showConfirmDialog` | Dialog 函数 | `common_widgets.dart` | **统一确认框**；`destructive` 红色；返回 `bool`（取消/点外=false）。**禁止内联两按钮 `AlertDialog`** |
-| `showInfoDialog` | Dialog 函数 | `common_widgets.dart` | 统一只读说明框（标题、正文、单个“知道了”按钮）；新调用使用具名 `context:` |
-| `showUnsavedChangesDialog` / `EditorExitDecision` | Dialog 函数 / 枚举 | `common_widgets.dart` | 未保存修改的“保存 / 不保存 / 取消”三操作对话框；点遮罩或系统返回视为取消 |
+| `VeriDialog` / `showVeriDialog` / `VeriDialogAction` / `VeriDialogTone` | Widget / Dialog 函数 / 值类 | `common_widgets.dart` | **全应用弹窗外壳**：实色 24dp 圆角卡片、可选状态图标、内容可滚动、键盘避让，遮罩淡入 + 0.96→1 缩放。`showVeriDialog` 返回 `Future<T?>`；自定义内容（表单、长文）一律传 `builder` 返回 `VeriDialog`。**禁止内联 Material `AlertDialog`、`Dialog` 或裸 `showDialog`**。按钮：1 个通栏、2 个等宽并排、3 个及以上竖排；破坏性主操作红色实心 |
+| `showVeriConfirmDialog` | Dialog 函数 | `common_widgets.dart` | **统一确认框**；`destructive` 红色按钮 + 警示图标；返回 `bool`（取消/点外=false）。**禁止内联 Material `AlertDialog` / 裸 `showDialog`** |
+| `showVeriInfoDialog` | Dialog 函数 | `common_widgets.dart` | 统一只读说明框（标题、正文、单个“知道了”按钮）；新调用使用具名 `context:` |
+| `showVeriUnsavedChangesDialog` / `EditorExitDecision` | Dialog 函数 / 枚举 | `common_widgets.dart` | 未保存修改的“保存 / 不保存 / 取消”三操作对话框；点遮罩或系统返回视为取消 |
 | `UnsavedChangesGuard` / `EditorExitController` | Widget / Controller | `common_widgets.dart` | **新建类/显式提交页**（添加账户、新建周期规则等）的退出守卫：统一拦截 Header、系统与预测性返回；仅 `onSave` 成功后放行，未修改时不拦截；显式保存成功后用 `EditorExitController.exit()` 走同一受控退出路径。偏好/已有实体自动保存页改用 `AutoSavePopScope`；还款弹窗用取消/确认，不走此守卫 |
 | `AutoSave` / `AutoSaveState` | Controller / 枚举 | `app/auto_save.dart` | 自动保存协调器：防抖、合并连续改动、串行提交，保存进行中又有改动时用最新草稿再存一次；`flush()` 供失焦/返回冲刷；`hasPendingWork` 与 `failed` 驱动返回守卫和失败提示。保存闭包返回 `false` 表示校验或持久化失败，协调器保留待保存状态 |
 | `bindAutoSaveText` | 纯函数 | `app/auto_save.dart` | 把 `TextEditingController` 接到自动保存：输入法组合期间不触发，组合结束后按防抖提交；返回移除监听的函数 |
 | `AutoSaveFailureBanner` | Widget | `common_widgets.dart` | 自动保存失败的页内提示（只有失败时出现），提供重试；成功与保存中不占版面 |
 | `AutoSavePopScope` | Widget | `common_widgets.dart` | 自动保存页的返回守卫：无未落盘改动时直接退出；有改动先 `flush()`，成功才退出，失败才询问是否放弃修改并离开。与 `UnsavedChangesGuard` 的三选一对话框不同 |
-| `showTextInputDialog` | Dialog 函数 | `sheets.dart` | **统一文本输入**；`allowEmpty`、`keyboardType`、`maxLength`（传入时用 `LengthLimitingTextInputFormatter` 限长）；返回 trim 后 `String?` |
+| `showVeriTextInputDialog` | Dialog 函数 | `sheets.dart` | **统一文本输入**；`allowEmpty`、`keyboardType`、`maxLength`（传入时用 `LengthLimitingTextInputFormatter` 限长）；返回 trim 后 `String?` |
 | `showOptionSheet<T>` | Sheet 函数 | `sheets.dart` | 动态、较长或需 `sectionOf` 分区的通用单选底部弹窗；2–8 项静态受控单选优先用 `AnchoredMenuChoice<T>`；返回 `T?` |
 | `showVeriModalSheet<T>` | Sheet 函数 | `sheets.dart` | 领域弹窗的统一 chrome 入口；页面需要自定义内容时使用它，不得直接调用 `showModalBottomSheet`；支持拖拽把手、滚动控制、安全区、表面色和泛型返回值 |
 | `showLedgerBookEditorSheet` | Sheet 函数 | `sheets.dart` | 新建账本统一表单，同时收集名称与本位币，返回命名 record；取消返回 `null` |
 | `confirmLegacyLedgerCurrency` | Sheet/Dialog 流程 | `sheets.dart` | 旧单币种账本的一次性确认/重解释流程：选币、展示影响数量、二次确认，并调用 Controller 原子迁移；取消或失败返回 `false` |
 | `showMonthlyBudgetOverrideSheet` | Sheet 函数 | `sheets.dart` | 总预算的单期覆盖管理；按自然月/自定义周期显示“本月/本期”，可设置或调整所选期额度，有覆盖时可清除并恢复默认；内部复用 `showOptionSheet` + `showNumberPadSheet` |
 | `showMonthPickerSheet` / `showYearPickerSheet` | 选择器封装 | `sheets.dart` | 看板期间栏的期间选择入口，走 `month_picker_dialog` 的月份 / 年份对话框：**选月份只列 1–12 月**（不再要求选到「日」）、**选年份只列年份**（点完不会掉进月份 / 日期），两者都是选完点「确定」回传，取消返回 `null`。`firstDate` 是下界（账本最早的记账日）、`today` 是上界（默认现在），范围外的月份 / 年份由组件自己禁用；调用方传进来的焦点期间若早于下界会被 `_clampDay` 夹回范围内。**不要**再自绘月份 / 年份网格，也不要改用 `showDatePicker`（它强制选日） |
-| `runWithLoadingDialog<T>` | Dialog 函数 | `common_widgets.dart` | 不可关闭加载态，任务完成自动关并返回结果；可选 `progressMessage`（`ValueListenable<String>`）按进度更新正文，批量添加附件用它显示「正在添加图片 2/5」。关闭按本次 `DialogRoute` 身份执行，不能用 `navigator.pop()` 关顶层路由——期间被分享/小组件入口推入页面时，否则会误关别人的页面 |
+| `runWithVeriLoadingDialog<T>` | Dialog 函数 | `common_widgets.dart` | 不可关闭加载态，任务完成自动关并返回结果；可选 `progressMessage`（`ValueListenable<String>`）按进度更新正文，批量添加附件用它显示「正在添加图片 2/5」。关闭按本次路由身份执行，不能用 `navigator.pop()` 关顶层路由——期间被分享/小组件入口推入页面时，否则会误关别人的页面 |
+| `runWithVeriProgressDialog<T>` / `VeriProgress` | Dialog 函数 / 值类 | `common_widgets.dart` | 可确定/不确定进度的阻塞弹窗：标题 + 阶段文案 + 进度条 + 百分比 + 取消；取消只置位回调，任务结束后按路由身份关闭。备份、导出、恢复、WebDAV 上传/恢复统一使用 |
 | `confirmCleartextIfRisky` | Dialog 函数 | `sheets.dart` | 明文 http 凭证风险确认 |
 
 ## 族 9 — 图表（全部必须支持点击气泡，见 `docs/design/ui-guidelines.md`）

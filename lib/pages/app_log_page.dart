@@ -140,7 +140,7 @@ class AppLogPage extends StatelessWidget {
     AppLocalizations l10n,
     AppLogger logger,
   ) async {
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.appLogClear,
       message: l10n.appLogClearConfirm,

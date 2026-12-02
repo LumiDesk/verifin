@@ -334,7 +334,7 @@ class _WidgetConfigurationPageState extends State<WidgetConfigurationPage>
       aspectRatio: session.template.aspectRatio,
     );
     if (crop == null || !mounted) return;
-    final dataUrl = await runWithLoadingDialog<String?>(
+    final dataUrl = await runWithVeriLoadingDialog<String?>(
       context: context,
       message: l.coverGenerating,
       task: () => cropImageDataUrl(

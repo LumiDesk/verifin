@@ -110,7 +110,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
 
   Future<void> _clearConfig() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.aiClearConfig,
       message: l10n.aiClearConfigMessage,
@@ -164,7 +164,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     final scope = VeriFinScope.of(context);
     if (scope.aiSettings.isConfigured) {
       final l10n = AppLocalizations.of(context);
-      final confirmed = await showConfirmDialog(
+      final confirmed = await showVeriConfirmDialog(
         context,
         title: l10n.aiSwitchProviderTitle,
         message: l10n.aiSwitchProviderMessage,

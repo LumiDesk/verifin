@@ -163,7 +163,7 @@ class _CurrencyRatesPageState extends State<CurrencyRatesPage> {
 
   Future<void> _showRateHelp() {
     final l10n = AppLocalizations.of(context);
-    return showInfoDialog(
+    return showVeriInfoDialog(
       context: context,
       title: l10n.currencyRatesHelpTitle,
       message: l10n.currencyRatesOfflineDesc,
@@ -410,7 +410,7 @@ class _RateHistoryRow extends StatelessWidget {
 
   Future<void> _deleteRate(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.exchangeRateDeleteTitle,
       message: l10n.exchangeRateDeleteMessage,

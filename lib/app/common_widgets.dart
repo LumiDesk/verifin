@@ -26,6 +26,7 @@ import 'text_preview.dart';
 import 'ledger_math.dart';
 import 'models.dart';
 
+part 'common_widgets_dialogs.dart';
 part 'common_widgets_display.dart';
 part 'common_widgets_forms.dart';
 part 'common_widgets_heatmap.dart';

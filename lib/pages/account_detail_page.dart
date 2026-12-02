@@ -606,11 +606,13 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       return;
     }
     var recordEntry = true;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showVeriDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(AppLocalizations.of(context).balanceEditConfirmTitle),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => VeriDialog(
+          title: AppLocalizations.of(context).balanceEditConfirmTitle,
+          icon: Icons.tune_rounded,
+          tone: VeriDialogTone.warning,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -646,14 +648,15 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
               ),
             ],
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(AppLocalizations.of(context).commonCancel),
+          actions: <VeriDialogAction>[
+            VeriDialogAction(
+              label: AppLocalizations.of(context).commonCancel,
+              onPressed: (context) => Navigator.of(context).pop(false),
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(AppLocalizations.of(context).commonConfirm),
+            VeriDialogAction(
+              label: AppLocalizations.of(context).commonConfirm,
+              kind: VeriDialogActionKind.primary,
+              onPressed: (context) => Navigator.of(context).pop(true),
             ),
           ],
         ),
@@ -807,7 +810,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   }
 
   Future<void> _editAccountName(Account account) async {
-    final name = await showTextInputDialog(
+    final name = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).accountNameEditTitle,
       label: AppLocalizations.of(context).accountNameLabel,
@@ -825,7 +828,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   }
 
   Future<void> _editCard(Account account) async {
-    final result = await showCardNumberDialog(
+    final result = await showVeriCardNumberDialog(
       context: context,
       initialNumber: account.cardNumber,
       initialLast4: account.cardLast4,
@@ -928,7 +931,7 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
   }
 
   Future<void> _editAccountNote(Account account) async {
-    final note = await showTextInputDialog(
+    final note = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).accountNoteEditTitle,
       label: AppLocalizations.of(context).commonNote,

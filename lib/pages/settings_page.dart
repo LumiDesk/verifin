@@ -743,7 +743,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         );
       case UpdateAvailable(:final release):
-        final proceed = await showConfirmDialog(
+        final proceed = await showVeriConfirmDialog(
           context,
           title: l10n.updateAvailableTitle,
           message: l10n.updateAvailableMessage(

@@ -9,9 +9,9 @@
 
 以下场景不使用轻提示：
 
-- 破坏性操作前确认：使用 `showConfirmDialog`。
+- 破坏性操作前确认：使用 `showVeriConfirmDialog`。
 - 表单字段校验：在字段附近内联显示。
-- 必须等待的任务：使用 `runWithLoadingDialog` 或领域进度界面。
+- 必须等待的任务：使用 `runWithVeriLoadingDialog` 或领域进度界面。
 - 需要解释原因、展示详情或要求明确选择：使用 Dialog、Sheet 或完整页面。
 - 应用退到后台后仍必须触达用户：使用 Android 系统通知。
 - 日志中的完整异常、账目原文或凭证：不得塞进提示，也不得泄露敏感内容。

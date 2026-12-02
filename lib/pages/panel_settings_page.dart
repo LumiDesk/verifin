@@ -211,7 +211,7 @@ class _PanelSettingsPageState extends State<PanelSettingsPage> {
 
   Future<void> _confirmReset() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.panelResetTitle(widget.kind.label(l10n)),
       message: l10n.panelResetMessage,

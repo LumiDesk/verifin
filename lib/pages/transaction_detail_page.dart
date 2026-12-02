@@ -1231,7 +1231,7 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
   }
 
   Future<void> _editNote() async {
-    final note = await showTextInputDialog(
+    final note = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).noteEditTitle,
       label: AppLocalizations.of(context).commonNote,
@@ -1348,7 +1348,7 @@ Future<bool> _confirmDeleteEntry(
   LedgerEntry entry,
 ) async {
   final controller = VeriFinScope.of(context);
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: AppLocalizations.of(context).deleteEntryTitle,
     message: AppLocalizations.of(context).deleteEntryMessage,

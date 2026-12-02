@@ -178,7 +178,7 @@ class _AiChatPageState extends State<AiChatPage> {
 
   Future<void> _clearHistory() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: l10n.aiChatClearHistory,
       message: l10n.aiChatClearMessage,

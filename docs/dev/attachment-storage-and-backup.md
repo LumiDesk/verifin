@@ -70,7 +70,7 @@ class Attachment {
   相册一次可多选，拍照仍为单张；取消选择不产生任何改动。
 - 图片按用户选择顺序逐张读取、压缩（最长边 1600、JPEG 80）并 `stageNewAttachment`；
   同一时刻只解码一张，峰值内存与单张原图有关，不随批量张数增长。
-- 添加期间用 `runWithLoadingDialog` 显示不可关闭的进度对话框（动态文案
+- 添加期间用 `runWithVeriLoadingDialog` 显示不可关闭的进度对话框（动态文案
   `attachAddingProgress`），阻止用户在批量写入中途重复操作页面；页面离开时停止
   处理剩余图片，已暂存但未落库的文件由启动孤儿回收清理。
 - 单张读取/解码失败会跳过并在 `AttachmentPickOutcome.failed` 里计数，结束后用

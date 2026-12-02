@@ -74,29 +74,38 @@ Future<T?> _runWithProgress<T>(
   String title,
   Future<T> Function(bool Function() isCancelled) task,
 ) async {
-  final navigator = Navigator.of(context, rootNavigator: true);
+  final l10n = AppLocalizations.of(context);
   final cancellation = BackupCancellation();
-  controller.reportBackupProgress(null);
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _BackupProgressDialog(
-        title: title,
-        controller: controller,
-        cancellation: cancellation,
-      ),
-    ),
+  final progress = ValueNotifier<VeriProgress?>(
+    VeriProgress(label: l10n.commonProcessing),
   );
+  void syncProgress() {
+    final current = controller.backupProgressListenable.value;
+    if (current == null) {
+      return;
+    }
+    progress.value = VeriProgress(
+      label: _backupPhaseLabel(l10n, current.phase),
+      fraction: current.fraction,
+    );
+  }
+
+  controller.reportBackupProgress(null);
+  controller.backupProgressListenable.addListener(syncProgress);
   try {
-    return await task(() => cancellation.cancelled);
+    return await runWithVeriProgressDialog<T>(
+      context: context,
+      title: title,
+      progress: progress,
+      onCancel: cancellation.cancel,
+      task: () => task(() => cancellation.cancelled),
+    );
   } on BackupCancelledException {
     return null;
   } finally {
+    controller.backupProgressListenable.removeListener(syncProgress);
     controller.reportBackupProgress(null);
-    if (navigator.canPop()) {
-      navigator.pop();
-    }
+    progress.dispose();
   }
 }
 
@@ -469,9 +478,9 @@ Future<String?> _promptPassphrase(
   required String message,
   String errorText = '',
 }) {
-  return showDialog<String>(
+  return showVeriDialog<String>(
     context: context,
-    builder: (context) => _PassphrasePromptDialog(
+    builder: (dialogContext) => _PassphrasePromptDialog(
       title: title,
       message: message,
       errorText: errorText,
@@ -484,9 +493,9 @@ Future<void> _editBackupPassphrase(
   VeriFinController controller,
 ) async {
   final isChange = controller.backupEncryptionEnabled;
-  final result = await showDialog<String>(
+  final result = await showVeriDialog<String>(
     context: context,
-    builder: (context) => _SetPassphraseDialog(isChange: isChange),
+    builder: (dialogContext) => _SetPassphraseDialog(isChange: isChange),
   );
   if (result != null && result.isNotEmpty) {
     controller.setBackupPassphrase(result);
@@ -504,7 +513,7 @@ Future<void> _confirmClearPassphrase(
   BuildContext context,
   VeriFinController controller,
 ) async {
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: AppLocalizations.of(context).clearKeyTitle,
     message: AppLocalizations.of(context).clearKeyMessage,
@@ -522,9 +531,10 @@ Future<WebdavConfig?> _editWebdavConfig(
   BuildContext context,
   VeriFinController controller,
 ) async {
-  final saved = await showDialog<WebdavConfig>(
+  final saved = await showVeriDialog<WebdavConfig>(
     context: context,
-    builder: (context) => _WebdavEditDialog(existing: controller.webdavConfig),
+    builder: (dialogContext) =>
+        _WebdavEditDialog(existing: controller.webdavConfig),
   );
   if (saved == null || !saved.isConfigured) {
     return null;
@@ -551,7 +561,7 @@ Future<void> _clearBackupDirectory(
   VeriFinController controller,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: l10n.clearBackupDir,
     message: l10n.clearBackupDirConfirm,
@@ -708,7 +718,7 @@ Future<void> _restoreFromWebdav(
   if (chosen == null || !context.mounted) {
     return;
   }
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: AppLocalizations.of(context).restoreFromThisTitle,
     message: AppLocalizations.of(context).restoreFromThisMessage(chosen.name),
@@ -801,7 +811,7 @@ Future<bool> _confirmClearWebdav(
   BuildContext context,
   VeriFinController controller,
 ) async {
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: AppLocalizations.of(context).clearWebdavTitle,
     message: AppLocalizations.of(context).clearWebdavMessage,
@@ -819,7 +829,7 @@ Future<void> _confirmImport(
   BuildContext context,
   VeriFinController controller,
 ) async {
-  final confirmed = await showConfirmDialog(
+  final confirmed = await showVeriConfirmDialog(
     context,
     title: AppLocalizations.of(context).importLocalTitle,
     message: AppLocalizations.of(context).importLocalMessage,

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:verifin/app/common_widgets.dart';
 import 'package:verifin/app/attachment_picker.dart';
 import 'package:verifin/app/attachments/attachment_store.dart';
 import 'package:verifin/app/models.dart';
@@ -71,7 +72,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(VeriDialog), findsOneWidget);
     expect(find.text('正在添加图片 1/3'), findsOneWidget);
 
     // 点遮罩不能关闭弹窗，批量处理期间页面被完整挡住。
@@ -84,7 +85,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(VeriDialog), findsNothing);
     expect(added, images);
   });
 

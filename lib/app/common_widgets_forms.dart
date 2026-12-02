@@ -178,29 +178,6 @@ class SelectField extends StatelessWidget {
   }
 }
 
-/// 统一的只读说明对话框：正文 + 单个“知道了”按钮。
-Future<void> showInfoDialog({
-  required BuildContext context,
-  required String title,
-  required String message,
-  String? closeLabel,
-}) {
-  final l10n = AppLocalizations.of(context);
-  return showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: <Widget>[
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(closeLabel ?? l10n.gotIt),
-        ),
-      ],
-    ),
-  );
-}
-
 class CompactSwitchRow extends StatelessWidget {
   const CompactSwitchRow({
     super.key,
@@ -278,68 +255,6 @@ class CompactSwitchRow extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// 在执行耗时任务期间显示不可关闭的加载对话框,任务结束后自动关闭并返回结果。
-/// 用于图片裁剪、批量添加附件等短时重计算,避免用户以为程序卡死。
-///
-/// 需要按进度更新文案时传 [progressMessage]；它优先于 [message]，对话框会在
-/// 每次值变化时重建正文。
-Future<T> runWithLoadingDialog<T>({
-  required BuildContext context,
-  required Future<T> Function() task,
-  String? message,
-  ValueListenable<String>? progressMessage,
-}) async {
-  final resolvedMessage =
-      message ?? AppLocalizations.of(context).commonProcessing;
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final route = DialogRoute<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        content: Row(
-          children: <Widget>[
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.6),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: progressMessage == null
-                  ? Text(resolvedMessage)
-                  : ValueListenableBuilder<String>(
-                      valueListenable: progressMessage,
-                      builder: (context, value, _) => Text(value),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-  final pushed = navigator.push<void>(route);
-  try {
-    return await task();
-  } finally {
-    // 按路由身份关闭本次 loading：期间若有其它入口推入了页面，不能用
-    // `navigator.pop()` 把别人的路由弹掉（分享/小组件入口会触发这种竞争）。
-    // 任务极快时 pushed 可能还没把 route 标为 active，等它注册后再关。
-    if (route.isActive) {
-      navigator.removeRoute(route);
-    } else {
-      unawaited(
-        pushed.whenComplete(() {
-          if (route.isActive) {
-            navigator.removeRoute(route);
-          }
-        }),
-      );
-    }
   }
 }
 
@@ -437,43 +352,6 @@ class EntryTagField extends StatelessWidget {
   }
 }
 
-/// 统一的确认对话框：取消 + 确认两个按钮，返回用户是否确认（取消 / 点外部关闭
-/// 均返回 false）。[destructive] 为 true 时确认按钮用红色（删除 / 清空 / 重置等
-/// 破坏性操作），使全应用的危险操作视觉一致。
-Future<bool> showConfirmDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-  String? confirmLabel,
-  String? cancelLabel,
-  bool destructive = false,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(cancelLabel ?? l10n.commonCancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: destructive
-              ? FilledButton.styleFrom(
-                  backgroundColor: veriSemantic(context, veriExpense),
-                )
-              : null,
-          child: Text(confirmLabel ?? l10n.commonConfirm),
-        ),
-      ],
-    ),
-  );
-  return confirmed ?? false;
-}
-
 /// 编辑页存在未保存修改时，用户对退出请求作出的决定。
 enum EditorExitDecision { save, discard, cancel }
 
@@ -485,43 +363,6 @@ class EditorExitController {
   void exit({Object? Function()? result}) {
     _exit?.call(result);
   }
-}
-
-/// 统一的未保存修改对话框。
-///
-/// 点击遮罩或系统返回等价于 [EditorExitDecision.cancel]，不会隐式丢弃草稿。
-Future<EditorExitDecision> showUnsavedChangesDialog({
-  required BuildContext context,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final decision = await showDialog<EditorExitDecision>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.unsavedChangesTitle),
-      content: Text(l10n.unsavedChangesMessage),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(EditorExitDecision.cancel),
-          child: Text(l10n.commonCancel),
-        ),
-        TextButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(EditorExitDecision.discard),
-          style: TextButton.styleFrom(
-            foregroundColor: veriSemantic(context, veriExpense),
-          ),
-          child: Text(l10n.discardChanges),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(EditorExitDecision.save),
-          child: Text(l10n.commonSave),
-        ),
-      ],
-    ),
-  );
-  return decision ?? EditorExitDecision.cancel;
 }
 
 /// 统一拦截编辑页的 Header 返回、Android 返回与预测性返回。
@@ -585,7 +426,7 @@ class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
     }
     setState(() => _handlingPop = true);
     try {
-      final decision = await showUnsavedChangesDialog(context: context);
+      final decision = await showVeriUnsavedChangesDialog(context: context);
       if (!mounted) {
         return;
       }
@@ -998,7 +839,7 @@ class _AutoSavePopScopeState extends State<AutoSavePopScope> {
         return;
       }
       final l10n = AppLocalizations.of(context);
-      final discard = await showConfirmDialog(
+      final discard = await showVeriConfirmDialog(
         context,
         title: l10n.saveFailed,
         message: l10n.autoSaveFailedMessage,

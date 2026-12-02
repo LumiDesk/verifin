@@ -191,7 +191,7 @@ class _LedgerBookRow extends StatelessWidget {
   }
 
   Future<void> _renameBook(BuildContext context) async {
-    final name = await showTextInputDialog(
+    final name = await showVeriTextInputDialog(
       context: context,
       title: AppLocalizations.of(context).bookRenameTitle,
       label: AppLocalizations.of(context).bookNameLabel,
@@ -229,7 +229,7 @@ class _LedgerBookRow extends StatelessWidget {
       return;
     }
     final currency = CurrencyCatalog.require(selected.code);
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).ledgerCurrencyChangeTitle,
       message: AppLocalizations.of(context).ledgerCurrencyChangeMessage(
@@ -255,7 +255,7 @@ class _LedgerBookRow extends StatelessWidget {
   }
 
   Future<void> _deleteBook(BuildContext context) async {
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showVeriConfirmDialog(
       context,
       title: AppLocalizations.of(context).bookDeleteTitle,
       message: AppLocalizations.of(context).bookDeleteMessage(book.name),

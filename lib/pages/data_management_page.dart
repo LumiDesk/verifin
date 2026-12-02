@@ -479,34 +479,33 @@ class DataManagementPage extends StatelessWidget {
     ImportPlatform platform,
   ) {
     final l10n = AppLocalizations.of(context);
-    return showDialog<bool>(
+    return showVeriDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          l10n.billImportGuideTitle(_platformLabel(context, platform)),
+      builder: (dialogContext) => VeriDialog(
+        title: l10n.billImportGuideTitle(_platformLabel(context, platform)),
+        icon: Icons.help_outline_rounded,
+        tone: VeriDialogTone.info,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(_platformGuide(context, platform)),
+            const SizedBox(height: 12),
+            Text(
+              l10n.billImportCommonNote,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(_platformGuide(context, platform)),
-              const SizedBox(height: 12),
-              Text(
-                l10n.billImportCommonNote,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+        actions: <VeriDialogAction>[
+          VeriDialogAction(
+            label: l10n.commonCancel,
+            onPressed: (context) => Navigator.of(context).pop(false),
           ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.chooseFile),
+          VeriDialogAction(
+            label: l10n.chooseFile,
+            kind: VeriDialogActionKind.primary,
+            onPressed: (context) => Navigator.of(context).pop(true),
           ),
         ],
       ),
@@ -695,27 +694,28 @@ class DataManagementPage extends StatelessWidget {
     final more = plan.errorCount > 10
         ? AppLocalizations.of(context).moreLines(plan.errorCount - 10)
         : '';
-    return showDialog<void>(
+    final hasErrors = plan.errorCount > 0;
+    return showVeriDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          plan.importedCount == 0
-              ? AppLocalizations.of(context).importNothingTitle
-              : AppLocalizations.of(
-                  context,
-                ).importDoneTitle(plan.importedCount),
+      builder: (dialogContext) => VeriDialog(
+        title: plan.importedCount == 0
+            ? AppLocalizations.of(context).importNothingTitle
+            : AppLocalizations.of(context).importDoneTitle(plan.importedCount),
+        icon: hasErrors
+            ? Icons.warning_amber_rounded
+            : Icons.check_circle_outline_rounded,
+        tone: hasErrors ? VeriDialogTone.warning : VeriDialogTone.info,
+        content: Text(
+          hasErrors
+              ? AppLocalizations.of(context).skippedFollowing('$lines$more')
+              : AppLocalizations.of(context).allImported,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
         ),
-        content: SingleChildScrollView(
-          child: Text(
-            plan.errorCount == 0
-                ? AppLocalizations.of(context).allImported
-                : AppLocalizations.of(context).skippedFollowing('$lines$more'),
-          ),
-        ),
-        actions: <Widget>[
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context).gotIt),
+        actions: <VeriDialogAction>[
+          VeriDialogAction(
+            label: AppLocalizations.of(context).gotIt,
+            kind: VeriDialogActionKind.primary,
+            onPressed: (context) => Navigator.of(context).pop(),
           ),
         ],
       ),

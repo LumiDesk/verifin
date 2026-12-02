@@ -337,15 +337,21 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     final more = widget.plan.errorCount > 20
         ? '\n${l10n.moreLines(widget.plan.errorCount - 20)}'
         : '';
-    return showDialog<void>(
+    return showVeriDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.importPreviewSkippedTitle),
-        content: SingleChildScrollView(child: Text('$lines$more')),
-        actions: <Widget>[
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.gotIt),
+      builder: (dialogContext) => VeriDialog(
+        title: l10n.importPreviewSkippedTitle,
+        icon: Icons.warning_amber_rounded,
+        tone: VeriDialogTone.warning,
+        content: Text(
+          '$lines$more',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+        ),
+        actions: <VeriDialogAction>[
+          VeriDialogAction(
+            label: l10n.gotIt,
+            kind: VeriDialogActionKind.primary,
+            onPressed: (context) => Navigator.of(context).pop(),
           ),
         ],
       ),
@@ -522,7 +528,7 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     required String title,
     required String initial,
   }) {
-    return showTextInputDialog(
+    return showVeriTextInputDialog(
       context: context,
       title: title,
       label: AppLocalizations.of(context).mappingNewNameLabel,
