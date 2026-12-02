@@ -168,13 +168,48 @@ void main() {
     );
     await tester.pump();
 
-    // 填好地址后可以先测试连接，再决定是否保存。
+    // 填好地址后只能先测试；未测试不允许保存。
     expect(testButton().onPressed, isNotNull);
-    expect(saveButton().onPressed, isNotNull);
+    expect(saveButton().onPressed, isNull);
+    expect(find.text('保存前请先测试连接'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, '   ');
     await tester.pump();
     expect(testButton().onPressed, isNull);
     expect(saveButton().onPressed, isNull);
+  });
+
+  testWidgets('WebDAV 弹窗测试通过后才允许保存，改字段后失效', (tester) async {
+    debugWebdavTestConnection = (_) async {};
+    addTearDown(() => debugWebdavTestConnection = null);
+    await pumpPage(tester, const DataManagementPage());
+
+    await tester.tap(find.text('云备份'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV 服务器'));
+    await tester.pumpAndSettle();
+
+    FilledButton saveButton() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    await tester.enterText(
+      find.byType(TextField).first,
+      'https://dav.example.com/verifin/',
+    );
+    await tester.pump();
+    expect(saveButton().onPressed, isNull);
+
+    await tester.tap(find.widgetWithText(TextButton, '测试连接'));
+    await tester.pumpAndSettle();
+    expect(find.text('连接成功'), findsOneWidget);
+    expect(saveButton().onPressed, isNotNull);
+
+    // 改了地址，上一次的测试结论不再有效。
+    await tester.enterText(
+      find.byType(TextField).first,
+      'https://dav.example.com/other/',
+    );
+    await tester.pump();
+    expect(saveButton().onPressed, isNull);
+    expect(find.text('保存前请先测试连接'), findsOneWidget);
   });
 }

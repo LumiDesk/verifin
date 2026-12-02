@@ -220,6 +220,10 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
   }
 }
 
+/// 仅供测试：替换真实连通性测试，避免 widget 测试访问网络。
+@visibleForTesting
+Future<void> Function(WebdavConfig config)? debugWebdavTestConnection;
+
 /// 编辑 WebDAV 配置的对话框（含连通性测试）。控制器由 State 管理并释放。
 class _WebdavEditDialog extends StatefulWidget {
   const _WebdavEditDialog({required this.existing});
@@ -242,6 +246,7 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   );
   String? _statusText;
   bool _testing = false;
+  bool _testPassed = false;
 
   bool get _hasUrl => _urlController.text.trim().isNotEmpty;
 
@@ -269,6 +274,8 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
       return;
     }
     setState(() {
+      // 字段一变，上一次的测试结论就不再代表当前配置。
+      _testPassed = false;
       if (!_testing) {
         _statusText = null;
       }
@@ -286,23 +293,46 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
     super.dispose();
   }
 
+  bool _matches(WebdavConfig other) {
+    final current = _current();
+    return current.url == other.url &&
+        current.username == other.username &&
+        current.password == other.password;
+  }
+
   Future<void> _test() async {
     if (!_hasUrl) {
       setState(() => _statusText = AppLocalizations.of(context).fillServerUrl);
       return;
     }
     final l10n = AppLocalizations.of(context);
+    final tested = _current();
     setState(() {
       _testing = true;
+      _testPassed = false;
       _statusText = l10n.testingConnection;
     });
     try {
-      await webdavTestConnection(_current());
-      if (mounted) setState(() => _statusText = l10n.connectionOk);
-    } catch (error) {
-      if (mounted) {
-        setState(() => _statusText = l10n.connectionFailed('$error'));
+      await (debugWebdavTestConnection ?? webdavTestConnection)(tested);
+      if (!mounted) {
+        return;
       }
+      setState(() {
+        // 测试期间如果改过字段，这次成功不再代表当前配置。
+        if (_matches(tested)) {
+          _testPassed = true;
+          _statusText = l10n.connectionOk;
+        }
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (_matches(tested)) {
+          _statusText = l10n.connectionFailed('$error');
+        }
+      });
     } finally {
       if (mounted) setState(() => _testing = false);
     }
@@ -338,9 +368,14 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
               obscureText: true,
               decoration: InputDecoration(labelText: l10n.webdavPassLabel),
             ),
-            if (_statusText != null) ...<Widget>[
+            if (_statusText != null ||
+                (_hasUrl && !_testPassed && !_testing)) ...<Widget>[
               const SizedBox(height: 10),
-              Text(_statusText!, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                _statusText ??
+                    AppLocalizations.of(context).webdavTestBeforeSave,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ],
         ),
@@ -355,10 +390,11 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
           onPressed: _testing || !_hasUrl ? null : _test,
           child: Text(l10n.testConnection),
         ),
+        // 地址填好还不够：必须测试通过，避免把错误配置落库。
         FilledButton(
-          onPressed: !_hasUrl
-              ? null
-              : () => Navigator.of(context).pop(_current()),
+          onPressed: _testPassed
+              ? () => Navigator.of(context).pop(_current())
+              : null,
           child: Text(l10n.commonSave),
         ),
       ],

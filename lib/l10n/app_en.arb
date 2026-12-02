@@ -1209,6 +1209,7 @@
   "connectionFailed": "Connection failed: {error}",
   "testConnection": "Test connection",
   "fillServerUrl": "Enter the server URL",
+  "webdavTestBeforeSave": "Test the connection before saving",
   "webdavSaved": "WebDAV config saved",
   "fabActionTitle": "Quick-entry button",
   "fabActionPickerTitle": "Quick-entry button action",

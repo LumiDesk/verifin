@@ -3127,6 +3127,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fillServerUrl => '请填写服务器地址';
 
   @override
+  String get webdavTestBeforeSave => '保存前请先测试连接';
+
+  @override
   String get webdavSaved => '已保存 WebDAV 配置';
 
   @override

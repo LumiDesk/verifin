@@ -3193,6 +3193,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fillServerUrl => 'Enter the server URL';
 
   @override
+  String get webdavTestBeforeSave => 'Test the connection before saving';
+
+  @override
   String get webdavSaved => 'WebDAV config saved';
 
   @override

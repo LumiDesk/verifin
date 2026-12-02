@@ -2180,6 +2180,7 @@
   },
   "testConnection": "测试连接",
   "fillServerUrl": "请填写服务器地址",
+  "webdavTestBeforeSave": "保存前请先测试连接",
   "webdavSaved": "已保存 WebDAV 配置",
   "fabActionTitle": "记一笔按钮",
   "fabActionPickerTitle": "记一笔按钮行为",

@@ -5732,6 +5732,12 @@ abstract class AppLocalizations {
   /// **'请填写服务器地址'**
   String get fillServerUrl;
 
+  /// No description provided for @webdavTestBeforeSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存前请先测试连接'**
+  String get webdavTestBeforeSave;
+
   /// No description provided for @webdavSaved.
   ///
   /// In zh, this message translates to:
