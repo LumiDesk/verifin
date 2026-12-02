@@ -5060,11 +5060,11 @@ abstract class AppLocalizations {
   /// **'选择备份文件导入'**
   String get restoreFromFile;
 
-  /// No description provided for @importFromSheets.
+  /// No description provided for @dataSectionImportExport.
   ///
   /// In zh, this message translates to:
-  /// **'导入账单'**
-  String get importFromSheets;
+  /// **'导入与导出'**
+  String get dataSectionImportExport;
 
   /// No description provided for @dataSectionBackupRestore.
   ///
@@ -5084,23 +5084,11 @@ abstract class AppLocalizations {
   /// **'重置'**
   String get dataSectionReset;
 
-  /// No description provided for @localBackupPageSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'备份目录与手动备份'**
-  String get localBackupPageSubtitle;
-
   /// No description provided for @cloudBackupTitle.
   ///
   /// In zh, this message translates to:
   /// **'云备份'**
   String get cloudBackupTitle;
-
-  /// No description provided for @cloudBackupSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'上传到自己的云盘'**
-  String get cloudBackupSubtitle;
 
   /// No description provided for @cloudBackupWebdavSection.
   ///

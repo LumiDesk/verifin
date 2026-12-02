@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/backup/backup_settings.dart';
+import 'package:verifin/app/common_widgets.dart';
 import 'package:verifin/app/backup/webdav_config.dart';
 import 'package:verifin/app/veri_fin_controller.dart';
 import 'package:verifin/app/veri_fin_scope.dart';
@@ -40,7 +41,7 @@ void main() {
     expect(find.text('本地备份'), findsOneWidget);
     expect(find.text('云备份'), findsOneWidget);
     expect(find.text('备份设置'), findsOneWidget);
-    expect(find.text('导入账单'), findsOneWidget);
+    expect(find.text('导入与导出'), findsOneWidget);
     expect(find.text('初始化数据'), findsOneWidget);
     // 旧长页里的设置行和日志入口不应再出现在首层。
     expect(find.text('备份频率'), findsNothing);
@@ -55,6 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LocalBackupPage), findsOneWidget);
+    expect(tester.widget<VeriHeader>(find.byType(VeriHeader)).subtitle, isNull);
     expect(find.text('备份目录'), findsOneWidget);
     expect(find.text('立即备份'), findsOneWidget);
     expect(find.text('导出为文件'), findsOneWidget);
@@ -68,6 +70,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CloudBackupPage), findsOneWidget);
+    expect(tester.widget<VeriHeader>(find.byType(VeriHeader)).subtitle, isNull);
     expect(find.text('WebDAV 服务器'), findsOneWidget);
     expect(find.text('上传到 WebDAV'), findsNothing);
 
@@ -140,5 +143,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppLogPage), findsOneWidget);
+  });
+
+  testWidgets('WebDAV 弹窗填写地址前禁用测试与保存', (tester) async {
+    await pumpPage(tester, const DataManagementPage());
+
+    await tester.tap(find.text('云备份'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV 服务器'));
+    await tester.pumpAndSettle();
+
+    TextButton testButton() =>
+        tester.widget<TextButton>(find.widgetWithText(TextButton, '测试连接'));
+    FilledButton saveButton() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+
+    // 打开时地址为空：测试与保存都不可用，不能只亮保存。
+    expect(testButton().onPressed, isNull);
+    expect(saveButton().onPressed, isNull);
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'https://dav.example.com/verifin/',
+    );
+    await tester.pump();
+
+    // 填好地址后可以先测试连接，再决定是否保存。
+    expect(testButton().onPressed, isNotNull);
+    expect(saveButton().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField).first, '   ');
+    await tester.pump();
+    expect(testButton().onPressed, isNull);
+    expect(saveButton().onPressed, isNull);
   });
 }

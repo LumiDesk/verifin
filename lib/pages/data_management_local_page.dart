@@ -18,11 +18,7 @@ class LocalBackupPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
             children: <Widget>[
-              VeriHeader(
-                title: l10n.dataSectionLocalBackup,
-                subtitle: l10n.localBackupPageSubtitle,
-                showBack: true,
-              ),
+              VeriHeader(title: l10n.dataSectionLocalBackup, showBack: true),
               const SizedBox(height: 10),
               VeriCard(
                 child: Column(

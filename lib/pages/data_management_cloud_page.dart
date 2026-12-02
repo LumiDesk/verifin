@@ -81,11 +81,7 @@ class _CloudBackupPageState extends State<CloudBackupPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
               children: <Widget>[
-                VeriHeader(
-                  title: l10n.cloudBackupTitle,
-                  subtitle: l10n.cloudBackupSubtitle,
-                  showBack: true,
-                ),
+                VeriHeader(title: l10n.cloudBackupTitle, showBack: true),
                 const SizedBox(height: 10),
                 AutoSaveFailureBanner(autoSave: _autoSave),
                 _sectionLabel(context, l10n.cloudBackupWebdavSection),

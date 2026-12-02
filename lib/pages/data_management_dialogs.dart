@@ -243,6 +243,8 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   String? _statusText;
   bool _testing = false;
 
+  bool get _hasUrl => _urlController.text.trim().isNotEmpty;
+
   WebdavConfig _current() => WebdavConfig(
     url: _urlController.text.trim(),
     username: _userController.text.trim(),
@@ -251,7 +253,33 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    // 输入框内容决定「测试连接 / 保存」是否可用；TextEditingController 的变化
+    // 不会触发本页重建，必须显式监听。
+    _urlController.addListener(_onFieldChanged);
+    _userController.addListener(_onFieldChanged);
+    _passController.addListener(_onFieldChanged);
+  }
+
+  /// 字段变化时刷新按钮可用态，并清掉上一次的测试结果——改完地址后
+  /// 还显示「连接正常」会误导用户以为新地址已经验证过。
+  void _onFieldChanged() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (!_testing) {
+        _statusText = null;
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _urlController.removeListener(_onFieldChanged);
+    _userController.removeListener(_onFieldChanged);
+    _passController.removeListener(_onFieldChanged);
     _urlController.dispose();
     _userController.dispose();
     _passController.dispose();
@@ -259,6 +287,10 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   }
 
   Future<void> _test() async {
+    if (!_hasUrl) {
+      setState(() => _statusText = AppLocalizations.of(context).fillServerUrl);
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     setState(() {
       _testing = true;
@@ -318,20 +350,15 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.commonCancel),
         ),
+        // 地址非空即可先测试连接；测试通过后再保存，避免把错误配置落库。
         TextButton(
-          onPressed: _testing || _urlController.text.trim().isEmpty
-              ? null
-              : _test,
+          onPressed: _testing || !_hasUrl ? null : _test,
           child: Text(l10n.testConnection),
         ),
         FilledButton(
-          onPressed: () {
-            if (_urlController.text.trim().isEmpty) {
-              setState(() => _statusText = l10n.fillServerUrl);
-              return;
-            }
-            Navigator.of(context).pop(_current());
-          },
+          onPressed: !_hasUrl
+              ? null
+              : () => Navigator.of(context).pop(_current()),
           child: Text(l10n.commonSave),
         ),
       ],

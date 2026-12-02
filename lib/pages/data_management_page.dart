@@ -91,7 +91,7 @@ class DataManagementPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              _sectionLabel(context, l10n.importFromSheets),
+              _sectionLabel(context, l10n.dataSectionImportExport),
               VeriCard(
                 child: Column(
                   children: <Widget>[

@@ -2762,7 +2762,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreFromFile => '选择备份文件导入';
 
   @override
-  String get importFromSheets => '导入账单';
+  String get dataSectionImportExport => '导入与导出';
 
   @override
   String get dataSectionBackupRestore => '备份与恢复';
@@ -2774,13 +2774,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataSectionReset => '重置';
 
   @override
-  String get localBackupPageSubtitle => '备份目录与手动备份';
-
-  @override
   String get cloudBackupTitle => '云备份';
-
-  @override
-  String get cloudBackupSubtitle => '上传到自己的云盘';
 
   @override
   String get cloudBackupWebdavSection => 'WebDAV';

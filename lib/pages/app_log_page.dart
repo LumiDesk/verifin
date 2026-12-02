@@ -209,95 +209,109 @@ class _LogTileState extends State<_LogTile> {
     final stamp =
         '${time.year}-${_two(time.month)}-${_two(time.day)} '
         '${_two(time.hour)}:${_two(time.minute)}:${_two(time.second)}';
-    final header = Row(
-      children: <Widget>[
-        Text(
-          record.level.name.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-        if (record.source != null && record.source!.isNotEmpty) ...<Widget>[
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              record.source!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).hintColor,
-              ),
-            ),
-          ),
-        ],
-        const Spacer(),
-        Text(
-          stamp,
-          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
-        ),
-        _TileAction(
-          tooltip: l10n.appLogCopyRecord,
-          icon: Icons.copy_all_outlined,
-          onPressed: _copy,
-        ),
-        if (_hasStack)
-          _TileAction(
-            tooltip: l10n.appLogDetails,
-            icon: _expanded ? Icons.expand_less : Icons.expand_more,
-            onPressed: () => setState(() => _expanded = !_expanded),
-          ),
-      ],
-    );
+    final muted = Theme.of(context).hintColor;
     return InkWell(
       onTap: _hasStack ? () => setState(() => _expanded = !_expanded) : null,
       borderRadius: BorderRadius.circular(veriRadiusSm),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Container(
-              margin: const EdgeInsets.only(top: 4, right: 10),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            // 圆点必须和级别文字同处一行：放进外层 Row 时按钮的 26dp 高度会
+            // 把文字压到行中间，圆点看起来悬在标题上方。
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  record.level.name.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                if (record.source != null &&
+                    record.source!.isNotEmpty) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      record.source!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ),
+                ],
+                const Spacer(),
+                // 时间戳上限：窄屏或系统字号放大时截断秒数，不能把右侧按钮挤出卡片。
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: _logStampMaxWidth,
+                  ),
+                  child: Text(
+                    stamp,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _TileAction(
+                  tooltip: l10n.appLogCopyRecord,
+                  icon: Icons.copy_all_outlined,
+                  onPressed: _copy,
+                ),
+                if (_hasStack)
+                  _TileAction(
+                    tooltip: l10n.appLogDetails,
+                    icon: _expanded ? Icons.expand_less : Icons.expand_more,
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                  ),
+              ],
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  header,
-                  const SizedBox(height: 4),
-                  Text(record.message, style: const TextStyle(fontSize: 13)),
-                  if (_expanded && _hasStack) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      constraints: const BoxConstraints(maxHeight: 240),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(veriRadiusSm),
-                      ),
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          record.stack!,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                          ),
-                        ),
+            const SizedBox(height: 6),
+            // 与级别文字左对齐（圆点 8 + 间距 8）。
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Text(record.message, style: const TextStyle(fontSize: 13)),
+            ),
+            if (_expanded && _hasStack) ...<Widget>[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(veriRadiusSm),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      record.stack!,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
                       ),
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -306,6 +320,9 @@ class _LogTileState extends State<_LogTile> {
 
   String _two(int value) => value.toString().padLeft(2, '0');
 }
+
+/// 时间戳的最大宽度（`yyyy-MM-dd HH:mm:ss` 在 11px 下约 114dp）。
+const double _logStampMaxWidth = 140;
 
 /// 日志行右侧的小动作钮：固定紧凑尺寸，不把标题行撑高。
 class _TileAction extends StatelessWidget {
@@ -325,9 +342,12 @@ class _TileAction extends StatelessWidget {
       tooltip: tooltip,
       icon: Icon(icon, size: 17),
       onPressed: onPressed,
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(28, 28),
+        maximumSize: const Size(28, 28),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
     );
   }
 }

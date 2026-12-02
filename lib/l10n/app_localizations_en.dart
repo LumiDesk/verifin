@@ -2821,7 +2821,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreFromFile => 'Pick a backup file';
 
   @override
-  String get importFromSheets => 'Import bills';
+  String get dataSectionImportExport => 'Import & export';
 
   @override
   String get dataSectionBackupRestore => 'Backup & restore';
@@ -2833,13 +2833,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataSectionReset => 'Reset';
 
   @override
-  String get localBackupPageSubtitle => 'Backup folder and manual backup';
-
-  @override
   String get cloudBackupTitle => 'Cloud backup';
-
-  @override
-  String get cloudBackupSubtitle => 'Upload to your own cloud storage';
 
   @override
   String get cloudBackupWebdavSection => 'WebDAV';
