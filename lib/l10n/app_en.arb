@@ -1390,6 +1390,7 @@
   "uploadedFile": "Uploaded: {name}",
   "uploadFailed": "Upload failed: {error}",
   "readFailed": "Read failed: {error}",
+  "webdavLoadingBackups": "Loading backups from WebDAV…",
   "noWebdavBackups": "No backups found on WebDAV",
   "chooseRestoreBackup": "Choose a backup to restore",
   "restoreFromThisTitle": "Restore from this backup?",

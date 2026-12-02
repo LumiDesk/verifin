@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/backup/backup_settings.dart';
@@ -211,5 +213,35 @@ void main() {
     await tester.pump();
     expect(saveButton().onPressed, isNull);
     expect(find.text('保存前请先测试连接'), findsOneWidget);
+  });
+
+  testWidgets('从 WebDAV 恢复时先显示读取中的加载弹窗', (tester) async {
+    final completer = Completer<List<WebdavRemoteFile>>();
+    debugWebdavListOverride = (_) => completer.future;
+    addTearDown(() => debugWebdavListOverride = null);
+    final controller = await makeController();
+    controller.setWebdavConfig(
+      const WebdavConfig(
+        url: 'https://dav.example.com/dav/',
+        username: 'u',
+        password: 'p',
+      ),
+    );
+    await pumpPage(tester, const DataManagementPage(), controller: controller);
+
+    await tester.tap(find.text('云备份'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('从 WebDAV 恢复'));
+    await tester.pump();
+
+    // 列表请求期间必须给出反馈，避免用户以为卡住而重复点击。
+    expect(find.text('正在读取 WebDAV 备份…'), findsOneWidget);
+    expect(find.byType(VeriDialog), findsOneWidget);
+
+    completer.complete(const <WebdavRemoteFile>[]);
+    await tester.pumpAndSettle();
+    // 请求结束后加载弹窗必须关闭，不能把用户留在遮挡里。
+    expect(find.text('正在读取 WebDAV 备份…'), findsNothing);
+    expect(find.byType(VeriDialog), findsNothing);
   });
 }

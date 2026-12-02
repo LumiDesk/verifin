@@ -2424,6 +2424,7 @@
       }
     }
   },
+  "webdavLoadingBackups": "正在读取 WebDAV 备份…",
   "noWebdavBackups": "WebDAV 上没有找到备份文件",
   "chooseRestoreBackup": "选择要恢复的备份",
   "restoreFromThisTitle": "从此备份恢复？",

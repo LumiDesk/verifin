@@ -6776,6 +6776,12 @@ abstract class AppLocalizations {
   /// **'读取失败：{error}'**
   String readFailed(String error);
 
+  /// No description provided for @webdavLoadingBackups.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取 WebDAV 备份…'**
+  String get webdavLoadingBackups;
+
   /// No description provided for @noWebdavBackups.
   ///
   /// In zh, this message translates to:

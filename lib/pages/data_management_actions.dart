@@ -641,6 +641,11 @@ Future<void> _uploadToWebdav(
   }
 }
 
+/// 仅供测试：替换真实远端目录读取，避免 widget 测试访问网络。
+@visibleForTesting
+Future<List<WebdavRemoteFile>> Function(WebdavConfig config)?
+debugWebdavListOverride;
+
 Future<void> _restoreFromWebdav(
   BuildContext context,
   VeriFinController controller,
@@ -649,7 +654,13 @@ Future<void> _restoreFromWebdav(
   final l10n = AppLocalizations.of(context);
   List<WebdavRemoteFile> files;
   try {
-    files = await webdavList(controller.webdavConfig);
+    // 列远端目录是网络请求：先弹不可关闭的加载框，避免用户以为没响应而重复点。
+    files = await runWithVeriLoadingDialog<List<WebdavRemoteFile>>(
+      context: context,
+      message: l10n.webdavLoadingBackups,
+      task: () =>
+          (debugWebdavListOverride ?? webdavList)(controller.webdavConfig),
+    );
   } catch (error) {
     controller.logger?.error('WebDAV 读取失败', source: 'webdav', error: error);
     unawaited(

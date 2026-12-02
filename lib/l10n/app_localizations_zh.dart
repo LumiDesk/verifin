@@ -3670,6 +3670,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get webdavLoadingBackups => '正在读取 WebDAV 备份…';
+
+  @override
   String get noWebdavBackups => 'WebDAV 上没有找到备份文件';
 
   @override

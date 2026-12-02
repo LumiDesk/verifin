@@ -3774,6 +3774,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get webdavLoadingBackups => 'Loading backups from WebDAV…';
+
+  @override
   String get noWebdavBackups => 'No backups found on WebDAV';
 
   @override
