@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:month_picker_dialog/month_picker_dialog.dart' as month_picker;
 
 import '../app/app_theme.dart';
@@ -1716,6 +1717,7 @@ Future<String?> showTextInputDialog({
   String initialValue = '',
   bool allowEmpty = false,
   TextInputType? keyboardType,
+  int? maxLength,
 }) async {
   final controller = TextEditingController(text: initialValue);
   final result = await showDialog<String>(
@@ -1726,6 +1728,9 @@ Future<String?> showTextInputDialog({
         controller: controller,
         autofocus: true,
         keyboardType: keyboardType,
+        inputFormatters: maxLength == null
+            ? null
+            : <TextInputFormatter>[LengthLimitingTextInputFormatter(maxLength)],
         decoration: InputDecoration(labelText: label),
       ),
       actions: <Widget>[

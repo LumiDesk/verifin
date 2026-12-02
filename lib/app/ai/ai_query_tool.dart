@@ -10,6 +10,7 @@
 // 都经 [AiToolContext.l10n] 按当前语言解析。工具自身没有 [BuildContext]，语言由上层传入。
 // 工具/参数说明（`description`、schema）是给模型看的，不随界面语言变化，仍为中文。
 import '../models.dart';
+import '../text_preview.dart';
 import '../budget_status.dart';
 import '../credit_card.dart';
 import '../currency_math.dart';
@@ -702,7 +703,7 @@ class QueryTransactionsTool extends AiQueryTool {
           (e) =>
               '${e.occurredAt.year}-${e.occurredAt.month}-${e.occurredAt.day} '
               '${_typeLabel(l10n, e.type)} ${amountSummary(e)}'
-              '${e.note.isEmpty ? '' : l10n.aiEntryNote(e.note)}',
+              '${e.note.isEmpty ? '' : l10n.aiEntryNote(notePreview(e.note, maxLength: 200))}',
         )
         .join(l10n.aiSepSemicolon);
     final more = results.length > 10 ? ' …' : '';
@@ -778,7 +779,7 @@ class LargestTransactionsTool extends AiQueryTool {
         .map(
           (e) =>
               '${_baseMoney(ctx, e.netBaseAmount)}'
-              '${e.note.isEmpty ? '' : l10n.aiEntryNote(e.note)}',
+              '${e.note.isEmpty ? '' : l10n.aiEntryNote(notePreview(e.note, maxLength: 200))}',
         )
         .join(l10n.aiSepSemicolon);
     final summaryText = results.isEmpty

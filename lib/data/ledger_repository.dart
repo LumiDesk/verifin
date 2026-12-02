@@ -170,8 +170,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<LedgerEntry>> loadEntries() async {
-    final rows = await _db.query(
+    // 备注可能超过 Android CursorWindow 的 2MB 单行上限；分块读取，避免冷启动
+    // 直接抛 `Row too big`（Issue 134）。
+    final rows = await _loadRowsWithChunkedText(
       'entries',
+      textColumns: const <String>{'note', 'tag_ids'},
       orderBy: 'occurred_date DESC, occurred_time DESC, id DESC',
     );
     final entries = rows.map(_entryFromRow).toList();
@@ -193,7 +196,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<LedgerBook>> loadBooks() async {
-    final rows = await _db.query('ledger_books', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'ledger_books',
+      textColumns: const <String>{'name'},
+      orderBy: 'sort_order ASC',
+    );
     final books = rows.map(_bookFromRow).toList();
     _seedSnapshot('ledger_books', rows);
     return books;
@@ -211,7 +218,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<Account>> loadAccounts() async {
-    final rows = await _db.query('accounts', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'accounts',
+      textColumns: const <String>{'name', 'note', 'card_number'},
+      orderBy: 'sort_order ASC',
+    );
     final accounts = rows.map(_accountFromRow).toList();
     _seedSnapshot('accounts', rows);
     return accounts;
@@ -229,7 +240,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<AccountGroup>> loadAccountGroups() async {
-    final rows = await _db.query('account_groups', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'account_groups',
+      textColumns: const <String>{'name'},
+      orderBy: 'sort_order ASC',
+    );
     final groups = rows.map(_groupFromRow).toList();
     _seedSnapshot('account_groups', rows);
     return groups;
@@ -247,7 +262,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<Category>> loadCategories() async {
-    final rows = await _db.query('categories', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'categories',
+      textColumns: const <String>{'label'},
+      orderBy: 'sort_order ASC',
+    );
     final categories = rows.map(_categoryFromRow).toList();
     _seedSnapshot('categories', rows);
     return categories;
@@ -266,7 +285,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<Tag>> loadTags() async {
-    final rows = await _db.query('tags', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'tags',
+      textColumns: const <String>{'label'},
+      orderBy: 'sort_order ASC',
+    );
     final tags = rows.map(_tagFromRow).toList();
     _seedSnapshot('tags', rows);
     return tags;
@@ -454,7 +477,11 @@ class SqliteLedgerRepository implements LedgerRepository {
 
   @override
   Future<List<RecurringRule>> loadRecurringRules() async {
-    final rows = await _db.query('recurring_rules', orderBy: 'sort_order ASC');
+    final rows = await _loadRowsWithChunkedText(
+      'recurring_rules',
+      textColumns: const <String>{'note'},
+      orderBy: 'sort_order ASC',
+    );
     final rules = rows.map(_recurringFromRow).toList();
     _seedSnapshot('recurring_rules', rows);
     return rules;
@@ -1027,6 +1054,91 @@ class SqliteLedgerRepository implements LedgerRepository {
     bookId: row['book_id'] as String,
     label: row['label'] as String,
   );
+
+  /// 单次文本分块读取的字符数：100k 字符最多约 400KB UTF-8，远低于 Android
+  /// CursorWindow 的 2MB 单行上限。
+  static const int _textChunkChars = 100000;
+
+  static const String _textLengthAliasSuffix = '__length';
+
+  /// 读取用户文本可能超长的表：先只取 `substr(column, 1, N)` 预览 + `length()`，
+  /// 超长行再按 `substr` 分块读回完整文本。
+  ///
+  /// 直接 `SELECT *` 会让一条超过 2MB 的备注触发
+  /// `Row too big to fit into CursorWindow`（Issue 134）。完整数据仍会进入内存
+  /// 模型，只是绕开游标窗口；普通数据只多一次 `length()` 计算。
+  Future<List<Map<String, Object?>>> _loadRowsWithChunkedText(
+    String table, {
+    required Set<String> textColumns,
+    String? orderBy,
+  }) async {
+    final columns = <String>[
+      for (final column in await _tableColumns(table))
+        if (!textColumns.contains(column)) column,
+    ];
+    final select = <String>[
+      ...columns,
+      for (final column in textColumns) ...<String>[
+        'substr($column, 1, $_textChunkChars) AS $column',
+        'length($column) AS $column$_textLengthAliasSuffix',
+      ],
+    ];
+    final rows = await _db.rawQuery(
+      'SELECT ${select.join(', ')} FROM $table'
+      '${orderBy == null ? '' : ' ORDER BY $orderBy'}',
+    );
+    final result = <Map<String, Object?>>[];
+    for (final row in rows) {
+      final mapped = Map<String, Object?>.of(row);
+      for (final column in textColumns) {
+        final lengthKey = '$column$_textLengthAliasSuffix';
+        final length = (mapped.remove(lengthKey) as int?) ?? 0;
+        if (length > _textChunkChars) {
+          mapped[column] = await _readTextInChunks(
+            table,
+            column,
+            row['id'] as String,
+            length,
+          );
+        }
+      }
+      result.add(mapped);
+    }
+    return result;
+  }
+
+  Future<List<String>> _tableColumns(String table) async {
+    final rows = await _db.rawQuery('PRAGMA table_info($table)');
+    return <String>[
+      for (final row in rows)
+        if (row['name'] case final String name) name,
+    ];
+  }
+
+  Future<String> _readTextInChunks(
+    String table,
+    String column,
+    String id,
+    int length,
+  ) async {
+    final buffer = StringBuffer();
+    for (var offset = 0; offset < length; offset += _textChunkChars) {
+      final rows = await _db.rawQuery(
+        'SELECT substr($column, ${offset + 1}, $_textChunkChars) AS chunk '
+        'FROM $table WHERE id = ?',
+        <Object?>[id],
+      );
+      if (rows.isEmpty) {
+        break;
+      }
+      final chunk = rows.first['chunk'] as String? ?? '';
+      buffer.write(chunk);
+      if (chunk.isEmpty) {
+        break;
+      }
+    }
+    return buffer.toString();
+  }
 
   /// 附件元数据列。**任何读取路径都不得把它换成 `SELECT *`**：`data_url` 里可能
   /// 还留着旧版内嵌 base64 图片，整列取回会让内存随附件总量增长（Issue 45）。

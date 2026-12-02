@@ -22,6 +22,7 @@ import 'currency_math.dart';
 import 'haptics.dart';
 import 'icon_catalog.dart';
 import 'model_lookup.dart';
+import 'text_preview.dart';
 import 'ledger_math.dart';
 import 'models.dart';
 

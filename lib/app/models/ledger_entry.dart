@@ -8,6 +8,10 @@ import '../money.dart';
 import 'currency.dart';
 import 'ledger_book.dart';
 
+/// 单条备注的最大字符数。备注是单行摘要，超长文本没有业务价值；超过 Android
+/// SQLite 查询窗口的单行上限（2MB）还会让读取与迁移失败（Issue 134）。
+const int kMaxNoteLength = 10000;
+
 enum EntryType {
   expense,
   income,

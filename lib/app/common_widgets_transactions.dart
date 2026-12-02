@@ -304,7 +304,7 @@ class TransactionTile extends StatelessWidget {
                           Text(' · ', style: subStyle),
                           Flexible(
                             child: Text(
-                              entry.note,
+                              notePreview(entry.note),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: subStyle,

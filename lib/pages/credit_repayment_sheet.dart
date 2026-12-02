@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/app_theme.dart';
 import '../app/common_widgets.dart';
@@ -239,6 +240,9 @@ class _CreditRepaymentSheetState extends State<_CreditRepaymentSheet> {
                 key: const Key('repay_note'),
                 controller: _noteController,
                 maxLines: 1,
+                inputFormatters: <TextInputFormatter>[
+                  LengthLimitingTextInputFormatter(kMaxNoteLength),
+                ],
                 decoration: InputDecoration(labelText: l10n.commonNote),
               ),
               const SizedBox(height: 16),

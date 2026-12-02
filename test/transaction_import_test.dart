@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:verifin/app/backup/transaction_import.dart';
+import 'package:verifin/app/backup/import/text_format.dart';
 import 'package:verifin/app/models.dart';
 
 import 'support/test_harness.dart';
@@ -25,6 +26,29 @@ void main() {
     test('忽略空行', () {
       final rows = parseCsv('a,b\n\n\n1,2\n');
       expect(rows.length, 2);
+    });
+
+    test('字段中间的引号按字面量处理，不吞掉后续行', () {
+      // 商户名/备注里出现未配对的英文引号时，旧实现会进入引号模式，把后面
+      // 所有行吞进同一字段（Issue 134 的超长备注来源之一）。
+      final rows = parseCsv(
+        '日期,备注,金额\n2026-01-01,麦当劳"金拱门,12\n2026-01-02,午饭,20\n',
+      );
+      expect(rows, <List<String>>[
+        <String>['日期', '备注', '金额'],
+        <String>['2026-01-01', '麦当劳"金拱门', '12'],
+        <String>['2026-01-02', '午饭', '20'],
+      ]);
+    });
+
+    test('单个字段超过上限时明确失败，不产出超长备注', () {
+      final huge = 'x' * 100001;
+      expect(() => parseCsv('a,$huge\n'), throwsFormatException);
+    });
+
+    test('TSV 行超过上限时明确失败', () {
+      final huge = 'x' * 100001;
+      expect(() => parseTsv('a\t$huge'), throwsFormatException);
     });
 
     test('CSV 模板每行列数与表头一致', () {
