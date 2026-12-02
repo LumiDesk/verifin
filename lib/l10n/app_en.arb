@@ -1662,14 +1662,6 @@
   "appLogDetails": "Technical details",
   "appLogClear": "Clear logs",
   "appLogClearConfirm": "Clear all logs?",
-  "appLogCount": "{count} records",
-  "@appLogCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "cleartextWarnTitle": "Cleartext transmission risk",
   "cleartextWarnBody": "This address uses unencrypted http; your key/username and password will be sent in cleartext and could be intercepted by a third party on the same network or link. Continue only if you trust this network (e.g. a local/self-hosted service).",
   "cleartextWarnContinue": "Save anyway",

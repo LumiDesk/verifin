@@ -2778,14 +2778,6 @@
   },
   "appLogClear": "清空日志",
   "appLogClearConfirm": "确定要清空全部日志吗？",
-  "appLogCount": "共 {count} 条记录",
-  "@appLogCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "cleartextWarnTitle": "明文传输风险",
   "cleartextWarnBody": "该地址使用未加密的 http，你的密钥/账号密码会以明文发送，可能被同一网络或链路上的第三方窃取。仅在你信任该网络（如本地/自建服务）时继续。",
   "cleartextWarnContinue": "仍要保存",

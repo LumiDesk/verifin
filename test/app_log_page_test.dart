@@ -81,6 +81,9 @@ void main() {
   });
 
   testWidgets('日志行的圆点与级别同轴，复制按钮贴右', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(414, 800);
+    addTearDown(tester.view.reset);
     await pumpLogPage(tester);
     final card = tester.getRect(find.byType(VeriCard).first);
     final dotFinder = find.descendant(
@@ -100,20 +103,20 @@ void main() {
       reason: '圆点应与级别文字同一水平线',
     );
 
-    // 最右侧的动作按钮（无堆栈时是复制，有堆栈时是展开）应贴住内容右缘。
+    // 最右侧的动作按钮（无堆栈时是复制，有堆栈时是展开）的按钮框应贴住内容右缘。
     final lastAction = tester.getRect(
       find
           .descendant(
             of: find.byType(VeriCard).first,
-            matching: find.byType(Icon),
+            matching: find.byType(IconButton),
           )
           .last,
     );
     // 卡片左右内边距 14，行内左右内边距 4。
     expect(
       card.right - 18 - lastAction.right,
-      lessThan(8),
-      reason: '行尾动作按钮应靠右，而不是停在时间后面',
+      lessThan(2),
+      reason: '行尾动作按钮应贴住卡片右缘，而不是停在时间后面',
     );
   });
 

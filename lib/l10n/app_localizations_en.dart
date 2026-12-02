@@ -4377,11 +4377,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLogClearConfirm => 'Clear all logs?';
 
   @override
-  String appLogCount(int count) {
-    return '$count records';
-  }
-
-  @override
   String get cleartextWarnTitle => 'Cleartext transmission risk';
 
   @override

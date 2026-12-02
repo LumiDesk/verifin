@@ -97,11 +97,6 @@ class AppLogPage extends StatelessWidget {
             ),
           )
         else ...<Widget>[
-          Text(
-            l10n.appLogCount(records.length),
-            style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
-          ),
-          const SizedBox(height: 8),
           VeriCard(
             child: Column(
               children: <Widget>[
@@ -243,7 +238,10 @@ class _LogTileState extends State<_LogTile> {
                 if (record.source != null &&
                     record.source!.isNotEmpty) ...<Widget>[
                   const SizedBox(width: 6),
-                  Flexible(
+                  // 必须用 Expanded（而非 Flexible）：Flexible 与 Spacer 同为
+                  // flex 子项会平分剩余空间，来源文字用不完的那一半会留在行尾，
+                  // 时间和复制按钮就贴不到右边。
+                  Expanded(
                     child: Text(
                       record.source!,
                       maxLines: 1,
@@ -251,8 +249,8 @@ class _LogTileState extends State<_LogTile> {
                       style: TextStyle(fontSize: 11, color: muted),
                     ),
                   ),
-                ],
-                const Spacer(),
+                ] else
+                  const Spacer(),
                 // 时间戳上限：窄屏或系统字号放大时截断秒数，不能把右侧按钮挤出卡片。
                 ConstrainedBox(
                   constraints: const BoxConstraints(

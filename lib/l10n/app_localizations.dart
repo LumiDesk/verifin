@@ -7838,12 +7838,6 @@ abstract class AppLocalizations {
   /// **'确定要清空全部日志吗？'**
   String get appLogClearConfirm;
 
-  /// No description provided for @appLogCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'共 {count} 条记录'**
-  String appLogCount(int count);
-
   /// No description provided for @cleartextWarnTitle.
   ///
   /// In zh, this message translates to:

@@ -4256,11 +4256,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLogClearConfirm => '确定要清空全部日志吗？';
 
   @override
-  String appLogCount(int count) {
-    return '共 $count 条记录';
-  }
-
-  @override
   String get cleartextWarnTitle => '明文传输风险';
 
   @override
