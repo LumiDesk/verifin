@@ -93,7 +93,7 @@ Sheet/Dialog 若属于父编辑页，只能更新父页草稿或触发父页自�
 首页和功能卡片标题统一使用 `titleMedium` 加 `FontWeight.w800`，与“日历”卡片标题保持一致。不要为单个卡片手写更大的标题字号；需要右侧入口时使用统一的标题行组件或同等字号的 `Row`。
 
 ## 品牌图标
-应用图标源文件位于 `assets/brand/verifin_icon.svg`，当前使用 tessera 风格的浅色圆角底和三层半透明色块。Android launcher 图标应从同一源文件生成，避免不同尺寸出现不一致的图标风格。
+品牌图标源文件位于 `assets/brand/verifin_icon.svg`，用于 README、应用内等需要完整图标的场景，保留 tessera 风格的浅色圆角底和三层半透明色块。Android 8 起的启动图标以 `ic_launcher_background`、`ic_launcher_foreground` 和 `ic_launcher_monochrome` 分层绘制：背景铺满画布，前景只保留色块并位于安全区，最终轮廓由启动器裁剪；Android 8 以前的普通 `mipmap-*dpi/ic_launcher.png` 继续使用完整圆角图标作为回退。
 
 ## 选择器
 项目内 2–8 项、静态、受控且无需搜索/分区的短单选默认使用外部库的 `AnchoredMenuChoice<T>`，贴近 `SettingsRow`、`FilterPill`、`SelectField` 或 `DetailInfoRow` 展开；动态、较长或需要分区的简单列表继续使用底部弹出的 `showOptionSheet`，账户、分类、货币、标签等领域选择使用各自的 `show*PickerSheet`。除非选项需要持续可见且高频切换，否则不要新增页面内分段按钮；连续输入与系统日期时间继续使用专用控件。
