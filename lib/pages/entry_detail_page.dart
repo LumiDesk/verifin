@@ -37,7 +37,22 @@ class EntryDetailPage extends StatefulWidget {
   }) : draftEntry = null,
        draftExtraAccounts = null,
        draftExtraCategories = null,
-       draftExtraTags = null;
+       draftExtraTags = null,
+       _initialAccountFromDefault = false;
+
+  /// 采用当前账本的默认账户设置新建草稿。与其他构造不同，
+  /// [defaultAccountId] 为 null 表示用户明确选择「无默认账户」，必须保留为空。
+  const EntryDetailPage.fromDefaultAccount({
+    super.key,
+    required this.initialAmount,
+    required String? defaultAccountId,
+    this.initialDraft,
+  }) : initialAccountId = defaultAccountId,
+       draftEntry = null,
+       draftExtraAccounts = null,
+       draftExtraCategories = null,
+       draftExtraTags = null,
+       _initialAccountFromDefault = true;
 
   /// 草稿编辑模式：编辑一条已有交易（如导入预览里的条目），保存时**不落库**，
   /// 而是通过 `Navigator.pop` 返回修改后的 [LedgerEntry] 供上层处理。
@@ -55,10 +70,12 @@ class EntryDetailPage extends StatefulWidget {
        draftExtraTags = extraTags,
        initialAmount = entry.amount,
        initialAccountId = null,
-       initialDraft = null;
+       initialDraft = null,
+       _initialAccountFromDefault = false;
 
   final int initialAmount;
   final String? initialAccountId;
+  final bool _initialAccountFromDefault;
 
   /// AI 解析出的草稿：非空时预填表单并显示复核提示，供用户确认/修改后落账。
   final AiEntryDraft? initialDraft;
@@ -85,7 +102,12 @@ class _EntryDetailPageState extends State<EntryDetailPage> {
   String _categoryId = '';
   late String _accountId = widget.initialAccountId ?? '';
   // 「无账户」：只记金额、不计入任何账户余额（仅收支有效，转账必须选账户）。
-  bool _noAccount = false;
+  // 默认账户设置里的 null 是明确选择，不能像旧的普通构造那样回落到首个账户。
+  late bool _noAccount =
+      widget._initialAccountFromDefault &&
+      widget.initialAccountId == null &&
+      widget.draftEntry == null &&
+      widget.initialDraft == null;
   String? _toAccountId;
   DateTime _occurredAt = DateTime.now();
   int _fee = 0;

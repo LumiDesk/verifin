@@ -296,9 +296,12 @@ void main() {
   testWidgets('entry detail amount color follows type and shows account info', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester);
+    final app = await pumpApp(tester);
     await addTestAccount(tester, '现金账户');
     await addTestAccount(tester, '备用账户');
+    app.setDefaultAccountId(
+      app.accounts.singleWhere((account) => account.name == '现金账户').id,
+    );
     await tapBottomTab(tester, 0);
 
     await createQuickEntry(tester);
@@ -349,8 +352,11 @@ void main() {
   testWidgets('records an expense with no account (无账户)', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester);
+    final app = await pumpApp(tester);
     await addTestAccount(tester, '现金账户');
+    app.setDefaultAccountId(
+      app.accounts.singleWhere((account) => account.name == '现金账户').id,
+    );
     await tapBottomTab(tester, 0);
 
     await createQuickEntry(tester);

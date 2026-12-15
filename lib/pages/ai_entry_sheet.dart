@@ -37,10 +37,9 @@ Future<void> startAiEntry(BuildContext context) async {
   if (result is AiEntryDraft) {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => EntryDetailPage(
+        builder: (_) => EntryDetailPage.fromDefaultAccount(
           initialAmount: result.amount,
-          // AI 未识别到账户时，记账页回落到默认付款账户（未设则为「无账户」）。
-          initialAccountId: controller.defaultAccountId,
+          defaultAccountId: controller.defaultAccountId,
           initialDraft: result,
         ),
       ),

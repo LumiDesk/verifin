@@ -1113,10 +1113,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
     }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => EntryDetailPage(
+        builder: (_) => EntryDetailPage.fromDefaultAccount(
           initialAmount: amount,
-          // 未设默认账户时为 null，记账页回落到首个账户（沿用原行为）。
-          initialAccountId: controller.defaultAccountId,
+          defaultAccountId: controller.defaultAccountId,
         ),
       ),
     );
