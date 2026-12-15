@@ -215,10 +215,9 @@ Future<void> _confirmDraft(
 ) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => EntryDetailPage(
+      builder: (_) => EntryDetailPage.fromDefaultAccount(
         initialAmount: draft.amount,
-        // 未识别到账户时，记账页回落到默认付款账户（未设则为「无账户」）。
-        initialAccountId: controller.defaultAccountId,
+        defaultAccountId: controller.defaultAccountId,
         initialDraft: draft,
       ),
     ),

@@ -88,4 +88,55 @@ void main() {
     expect(_saveEnabled(tester), isFalse);
     expect(find.text('请先输入金额'), findsOneWidget);
   });
+
+  testWidgets('默认账户为空时记账页不自动选中首个可用账户', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1400);
+    addTearDown(tester.view.reset);
+
+    final controller = await makeController();
+    controller.addAccount(
+      Account(
+        id: 'acc-cash',
+        bookId: controller.activeBook.id,
+        name: '现金',
+        type: AccountType.cash,
+        groupId: null,
+        initialBalance: 0,
+        iconCode: 'cash',
+        note: '',
+        includeInAssets: true,
+        hidden: false,
+      ),
+    );
+    expect(controller.defaultAccountId, isNull);
+
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(
+          home: EntryDetailPage.fromDefaultAccount(
+            initialAmount: 30,
+            defaultAccountId: controller.defaultAccountId,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('account_dropdown')),
+        matching: find.text('无账户'),
+      ),
+      findsOneWidget,
+    );
+    expect(_saveEnabled(tester), isTrue);
+
+    await tester.tap(find.byKey(const Key('save_entry_button')));
+    await tester.pumpAndSettle();
+
+    expect(controller.entries, hasLength(1));
+    expect(controller.entries.single.accountId, isEmpty);
+  });
 }

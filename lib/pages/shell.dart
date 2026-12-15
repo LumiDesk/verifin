@@ -579,10 +579,9 @@ class _VeriFinShellState extends State<VeriFinShell> {
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (context) => EntryDetailPage(
+        builder: (context) => EntryDetailPage.fromDefaultAccount(
           initialAmount: amount,
-          // 未设默认账户时为 null，记账页回落到首个账户（沿用原行为）。
-          initialAccountId: controller.defaultAccountId,
+          defaultAccountId: controller.defaultAccountId,
         ),
       ),
     );

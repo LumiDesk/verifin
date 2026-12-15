@@ -46,6 +46,35 @@ void main() {
     expect(reloaded.defaultAccountId, cash.id);
   });
 
+  test('清除默认账户后重启仍为无默认账户', () async {
+    final store = LocalKeyValueStore();
+    final controller = await makeController(store);
+    final cash = makeAccount('acc-cash', controller.activeBook.id, '现金');
+    controller.addAccount(cash);
+    controller.setDefaultAccountId(cash.id);
+    expect(await controller.saveDefaultAccountDraft(null), isTrue);
+    expect(controller.defaultAccountId, isNull);
+
+    final reloaded = await makeController(store);
+    expect(reloaded.defaultAccountId, isNull);
+  });
+
+  test('默认账户按账本分别保存，未设置的账本不继承其他账本选择', () async {
+    final controller = await makeController();
+    final firstBookId = controller.activeBook.id;
+    final cash = makeAccount('acc-cash', firstBookId, '现金');
+    controller
+      ..addAccount(cash)
+      ..setDefaultAccountId(cash.id);
+
+    controller.addLedgerBook('第二个账本');
+    expect(controller.activeBook.id, isNot(firstBookId));
+    expect(controller.defaultAccountId, isNull);
+
+    controller.switchLedgerBook(firstBookId);
+    expect(controller.defaultAccountId, cash.id);
+  });
+
   test('账户删除后默认引用失效返回 null', () async {
     final controller = await makeController();
     final cash = makeAccount('acc-cash', controller.activeBook.id, '现金');

@@ -25,8 +25,11 @@ void main() {
   });
 
   testWidgets('记账旅程：记一笔支出，首页与资产余额同步更新且可累计', (tester) async {
-    await pumpApp(tester);
+    final app = await pumpApp(tester);
     await addTestAccount(tester, '现金账户');
+    app.setDefaultAccountId(
+      app.accounts.singleWhere((account) => account.name == '现金账户').id,
+    );
     await tapBottomTab(tester, 0); // 首页
 
     // 记一笔 45 支出（默认分类 餐饮）并保存。
