@@ -1373,9 +1373,9 @@ mixin _ControllerOps on ChangeNotifier, _ControllerState {
     return true;
   }
 
-  /// 当前账本的默认付款账户 id；未设置、或该账户已删除/隐藏时返回 null。设备本地
-  /// 偏好，不进 JSON 备份、初始化时随账户一起清空。记账（手动/AI 未识别账户时）
-  /// 用它作默认账户。
+  /// 当前账本的默认付款账户 id；未设置、或该账户已删除/隐藏时返回 null。按账本
+  /// 保存在设备偏好中，随 JSON 备份导出/恢复、初始化时随账户一起清空。
+  /// 记账（手动/AI 未识别账户时）用它作默认账户。
   String? get defaultAccountId {
     final id = _defaultAccountIds[_activeBookId];
     if (id == null || id.isEmpty) {
