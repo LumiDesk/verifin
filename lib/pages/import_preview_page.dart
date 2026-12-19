@@ -337,20 +337,20 @@ class _ImportPreviewPageState extends State<ImportPreviewPage> {
     final more = widget.plan.errorCount > 20
         ? '\n${l10n.moreLines(widget.plan.errorCount - 20)}'
         : '';
-    return showVeriDialog<void>(
+    return showSolidDialog<void>(
       context: context,
-      builder: (dialogContext) => VeriDialog(
+      builder: (dialogContext) => SolidDialog(
         title: l10n.importPreviewSkippedTitle,
         icon: Icons.warning_amber_rounded,
-        tone: VeriDialogTone.warning,
+        tone: SolidDialogTone.warning,
         content: Text(
           '$lines$more',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
         ),
-        actions: <VeriDialogAction>[
-          VeriDialogAction(
+        actions: <SolidDialogAction>[
+          SolidDialogAction(
             label: l10n.gotIt,
-            kind: VeriDialogActionKind.primary,
+            kind: SolidDialogActionKind.primary,
             onPressed: (context) => Navigator.of(context).pop(),
           ),
         ],

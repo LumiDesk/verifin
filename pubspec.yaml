@@ -85,6 +85,8 @@ dependencies:
     path: third_party/liquid_glass_widgets
   # 锚点菜单统一使用外部组件库；应用只负责把设计令牌桥接到 ThemeExtension。
   anchored_menu: ^0.1.4
+  # 弹窗统一使用 LumiDesk UI 的独立组件库；应用只负责本地化薄封装与令牌桥接。
+  solid_dialog: ^0.1.0
 dev_dependencies:
   integration_test:
     sdk: flutter

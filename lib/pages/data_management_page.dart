@@ -479,12 +479,12 @@ class DataManagementPage extends StatelessWidget {
     ImportPlatform platform,
   ) {
     final l10n = AppLocalizations.of(context);
-    return showVeriDialog<bool>(
+    return showSolidDialog<bool>(
       context: context,
-      builder: (dialogContext) => VeriDialog(
+      builder: (dialogContext) => SolidDialog(
         title: l10n.billImportGuideTitle(_platformLabel(context, platform)),
         icon: Icons.help_outline_rounded,
-        tone: VeriDialogTone.info,
+        tone: SolidDialogTone.info,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,14 +497,14 @@ class DataManagementPage extends StatelessWidget {
             ),
           ],
         ),
-        actions: <VeriDialogAction>[
-          VeriDialogAction(
+        actions: <SolidDialogAction>[
+          SolidDialogAction(
             label: l10n.commonCancel,
             onPressed: (context) => Navigator.of(context).pop(false),
           ),
-          VeriDialogAction(
+          SolidDialogAction(
             label: l10n.chooseFile,
-            kind: VeriDialogActionKind.primary,
+            kind: SolidDialogActionKind.primary,
             onPressed: (context) => Navigator.of(context).pop(true),
           ),
         ],
@@ -695,26 +695,26 @@ class DataManagementPage extends StatelessWidget {
         ? AppLocalizations.of(context).moreLines(plan.errorCount - 10)
         : '';
     final hasErrors = plan.errorCount > 0;
-    return showVeriDialog<void>(
+    return showSolidDialog<void>(
       context: context,
-      builder: (dialogContext) => VeriDialog(
+      builder: (dialogContext) => SolidDialog(
         title: plan.importedCount == 0
             ? AppLocalizations.of(context).importNothingTitle
             : AppLocalizations.of(context).importDoneTitle(plan.importedCount),
         icon: hasErrors
             ? Icons.warning_amber_rounded
             : Icons.check_circle_outline_rounded,
-        tone: hasErrors ? VeriDialogTone.warning : VeriDialogTone.info,
+        tone: hasErrors ? SolidDialogTone.warning : SolidDialogTone.info,
         content: Text(
           hasErrors
               ? AppLocalizations.of(context).skippedFollowing('$lines$more')
               : AppLocalizations.of(context).allImported,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
         ),
-        actions: <VeriDialogAction>[
-          VeriDialogAction(
+        actions: <SolidDialogAction>[
+          SolidDialogAction(
             label: AppLocalizations.of(context).gotIt,
-            kind: VeriDialogActionKind.primary,
+            kind: SolidDialogActionKind.primary,
             onPressed: (context) => Navigator.of(context).pop(),
           ),
         ],

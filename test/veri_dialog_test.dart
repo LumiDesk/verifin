@@ -53,7 +53,7 @@ void main() {
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(VeriDialog), findsOneWidget);
+    expect(find.byType(SolidDialog), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     expect(find.text('删除账户'), findsOneWidget);
 
@@ -61,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(confirmed, isTrue);
-    expect(find.byType(VeriDialog), findsNothing);
+    expect(find.byType(SolidDialog), findsNothing);
   });
 
   testWidgets('两个操作等宽并排，取消在左', (tester) async {
@@ -94,8 +94,8 @@ void main() {
   });
 
   testWidgets('进度弹窗显示百分比，取消回调可触发，任务结束自动关闭', (tester) async {
-    final progress = ValueNotifier<VeriProgress?>(
-      const VeriProgress(label: '正在打包', fraction: 0.4),
+    final progress = ValueNotifier<SolidDialogProgress?>(
+      const SolidDialogProgress(label: '正在打包', fraction: 0.4),
     );
     addTearDown(progress.dispose);
     final completer = Completer<int>();
@@ -136,7 +136,7 @@ void main() {
     completer.complete(42);
     await tester.pumpAndSettle();
     expect(result, 42);
-    expect(find.byType(VeriDialog), findsNothing);
+    expect(find.byType(SolidDialog), findsNothing);
   });
 
   testWidgets('文本输入弹窗 trim 返回值，取消返回 null', (tester) async {
@@ -200,7 +200,7 @@ void main() {
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(VeriDialog), findsOneWidget);
+    expect(find.byType(SolidDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -212,15 +212,15 @@ void main() {
         builder: (context) {
           pageContext = context;
           return TextButton(
-            onPressed: () => showVeriDialog<void>(
+            onPressed: () => showSolidDialog<void>(
               context: pageContext,
-              builder: (dialogContext) => VeriDialog(
+              builder: (dialogContext) => SolidDialog(
                 title: '输入',
                 content: const TextField(
                   decoration: InputDecoration(labelText: '名称'),
                 ),
-                actions: <VeriDialogAction>[
-                  VeriDialogAction(
+                actions: <SolidDialogAction>[
+                  SolidDialogAction(
                     label: '关闭',
                     onPressed: (context) => Navigator.of(context).pop(),
                   ),
@@ -237,7 +237,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final fieldTheme = tester
-        .widget<Theme>(find.byKey(const ValueKey('veri_dialog_theme')))
+        .widget<Theme>(find.byKey(const ValueKey('solid_dialog_theme')))
         .data;
     final decoration = fieldTheme.inputDecorationTheme;
     expect(decoration.fillColor, isNotNull);

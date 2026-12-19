@@ -1,5 +1,6 @@
 import 'package:anchored_menu/anchored_menu.dart';
 import 'package:flutter/material.dart';
+import 'package:solid_dialog/solid_dialog.dart';
 
 import 'models.dart';
 
@@ -286,6 +287,20 @@ ThemeData buildVeriFinTheme(
         panelBorderRadius: BorderRadius.circular(veriRadiusXl),
         itemBorderRadius: BorderRadius.circular(veriRadiusLg),
         minWidth: 168,
+      ),
+      SolidDialogThemeData(
+        surfaceColor: veriContentSurfaceColor(brightness),
+        borderColor: (isDark ? Colors.white : veriInk).withValues(alpha: 0.06),
+        infoColor: colorScheme.primary,
+        warningColor: veriSemanticFor(brightness, veriWarning),
+        dangerColor: veriSemanticFor(brightness, veriExpense),
+        inputFillColor: isDark ? veriSurfaceDark : veriSurfaceAltLight,
+        inputBorderColor: isDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : veriLine,
+        panelBorderRadius: BorderRadius.circular(veriRadiusXl),
+        actionBorderRadius: BorderRadius.circular(veriRadiusMd),
+        inputBorderRadius: BorderRadius.circular(veriRadiusMd),
       ),
     ],
     textTheme: baseTheme.textTheme.copyWith(

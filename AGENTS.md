@@ -3,7 +3,7 @@
 - 本项目为 **Flutter + Dart** 的 Android 记账应用（Veri Fin），仅交付 Android；Dart 包名 `verifin`，Android applicationId `top.talyra42.verifin`。
 - 包管理器：**pub**（通过 `flutter pub get` / `flutter pub add` 使用）；不引入 npm/yarn/pnpm 等前端工具链。
 - 样式方案：Flutter Material 3 + 项目自有设计令牌（`veri*` 颜色、`veriRadius*` 圆角、`VeriPage` / `VeriCard` / `VeriHeader` 页面骨架）；不使用 CSS，业务代码不硬编码颜色、圆角等视觉值，统一走设计令牌与主题。
-- UI 组件库：Flutter Material 3 + `fl_chart`、`anchored_menu`；桌面小组件使用原生 `RemoteViews` + `AppWidgetProvider`，不引入 Glance/Compose。本地 vendor `third_party/liquid_glass_widgets` 只用于可选的液态玻璃底栏。
+- UI 组件库：Flutter Material 3 + `fl_chart`、`anchored_menu`、`solid_dialog`；桌面小组件使用原生 `RemoteViews` + `AppWidgetProvider`，不引入 Glance/Compose。本地 vendor `third_party/liquid_glass_widgets` 只用于可选的液态玻璃底栏。
 - 工具链：Flutter 3.47.2（与 CI 固定版本一致）、Java 17+、Android SDK（含 NDK 与 CMake）；正式 APK/AAB 只由 CI 构建。
 
 本仓库不启用 GitHub Pull Requests，不接受外部 PR。外部反馈只通过 Issue；代码改动由维护者在 Issue 确认范围后直接实施。
@@ -133,8 +133,8 @@ third_party/                  # 本地 vendor 源码（jdenticon_dart、liquid_g
 
 ### 弹窗与输入
 
-- 页面不得裸写 `showModalBottomSheet`；由顶层 `show<名>Sheet` helper 统一封装 chrome。确认框用 `showVeriConfirmDialog`，文本输入用 `showVeriTextInputDialog`，加载/进度用 `runWithVeriLoadingDialog` / `runWithVeriProgressDialog`，需要自定义内容时用 `showVeriDialog` + `VeriDialog`；2–8 项静态受控单选用外部库的 `AnchoredMenuChoice<T>`，动态、较长或需分区的简单单选用 `showOptionSheet`；金额用数字键盘，分类/账户用各自选择器。
-- 禁止复制内联 `AlertDialog`、`Dialog` 或裸 `showDialog` 脚手架；对话框一律走 `common_widgets.dart` 的自绘 `VeriDialog` / `showVeri*`。破坏性确认使用 `showVeriConfirmDialog(..., destructive: true)`。
+- 页面不得裸写 `showModalBottomSheet`；由顶层 `show<名>Sheet` helper 统一封装 chrome。确认框用 `showVeriConfirmDialog`，文本输入用 `showVeriTextInputDialog`，加载/进度用 `runWithVeriLoadingDialog` / `runWithVeriProgressDialog`（这些是应用在 `common_widgets_dialogs.dart` 里的本地化薄封装，默认文案取本应用 l10n）；需要自定义内容时用共享组件库 `solid_dialog` 的 `showSolidDialog` + `SolidDialog`（`common_widgets.dart` 已重新导出）；2–8 项静态受控单选用外部库的 `AnchoredMenuChoice<T>`，动态、较长或需分区的简单单选用 `showOptionSheet`；金额用数字键盘，分类/账户用各自选择器。
+- 禁止复制内联 `AlertDialog`、`Dialog` 或裸 `showDialog` 脚手架；对话框一律走共享组件库 `solid_dialog` 的自绘 `SolidDialog` 外壳与路由（`common_widgets.dart` 重新导出），应用只保留本地化薄封装与 `EditorExitDecision` 业务枚举；外观令牌在 `app_theme.dart` 通过 `SolidDialogThemeData` 桥接，不要另行覆盖包内样式或手写同构弹窗。破坏性确认使用 `showVeriConfirmDialog(..., destructive: true)`。
 - 取消/未选统一返回 `null`；“全部”“顶级”“无账户”等特殊选项使用集中定义、带注释的命名哨兵，不在调用点散写魔法字符串或 id。
 - 新增 helper 必须把 `BuildContext` 设计为具名 `context:`；改造既有 helper 时若迁移签名，必须同步全部调用点。不要声称现有 helper 已全部完成统一。
 - 触感统一经 `lib/app/haptics.dart` 的 `VeriHaptics`（`tick` / `tap` / `commit` / `emphasis`）发送；组件与页面不接收 `hapticsEnabled` 参数，开关由统一入口内部读 Controller 同步的全局镜像。需要 Material 长按的控件用 `enableFeedback: false`，改由 `VeriHaptics` 发送，否则关闭触感后仍会震动。
