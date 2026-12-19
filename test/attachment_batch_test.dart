@@ -72,7 +72,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byType(VeriDialog), findsOneWidget);
+    expect(find.byType(SolidDialog), findsOneWidget);
     expect(find.text('正在添加图片 1/3'), findsOneWidget);
 
     // 点遮罩不能关闭弹窗，批量处理期间页面被完整挡住。
@@ -85,7 +85,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    expect(find.byType(VeriDialog), findsNothing);
+    expect(find.byType(SolidDialog), findsNothing);
     expect(added, images);
   });
 

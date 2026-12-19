@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:month_picker_dialog/month_picker_dialog.dart' as month_picker;
 
 import '../app/app_theme.dart';
@@ -1698,68 +1697,6 @@ class _IconChoiceCell extends StatelessWidget {
   }
 }
 
-/// 单行文本输入的自绘弹窗内容：由弹窗自己持有并释放控制器。
-class _VeriTextInputDialog extends StatefulWidget {
-  const _VeriTextInputDialog({
-    required this.title,
-    required this.label,
-    required this.initialValue,
-    this.keyboardType,
-    this.maxLength,
-  });
-
-  final String title;
-  final String label;
-  final String initialValue;
-  final TextInputType? keyboardType;
-  final int? maxLength;
-
-  @override
-  State<_VeriTextInputDialog> createState() => _VeriTextInputDialogState();
-}
-
-class _VeriTextInputDialogState extends State<_VeriTextInputDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.initialValue,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return VeriDialog(
-      title: widget.title,
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        keyboardType: widget.keyboardType,
-        inputFormatters: widget.maxLength == null
-            ? null
-            : <TextInputFormatter>[
-                LengthLimitingTextInputFormatter(widget.maxLength),
-              ],
-        decoration: InputDecoration(labelText: widget.label),
-      ),
-      actions: <VeriDialogAction>[
-        VeriDialogAction(
-          label: l10n.commonCancel,
-          onPressed: (context) => Navigator.of(context).pop(),
-        ),
-        VeriDialogAction(
-          label: l10n.commonConfirm,
-          kind: VeriDialogActionKind.primary,
-          onPressed: (context) => Navigator.of(context).pop(_controller.text),
-        ),
-      ],
-    );
-  }
-}
-
 /// 卡号 + 后四位表单的自绘弹窗内容。
 class _VeriCardNumberDialog extends StatefulWidget {
   const _VeriCardNumberDialog({
@@ -1795,7 +1732,7 @@ class _VeriCardNumberDialogState extends State<_VeriCardNumberDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeriDialog(
+    return SolidDialog(
       title: l10n.cardNumberTitle,
       content: CardNumberFields(
         numberController: _numberController,
@@ -1803,14 +1740,14 @@ class _VeriCardNumberDialogState extends State<_VeriCardNumberDialog> {
         follows: _follows,
         onFollowsChanged: (value) => setState(() => _follows = value),
       ),
-      actions: <VeriDialogAction>[
-        VeriDialogAction(
+      actions: <SolidDialogAction>[
+        SolidDialogAction(
           label: l10n.commonCancel,
           onPressed: (context) => Navigator.of(context).pop(),
         ),
-        VeriDialogAction(
+        SolidDialogAction(
           label: l10n.commonConfirm,
-          kind: VeriDialogActionKind.primary,
+          kind: SolidDialogActionKind.primary,
           onPressed: (context) => Navigator.of(context).pop((
             number: _numberController.text.trim(),
             last4: cardLast4Of(_last4Controller.text),
@@ -1830,22 +1767,19 @@ Future<String?> showVeriTextInputDialog({
   bool allowEmpty = false,
   TextInputType? keyboardType,
   int? maxLength,
-}) async {
-  final result = await showVeriDialog<String>(
+}) {
+  final l10n = AppLocalizations.of(context);
+  return showSolidTextInputDialog(
     context: context,
-    builder: (dialogContext) => _VeriTextInputDialog(
-      title: title,
-      label: label,
-      initialValue: initialValue,
-      keyboardType: keyboardType,
-      maxLength: maxLength,
-    ),
+    title: title,
+    label: label,
+    initialValue: initialValue,
+    allowEmpty: allowEmpty,
+    keyboardType: keyboardType,
+    maxLength: maxLength,
+    confirmLabel: l10n.commonConfirm,
+    cancelLabel: l10n.commonCancel,
   );
-  final trimmed = result?.trim();
-  if (trimmed == null || (!allowEmpty && trimmed.isEmpty)) {
-    return null;
-  }
-  return trimmed;
 }
 
 /// 编辑完整卡号 + 后四位（含「后四位跟随卡号」开关）。确认返回归一化后的两值与开关态，
@@ -1857,7 +1791,7 @@ showVeriCardNumberDialog({
   required String initialLast4,
   required bool initialFollows,
 }) async {
-  return showVeriDialog<({String number, String last4, bool follows})>(
+  return showSolidDialog<({String number, String last4, bool follows})>(
     context: context,
     builder: (dialogContext) => _VeriCardNumberDialog(
       initialNumber: initialNumber,
@@ -1917,26 +1851,26 @@ Future<bool> confirmDeleteAccount(
   }
 
   if (entries.isNotEmpty) {
-    final action = await showVeriDialog<AccountDeleteAction>(
+    final action = await showSolidDialog<AccountDeleteAction>(
       context: context,
-      builder: (dialogContext) => VeriDialog(
+      builder: (dialogContext) => SolidDialog(
         title: l10n.accountHandleTitle,
         message: l10n.accountHandleMessage(account.name, entries.length),
         icon: Icons.delete_outline_rounded,
-        tone: VeriDialogTone.danger,
-        actions: <VeriDialogAction>[
-          VeriDialogAction(
+        tone: SolidDialogTone.danger,
+        actions: <SolidDialogAction>[
+          SolidDialogAction(
             label: l10n.commonCancel,
             onPressed: (context) => Navigator.of(context).pop(),
           ),
-          VeriDialogAction(
+          SolidDialogAction(
             label: l10n.accountHide,
             onPressed: (context) =>
                 Navigator.of(context).pop(AccountDeleteAction.hide),
           ),
-          VeriDialogAction(
+          SolidDialogAction(
             label: l10n.accountDeleteWithEntries,
-            kind: VeriDialogActionKind.destructive,
+            kind: SolidDialogActionKind.destructive,
             onPressed: (context) =>
                 Navigator.of(context).pop(AccountDeleteAction.delete),
           ),

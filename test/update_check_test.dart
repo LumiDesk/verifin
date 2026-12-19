@@ -155,7 +155,7 @@ void main() {
       await tester.tap(find.text('检查更新'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(VeriDialog), findsOneWidget);
+      expect(find.byType(SolidDialog), findsOneWidget);
       expect(find.text('发现新版本'), findsOneWidget);
       expect(find.textContaining('最新版本：v9.9.9'), findsOneWidget);
       expect(find.text('关闭'), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
       // 先验证「关闭」只关弹窗。
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
-      expect(find.byType(VeriDialog), findsNothing);
+      expect(find.byType(SolidDialog), findsNothing);
       expect(opened, isEmpty);
 
       // 再打开一次，点「前往」跳系统浏览器。
@@ -172,7 +172,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('前往'));
       await tester.pumpAndSettle();
-      expect(find.byType(VeriDialog), findsNothing);
+      expect(find.byType(SolidDialog), findsNothing);
       expect(
         opened.single.toString(),
         'https://github.com/LumiDesk/verifin/releases/tag/v9.9.9',
@@ -188,7 +188,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(VeriDialog), findsNothing);
+      expect(find.byType(SolidDialog), findsNothing);
       expect(find.text('已是最新版本'), findsOneWidget);
     });
 
@@ -202,7 +202,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(VeriDialog), findsNothing);
+      expect(find.byType(SolidDialog), findsNothing);
       expect(find.text('检查更新失败，请稍后再试。'), findsOneWidget);
     });
 

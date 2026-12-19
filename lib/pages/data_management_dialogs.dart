@@ -55,7 +55,7 @@ class _PassphrasePromptDialogState extends State<_PassphrasePromptDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeriDialog(
+    return SolidDialog(
       title: widget.title,
       icon: Icons.lock_outline_rounded,
       content: Column(
@@ -75,14 +75,14 @@ class _PassphrasePromptDialogState extends State<_PassphrasePromptDialog> {
           ),
         ],
       ),
-      actions: <VeriDialogAction>[
-        VeriDialogAction(
+      actions: <SolidDialogAction>[
+        SolidDialogAction(
           label: l10n.commonCancel,
           onPressed: (context) => Navigator.of(context).pop(),
         ),
-        VeriDialogAction(
+        SolidDialogAction(
           label: l10n.okLabel,
-          kind: VeriDialogActionKind.primary,
+          kind: SolidDialogActionKind.primary,
           onPressed: (context) => Navigator.of(context).pop(_controller.text),
         ),
       ],
@@ -115,7 +115,7 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeriDialog(
+    return SolidDialog(
       title: widget.isChange ? l10n.changeKeyTitle : l10n.setKeyTitle,
       icon: Icons.enhanced_encryption_outlined,
       content: Column(
@@ -141,14 +141,14 @@ class _SetPassphraseDialogState extends State<_SetPassphraseDialog> {
           ),
         ],
       ),
-      actions: <VeriDialogAction>[
-        VeriDialogAction(
+      actions: <SolidDialogAction>[
+        SolidDialogAction(
           label: l10n.commonCancel,
           onPressed: (context) => Navigator.of(context).pop(),
         ),
-        VeriDialogAction(
+        SolidDialogAction(
           label: l10n.commonSave,
-          kind: VeriDialogActionKind.primary,
+          kind: SolidDialogActionKind.primary,
           onPressed: (context) {
             final key = _keyController.text;
             if (key.length < 4) {
@@ -288,7 +288,7 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return VeriDialog(
+    return SolidDialog(
       title: l10n.webdavServer,
       icon: Icons.cloud_sync_outlined,
       content: Column(
@@ -335,20 +335,20 @@ class _WebdavEditDialogState extends State<_WebdavEditDialog> {
           ],
         ],
       ),
-      actions: <VeriDialogAction>[
-        VeriDialogAction(
+      actions: <SolidDialogAction>[
+        SolidDialogAction(
           label: l10n.commonCancel,
           onPressed: (context) => Navigator.of(context).pop(),
         ),
         // 地址非空即可先测试连接；测试通过后再保存，避免把错误配置落库。
-        VeriDialogAction(
+        SolidDialogAction(
           label: l10n.testConnection,
           onPressed: (_testing || !_hasUrl) ? null : (context) => _test(),
         ),
         // 地址填好还不够：必须测试通过，避免把错误配置落库。
-        VeriDialogAction(
+        SolidDialogAction(
           label: l10n.commonSave,
-          kind: VeriDialogActionKind.primary,
+          kind: SolidDialogActionKind.primary,
           onPressed: _testPassed
               ? (context) => Navigator.of(context).pop(_current())
               : null,

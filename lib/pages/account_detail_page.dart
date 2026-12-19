@@ -606,13 +606,13 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
       return;
     }
     var recordEntry = true;
-    final confirmed = await showVeriDialog<bool>(
+    final confirmed = await showSolidDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => VeriDialog(
+        builder: (context, setDialogState) => SolidDialog(
           title: AppLocalizations.of(context).balanceEditConfirmTitle,
           icon: Icons.tune_rounded,
-          tone: VeriDialogTone.warning,
+          tone: SolidDialogTone.warning,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -648,14 +648,14 @@ class _AccountDetailPageState extends State<AccountDetailPage> {
               ),
             ],
           ),
-          actions: <VeriDialogAction>[
-            VeriDialogAction(
+          actions: <SolidDialogAction>[
+            SolidDialogAction(
               label: AppLocalizations.of(context).commonCancel,
               onPressed: (context) => Navigator.of(context).pop(false),
             ),
-            VeriDialogAction(
+            SolidDialogAction(
               label: AppLocalizations.of(context).commonConfirm,
-              kind: VeriDialogActionKind.primary,
+              kind: SolidDialogActionKind.primary,
               onPressed: (context) => Navigator.of(context).pop(true),
             ),
           ],

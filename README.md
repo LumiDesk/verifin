@@ -67,7 +67,7 @@ Veri Fin 是一款仅面向 Android 的个人记账应用。没有账号、没�
 | 模块 | 技术实现 |
 | --- | --- |
 | 客户端 | Flutter 3.47.2、Dart 3，仅发布 Android |
-| 界面 | Material 3、`fl_chart`、`anchored_menu`，可选液态玻璃底栏 |
+| 界面 | Material 3、`fl_chart`、`anchored_menu`、`solid_dialog`，可选液态玻璃底栏 |
 | 数据 | SQLite（`sqflite`）、SharedPreferences、分层数据库迁移 |
 | 备份与安全 | AES-GCM + PBKDF2、流式 ZIP、WebDAV、Android SAF |
 | AI | OpenAI 兼容端点、原生 Tool Calls、图片输入 |

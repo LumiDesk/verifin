@@ -76,15 +76,15 @@ Future<T?> _runWithProgress<T>(
 ) async {
   final l10n = AppLocalizations.of(context);
   final cancellation = BackupCancellation();
-  final progress = ValueNotifier<VeriProgress?>(
-    VeriProgress(label: l10n.commonProcessing),
+  final progress = ValueNotifier<SolidDialogProgress?>(
+    SolidDialogProgress(label: l10n.commonProcessing),
   );
   void syncProgress() {
     final current = controller.backupProgressListenable.value;
     if (current == null) {
       return;
     }
-    progress.value = VeriProgress(
+    progress.value = SolidDialogProgress(
       label: _backupPhaseLabel(l10n, current.phase),
       fraction: current.fraction,
     );
@@ -478,7 +478,7 @@ Future<String?> _promptPassphrase(
   required String message,
   String errorText = '',
 }) {
-  return showVeriDialog<String>(
+  return showSolidDialog<String>(
     context: context,
     builder: (dialogContext) => _PassphrasePromptDialog(
       title: title,
@@ -493,7 +493,7 @@ Future<void> _editBackupPassphrase(
   VeriFinController controller,
 ) async {
   final isChange = controller.backupEncryptionEnabled;
-  final result = await showVeriDialog<String>(
+  final result = await showSolidDialog<String>(
     context: context,
     builder: (dialogContext) => _SetPassphraseDialog(isChange: isChange),
   );
@@ -531,7 +531,7 @@ Future<WebdavConfig?> _editWebdavConfig(
   BuildContext context,
   VeriFinController controller,
 ) async {
-  final saved = await showVeriDialog<WebdavConfig>(
+  final saved = await showSolidDialog<WebdavConfig>(
     context: context,
     builder: (dialogContext) =>
         _WebdavEditDialog(existing: controller.webdavConfig),

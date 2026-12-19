@@ -855,6 +855,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  solid_dialog:
+    dependency: "direct main"
+    description:
+      name: solid_dialog
+      sha256: c7a72cb6e3c1de0f84a917adf981ecd80bb47698d119b646996be97c78de968d
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   source_span:
     dependency: transitive
     description:

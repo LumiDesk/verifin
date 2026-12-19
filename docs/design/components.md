@@ -165,24 +165,24 @@ Veri Fin 已有的**可复用 widget / 弹窗 helper / 对话框 / 纯函数**�
 
 | 名称 | 类型 | 位置 | 用途 / 返回约定 |
 |---|---|---|---|
-| `VeriDialog` / `showVeriDialog` / `VeriDialogAction` / `VeriDialogTone` | Widget / Dialog 函数 / 值类 | `common_widgets.dart` | **全应用弹窗外壳**：实色 24dp 圆角卡片、可选状态图标、内容可滚动、键盘避让，遮罩淡入 + 0.96→1 缩放。`showVeriDialog` 返回 `Future<T?>`；自定义内容（表单、长文）一律传 `builder` 返回 `VeriDialog`。**禁止内联 Material `AlertDialog`、`Dialog` 或裸 `showDialog`**。按钮：1 个通栏、2 个等宽并排、3 个及以上竖排；破坏性主操作红色实心 |
-| `showVeriConfirmDialog` | Dialog 函数 | `common_widgets.dart` | **统一确认框**；`destructive` 红色按钮 + 警示图标；返回 `bool`（取消/点外=false）。**禁止内联 Material `AlertDialog` / 裸 `showDialog`** |
-| `showVeriInfoDialog` | Dialog 函数 | `common_widgets.dart` | 统一只读说明框（标题、正文、单个“知道了”按钮）；新调用使用具名 `context:` |
+| `SolidDialog` / `showSolidDialog` / `SolidDialogAction` / `SolidDialogActionKind` / `SolidDialogTone` / `SolidDialogThemeData` | Widget / Dialog 函数 / 值类 | `package:solid_dialog`（`common_widgets.dart` 重新导出） | **全应用弹窗外壳**：独立组件库 `solid_dialog`（MIT）。实色 24dp 圆角卡片、可选状态图标、标题/正文/自定义内容共用滚动区、键盘避让、遮罩淡入 + 0.96→1 缩放；减少动态效果时转场时长为 0。`showSolidDialog` 返回 `Future<T?>`；自定义内容（表单、长文）一律传 `builder` 返回 `SolidDialog`。**禁止内联 Material `AlertDialog`、`Dialog` 或裸 `showDialog`**。按钮：1 个通栏、普通字号下 2 个等宽并排、3 个及以上或标签字号超过 20sp 时竖排；破坏性主操作红色实心。外观令牌在 `app_theme.dart` 通过 `SolidDialogThemeData` 桥接，不要在调用点另写样式 |
+| `showVeriConfirmDialog` | Dialog 函数（应用薄封装） | `common_widgets.dart` | **统一确认框**；默认按钮文案取应用 l10n（`commonConfirm` / `commonCancel`），实现委托共享包 `showSolidConfirmDialog`；`destructive` 红色按钮 + 警示图标；返回 `bool`（取消/点外=false）。**禁止内联 Material `AlertDialog` / 裸 `showDialog`** |
+| `showVeriInfoDialog` | Dialog 函数（应用薄封装） | `common_widgets.dart` | 统一只读说明框（标题、正文、单个“知道了”按钮，默认文案取 `l10n.gotIt`）；实现委托共享包 `showSolidInfoDialog`；新调用使用具名 `context:` |
 | `showVeriUnsavedChangesDialog` / `EditorExitDecision` | Dialog 函数 / 枚举 | `common_widgets.dart` | 未保存修改的“保存 / 不保存 / 取消”三操作对话框；点遮罩或系统返回视为取消 |
 | `UnsavedChangesGuard` / `EditorExitController` | Widget / Controller | `common_widgets.dart` | **新建类/显式提交页**（添加账户、新建周期规则等）的退出守卫：统一拦截 Header、系统与预测性返回；仅 `onSave` 成功后放行，未修改时不拦截；显式保存成功后用 `EditorExitController.exit()` 走同一受控退出路径。偏好/已有实体自动保存页改用 `AutoSavePopScope`；还款弹窗用取消/确认，不走此守卫 |
 | `AutoSave` / `AutoSaveState` | Controller / 枚举 | `app/auto_save.dart` | 自动保存协调器：防抖、合并连续改动、串行提交，保存进行中又有改动时用最新草稿再存一次；`flush()` 供失焦/返回冲刷；`hasPendingWork` 与 `failed` 驱动返回守卫和失败提示。保存闭包返回 `false` 表示校验或持久化失败，协调器保留待保存状态 |
 | `bindAutoSaveText` | 纯函数 | `app/auto_save.dart` | 把 `TextEditingController` 接到自动保存：输入法组合期间不触发，组合结束后按防抖提交；返回移除监听的函数 |
 | `AutoSaveFailureBanner` | Widget | `common_widgets.dart` | 自动保存失败的页内提示（只有失败时出现），提供重试；成功与保存中不占版面 |
 | `AutoSavePopScope` | Widget | `common_widgets.dart` | 自动保存页的返回守卫：无未落盘改动时直接退出；有改动先 `flush()`，成功才退出，失败才询问是否放弃修改并离开。与 `UnsavedChangesGuard` 的三选一对话框不同 |
-| `showVeriTextInputDialog` | Dialog 函数 | `sheets.dart` | **统一文本输入**；`allowEmpty`、`keyboardType`、`maxLength`（传入时用 `LengthLimitingTextInputFormatter` 限长）；返回 trim 后 `String?` |
+| `showVeriTextInputDialog` | Dialog 函数（应用薄封装） | `sheets.dart` | **统一文本输入**；委托共享包 `showSolidTextInputDialog`，默认确认/取消文案取应用的 `commonConfirm` / `commonCancel`；`allowEmpty`、`keyboardType`、`maxLength`（传入时用 `LengthLimitingTextInputFormatter` 限长）；返回 trim 后 `String?` |
 | `showOptionSheet<T>` | Sheet 函数 | `sheets.dart` | 动态、较长或需 `sectionOf` 分区的通用单选底部弹窗；2–8 项静态受控单选优先用 `AnchoredMenuChoice<T>`；返回 `T?` |
 | `showVeriModalSheet<T>` | Sheet 函数 | `sheets.dart` | 领域弹窗的统一 chrome 入口；页面需要自定义内容时使用它，不得直接调用 `showModalBottomSheet`；支持拖拽把手、滚动控制、安全区、表面色和泛型返回值 |
 | `showLedgerBookEditorSheet` | Sheet 函数 | `sheets.dart` | 新建账本统一表单，同时收集名称与本位币，返回命名 record；取消返回 `null` |
 | `confirmLegacyLedgerCurrency` | Sheet/Dialog 流程 | `sheets.dart` | 旧单币种账本的一次性确认/重解释流程：选币、展示影响数量、二次确认，并调用 Controller 原子迁移；取消或失败返回 `false` |
 | `showMonthlyBudgetOverrideSheet` | Sheet 函数 | `sheets.dart` | 总预算的单期覆盖管理；按自然月/自定义周期显示“本月/本期”，可设置或调整所选期额度，有覆盖时可清除并恢复默认；内部复用 `showOptionSheet` + `showNumberPadSheet` |
 | `showMonthPickerSheet` / `showYearPickerSheet` | 选择器封装 | `sheets.dart` | 看板期间栏的期间选择入口，走 `month_picker_dialog` 的月份 / 年份对话框：**选月份只列 1–12 月**（不再要求选到「日」）、**选年份只列年份**（点完不会掉进月份 / 日期），两者都是选完点「确定」回传，取消返回 `null`。`firstDate` 是下界（账本最早的记账日）、`today` 是上界（默认现在），范围外的月份 / 年份由组件自己禁用；调用方传进来的焦点期间若早于下界会被 `_clampDay` 夹回范围内。**不要**再自绘月份 / 年份网格，也不要改用 `showDatePicker`（它强制选日） |
-| `runWithVeriLoadingDialog<T>` | Dialog 函数 | `common_widgets.dart` | 不可关闭加载态，任务完成自动关并返回结果；可选 `progressMessage`（`ValueListenable<String>`）按进度更新正文，批量添加附件用它显示「正在添加图片 2/5」。关闭按本次路由身份执行，不能用 `navigator.pop()` 关顶层路由——期间被分享/小组件入口推入页面时，否则会误关别人的页面 |
-| `runWithVeriProgressDialog<T>` / `VeriProgress` | Dialog 函数 / 值类 | `common_widgets.dart` | 可确定/不确定进度的阻塞弹窗：标题 + 阶段文案 + 进度条 + 百分比 + 取消；取消只置位回调，任务结束后按路由身份关闭。备份、导出、恢复、WebDAV 上传/恢复统一使用 |
+| `runWithVeriLoadingDialog<T>` | Dialog 函数（应用薄封装） | `common_widgets.dart` | 委托共享包 `runWithSolidLoadingDialog`，默认文案取 `l10n.commonProcessing`。不可关闭加载态，任务完成自动关并返回结果；可选 `progressMessage`（`ValueListenable<String>`）按进度更新正文，批量添加附件用它显示「正在添加图片 2/5」。关闭按本次路由身份执行，不能用 `navigator.pop()` 关顶层路由——期间被分享/小组件入口推入页面时，否则会误关别人的页面 |
+| `runWithVeriProgressDialog<T>` / `SolidDialogProgress` | Dialog 函数（应用薄封装）/ 值类（共享包） | `common_widgets.dart` | 委托共享包 `runWithSolidProgressDialog`，取消文案取应用的 `commonCancel`。可确定/不确定进度的阻塞弹窗：标题 + 阶段文案 + 进度条 + 百分比 + 取消；取消只置位回调，任务结束后按路由身份关闭。备份、导出、恢复、WebDAV 上传/恢复统一使用 |
 | `confirmCleartextIfRisky` | Dialog 函数 | `sheets.dart` | 明文 http 凭证风险确认 |
 
 ## 族 9 — 图表（全部必须支持点击气泡，见 `docs/design/ui-guidelines.md`）
