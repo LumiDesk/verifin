@@ -32,7 +32,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  flutter_svg: ^2.3.2
+  flutter_svg: ^2.6.0
   # Flutter 版本会给 flutter_localizations 选择同一 minor 系列；显式下限避免
   # 日常 pub get 在不同 SDK 间把 intl 任意切换到不相关的主版本。
   intl: ^0.20.2
@@ -42,7 +42,7 @@ dependencies:
   image: ^4.13.1
   file_selector: ^1.1.0
   # 数据图表统一走外部组件库，项目不再维护自绘图表。
-  fl_chart: ^1.3.1
+  fl_chart: ^1.3.2
   # 备份目录文件名/路径拼接（已作为 flutter 传递依赖存在，此处显式声明）。
   path: ^1.9.0
   # 附件文件化存储需要应用私有支持目录；官方插件，避免自行拼数据库目录。
@@ -69,7 +69,7 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   # AI 对话查询的助手答复按 Markdown 渲染（表格/列表/加粗）；纯 Dart、为 LLM 输出设计。
-  gpt_markdown: ^1.4.1
+  gpt_markdown: ^1.4.2
   # 统一分段控件（滑块式选中胶囊）的底层实现。
   animated_toggle_switch: ^0.8.7
   month_picker_dialog: ^6.7.3
@@ -97,7 +97,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  sqflite_common_ffi: ^2.4.7
+  sqflite_common_ffi: ^2.4.8
   # 仓库脚本（scripts/）的命令行参数解析；纯开发期依赖，不进 APK。
   args: ^2.7.0
 
