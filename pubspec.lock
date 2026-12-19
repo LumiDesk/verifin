@@ -5,10 +5,10 @@ packages:
     dependency: "direct main"
     description:
       name: anchored_menu
-      sha256: f55b0516e47f5b98a8547bd928e31da25e23f6a9fb95c853e57233cc79f1bfb6
+      sha256: "138ed7c02b639b875d10b945cce529046558f38bd28bd50020dd984486ca2679"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.3"
+    version: "0.1.4"
   animated_toggle_switch:
     dependency: "direct main"
     description:
