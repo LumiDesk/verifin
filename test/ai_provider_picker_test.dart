@@ -5,6 +5,14 @@ import 'package:verifin/pages/sheets.dart';
 
 import 'support/test_harness.dart';
 
+Future<void> _tapProviderGroup(WidgetTester tester, String key) async {
+  final finder = find.byKey(Key('ai_provider_group_$key'));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   useTestDatabases();
 
@@ -38,13 +46,23 @@ void main() {
     expect(find.text('选择 AI 渠道'), findsOneWidget);
     expect(find.text('DeepSeek'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('ai_provider_group_local')));
+    await _tapProviderGroup(tester, 'aggregator');
+    expect(find.text('OpenRouter'), findsOneWidget);
+    expect(find.text('AI/ML API'), findsOneWidget);
+    expect(find.text('多模型聚合与路由平台'), findsNothing);
+    expect(find.text('多模型 AI 服务聚合平台'), findsNothing);
+    await tester.tap(find.byKey(const Key('ai_provider_option_aimlapi')));
     await tester.pumpAndSettle();
+    expect(selected, 'aimlapi');
+
+    selected = null;
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await _tapProviderGroup(tester, 'local');
     expect(find.text('Ollama'), findsOneWidget);
     expect(find.text('DeepSeek'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('ai_provider_group_all')));
-    await tester.pumpAndSettle();
+    await _tapProviderGroup(tester, 'all');
     await tester.enterText(
       find.byKey(const Key('ai_provider_search_field')),
       '火山',
@@ -58,6 +76,65 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(selected, 'volcengine-ark');
+  });
+
+  testWidgets('渠道宫格固定四列，名称下不显示灰色说明', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = await makeController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      VeriFinScope(
+        controller: controller,
+        child: zhMaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showAiProviderSelectionSheet(
+                  context: context,
+                  selected: 'deepseek',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    Rect tile(String id) =>
+        tester.getRect(find.byKey(Key('ai_provider_option_$id')));
+
+    final firstRow = <Rect>[
+      tile('deepseek'),
+      tile('volcengine-ark'),
+      tile('kimi'),
+      tile('zhipu-glm'),
+    ];
+    for (final rect in firstRow.skip(1)) {
+      expect(rect.top, moreOrLessEquals(firstRow.first.top, epsilon: 0.5));
+      expect(rect.width, moreOrLessEquals(firstRow.first.width, epsilon: 0.5));
+    }
+    final nextRow = tile('dashscope');
+    expect(nextRow.top, greaterThan(firstRow.first.bottom));
+    expect(nextRow.left, moreOrLessEquals(firstRow.first.left, epsilon: 0.5));
+    expect(firstRow.last.right, lessThanOrEqualTo(393));
+    expect(find.text('DeepSeek 官方 OpenAI 兼容接口'), findsNothing);
+
+    await _tapProviderGroup(tester, 'aggregator');
+    expect(find.text('OpenRouter'), findsOneWidget);
+    expect(find.text('AI/ML API'), findsOneWidget);
+    expect(find.text('多模型聚合与路由平台'), findsNothing);
+    expect(find.text('多模型 AI 服务聚合平台'), findsNothing);
+    expect(
+      tile('aimlapi').top,
+      moreOrLessEquals(tile('openrouter').top, epsilon: 0.5),
+    );
   });
 
   testWidgets('渠道选择器在 360dp 和大字号下不溢出', (tester) async {
@@ -91,6 +168,7 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await _tapProviderGroup(tester, 'aggregator');
     expect(tester.takeException(), isNull);
   });
 }

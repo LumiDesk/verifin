@@ -4,7 +4,7 @@
 > 技术取舍摘要另见 [tech-decisions.md](tech-decisions.md)，组件入口见
 > [components.md](../design/components.md)。
 >
-> 调研日期：2026-10-18。
+> 调研日期：2026-10-18；AI/ML API 预设复核：2026-12-24。
 >
 > 外部参考：[cc-switch](https://github.com/farion1231/cc-switch)，调研时
 > `main` 提交为 `77c6dc793d4fbc13bc96163d55d747b02f887a8b`。
@@ -141,6 +141,7 @@ class AiProviderPreset {
     required this.baseUrl,
     required this.iconAsset,
     this.modelListUrl,
+    this.modelTypeFilter,
     this.searchTerms = const <String>[],
   });
 
@@ -149,6 +150,7 @@ class AiProviderPreset {
   final AiProviderGroup group;
   final String baseUrl;
   final String? modelListUrl;
+  final String? modelTypeFilter;
   final String? iconAsset;
   final List<String> searchTerms;
 
@@ -161,6 +163,10 @@ class AiProviderPreset {
 - `id` 一经发布不得复用；显示名可以更新，ID 不能承载版本号或模型名。
 - `baseUrl` 是 `chatCompletionsUrl` 的基础，不包含 `/chat/completions`。
 - 非标准模型列表路径必须用 `modelListUrl` 显式声明，不能靠通用字符串猜测。
+- `modelTypeFilter` 非空时，模型发现请求附加 `type` 查询参数，响应再按条目的
+  `type`（去除首尾空白、不区分大小写）兜底筛选；缺失 `type` 或其他类型的条目
+  被排除。未声明时既不附加参数也不筛选。当前只有 AI/ML API 使用
+  `openai/chat-completions`。
 - Logo 使用随 APK 打包的本地资源；自定义渠道没有品牌 Logo。
 - API Key 对所有渠道都可选；为空时请求不发送 `Authorization`，由渠道自行返回
   401/403 或其他业务错误。
@@ -207,7 +213,7 @@ class AiProviderPreset {
 
 ### 6.1 内置渠道
 
-“自定义 OpenAI 兼容”作为常驻兜底入口，不计入 8 个预设。以下组合已确认：
+“自定义 OpenAI 兼容”作为常驻兜底入口，不计入 9 个预设。以下组合已确认：
 
 | ID | 显示名 | 分组 | Base URL | 模型列表 | 探测事实 |
 |---|---|---|---|---|---|
@@ -218,11 +224,18 @@ class AiProviderPreset {
 | `zhipu-glm` | 智谱 GLM | 国内官方 | `https://open.bigmodel.cn/api/paas/v4` | `+ /models` | 无效 Key 返回 401 |
 | `dashscope` | 阿里云百炼 | 国内官方 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `+ /models` | 无效 Key 返回 401 |
 | `openrouter` | OpenRouter | 聚合平台 | `https://openrouter.ai/api/v1` | `+ /models` | 公开列表返回 200 |
+| `aimlapi` | AI/ML API | 聚合平台 | `https://api.aimlapi.com/v1` | `+ /models?type=openai/chat-completions` | 公开列表返回 200；服务端类型筛选有效（2026-12-24） |
 | `ollama` | Ollama | 本地服务 | `http://localhost:11434/v1` | `+ /models` | 本地未启动，需真机/局域网验证 |
 | `custom` | 自定义 OpenAI 兼容 | 自定义 | 用户填写 | 可选高级覆盖；否则按 Base URL 推导 | 保留现有手填能力 |
 
 OpenAI 标准地址未发送无效 Key 做探测，避免无意义请求；其模型列表沿用官方
 OpenAI-compatible 契约。
+
+AI/ML API 的 `GET /v1/models` 无需 API Key，并支持 `type` 查询参数；应用请求
+`/v1/models?type=openai/chat-completions` 并在客户端再次按 `type` 兜底筛选，
+只把 Chat Completions 模型放进选择列表。图片、视频、Responses、Messages 等
+类型的模型不会混入；模型是否适合图片记账或 Tool Calls 仍由「检测能力」逐项
+验证，不从模型名或类型推断。
 
 ### 6.2 未内置的渠道
 
@@ -315,6 +328,8 @@ Future<List<AiModelInfo>> fetchAiModels({
 - `Accept: application/json`；
 - API Key 非空时发送 `Authorization: Bearer <key>`；
 - API Key 为空时不发送 `Authorization`，不伪造占位 Key；
+- 预设声明 `modelTypeFilter` 时，请求 URL 附加 `type` 查询参数，同源重定向后
+  仍保留；响应解析后再按条目 `type` 兜底筛选。未声明的渠道不附加也不筛选；
 - 不发送任何账目数据、聊天内容或应用内日志；
 - 保存或请求公网明文 HTTP 前复用 `confirmCleartextIfRisky`；本机/内网地址不告警；
 - 重定向只允许同源；跨域重定向直接报错，避免 API Key 被带到另一个主机；
@@ -337,6 +352,9 @@ Android 上的“本机服务”要区分：
 1. 如果预设/自定义配置提供 `modelListUrl`，只使用该精确 URL；
 2. 否则 Base URL 以 `/v{N}` 结尾时请求 `{base}/models`；
 3. 否则请求 `{base}/v1/models`。
+
+`aiModelListUrlFor` 返回上述基础地址；声明了 `modelTypeFilter` 的预设由
+`fetchAiModels` 在请求时附加 `type` 查询参数（替换已有同名参数）。
 
 必须显式覆盖模型列表 URL 的已知例子：
 
@@ -367,6 +385,8 @@ Android 上的“本机服务”要区分：
 - 跳过空字符串、数字 ID、缺少稳定 ID 的条目；
 - 去重后按 `id` 不区分大小写排序；
 - `owned_by` 缺失时使用模型 ID 中 `/` 前的厂商前缀；两者都无法推导时才归入“其他”；
+- `parseAiModelList` 可传 `modelType`；非空时仅保留 `type` 与该 endpoint 类型
+  一致的条目，缺失 `type` 的条目也被排除，为空时保持原行为；
 - 不要求响应带 `object`、`created`、价格、上下文长度等字段。
 
 模型项展示：
@@ -415,8 +435,9 @@ API Key 与模型可编辑。工具调用协议同样以只读输入框呈现，
 
 - 搜索框固定顶部；
 - 横向分组：全部 / 国内官方 / 国际官方 / 聚合平台 / 本地服务 / 自定义；
-- 宫格 `maxCrossAxisExtent ≈ 120`、`mainAxisExtent ≈ 112`，Logo 32–36dp；
-- 每项显示 Logo、品牌名、最多两行短描述；
+- 宫格固定四列，Logo 36dp；格子高度按当前主题的字体度量实测两行名称后计算，
+  360dp、1.4 倍字号下不溢出；
+- 每项只显示 Logo 与品牌名（最多两行），不显示灰色说明文字；
 - 选中项使用主色细边框和勾选标记；
 - 搜索时忽略当前分组，跨全部渠道匹配名称、说明、别名和域名；
 - 搜索结果使用列表，显示 Logo、名称、完整说明、分组；
@@ -491,6 +512,7 @@ assets/ai_providers/
   zhipu.svg
   qianwenai.svg
   openrouter.svg
+  aimlapi.svg
   ollama.svg
   NOTICE.md
 ```
@@ -511,10 +533,12 @@ assets/ai_providers/
 
 ### 9.3 素材来源
 
-当前 8 个预设使用 `openai`、`deepseek`、`huoshan`、`kimi`、`zhipu`、
-`qianwenai`、`openrouter`、`ollama` 素材，均从 cc-switch 的
-`src/icons/extracted/` 提取，并在 `assets/ai_providers/NOTICE.md` 记录源文件与
-上游项目。
+9 个预设使用 `openai`、`deepseek`、`huoshan`、`kimi`、`zhipu`、`qianwenai`、
+`openrouter`、`aimlapi`、`ollama` 素材。前 8 个从 cc-switch 的
+`src/icons/extracted/` 提取；`aimlapi.svg` 直接取自 `lobehub/lobe-icons` 的
+`packages/static-svg/icons/aimlapi.svg`（提交
+`9046e389bf50067adbb4dd794eba2164cac41197`）。`assets/ai_providers/NOTICE.md`
+记录各素材的来源、许可证与商标归属。
 
 缺失素材时：
 
@@ -540,6 +564,9 @@ assets/ai_providers/
 - 每个预设的 URL 合法，且不以 `/chat/completions` 结尾；
 - 精确模型列表 URL 优先于通用推导；
 - `/v1`、`/v4`、非版本路径、尾斜杠、完整 URL 的模型列表推导；
+- 预设的 `modelTypeFilter` 只在声明它的渠道生效；
+- `parseAiModelList` 按 `type` 筛选时保留匹配条目（忽略首尾空白与大小写），
+  排除其他类型与缺失 `type` 的条目；未传筛选时不要求响应带 `type`；
 - `data[].id`、`models[].slug`、`models[].id` 三种响应；
 - `data` 与无关 `models` 共存时仍解析 `data`；
 - 空 ID、数字 ID、重复 ID、缺失 `owned_by` 时用 ID 前缀分组、超大条目；
@@ -552,6 +579,8 @@ assets/ai_providers/
 
 - 200 且返回标准列表；
 - 200 且返回 `models[].slug`；
+- 声明 `modelTypeFilter` 时请求带上 `type` 查询参数，客户端兜底过滤混合类型的
+  响应；未声明的渠道不带 `type` 参数且保留所有类型；
 - API Key 为空时不发送 `Authorization`，且可用于公开列表；
 - API Key 为空时聊天请求同样不发送 `Authorization`；
 - 401；
@@ -579,6 +608,8 @@ assets/ai_providers/
 - 模型列表失败仍可手填并自动保存；
 - 未知渠道 ID 回退自定义且不崩溃；
 - 360dp、393×852、浅色、深色、大字号不溢出；
+- 渠道宫格固定四列（按坐标断言前四项同行、第五项换行），平台名称下不显示说明
+  文字；聚合平台包含 OpenRouter 与 AI/ML API，选择 AI/ML API 返回其渠道 ID；
 - 宫格与列表选择项具备读屏 label、selected 语义和稳定 key。
 
 ### 10.4 真机验收
@@ -589,6 +620,8 @@ assets/ai_providers/
 - 火山方舟普通按量入口；
 - 一个非标准模型列表 URL 渠道（Gemini 或 DeepInfra）；
 - 一个公开模型列表渠道（OpenRouter/ModelScope）；
+- AI/ML API：公开模型列表只含 `openai/chat-completions` 条目，真实 Key 下可完成
+  普通对话并进入「检测能力」；
 - Ollama 或 LM Studio；
 - 自定义 OpenAI 兼容网关。
 
@@ -630,5 +663,9 @@ assets/ai_providers/
   <https://api-docs.deepseek.com/api/list-models>
 - 火山方舟文档入口：<https://www.volcengine.com/docs/82379/1099455>
 - Lobe Icons：<https://github.com/lobehub/lobe-icons>（MIT）
+- AI/ML API 模型列表文档：
+  <https://docs.aimlapi.com/api-references/service-endpoints/complete-model-list>
+- AI/ML API 渠道图标（Lobe Icons）：
+  <https://github.com/lobehub/lobe-icons/blob/9046e389bf50067adbb4dd794eba2164cac41197/packages/static-svg/icons/aimlapi.svg>
 - OpenAI-compatible 模型列表响应与工具调用协议，以各渠道当前官方文档和本地
   HttpServer 测试为准；本文的 401/403/400/200 记录只用于调研阶段的端点分类。

@@ -2227,6 +2227,7 @@
   "aiProviderDescDashscope": "阿里云百炼兼容接口",
   "aiProviderDescOpenai": "OpenAI 官方接口",
   "aiProviderDescOpenrouter": "多模型聚合与路由平台",
+  "aiProviderDescAimlapi": "多模型 AI 服务聚合平台",
   "aiProviderDescOllama": "本地 Ollama 服务",
   "aiProviderDescCustom": "任意 OpenAI 兼容端点",
   "aiProviderCustomBaseUrlHint": "填写到 /v1，或完整 /chat/completions 地址",

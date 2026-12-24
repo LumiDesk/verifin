@@ -5972,6 +5972,12 @@ abstract class AppLocalizations {
   /// **'多模型聚合与路由平台'**
   String get aiProviderDescOpenrouter;
 
+  /// No description provided for @aiProviderDescAimlapi.
+  ///
+  /// In zh, this message translates to:
+  /// **'多模型 AI 服务聚合平台'**
+  String get aiProviderDescAimlapi;
+
   /// No description provided for @aiProviderDescOllama.
   ///
   /// In zh, this message translates to:

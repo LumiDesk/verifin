@@ -3322,6 +3322,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiProviderDescOpenrouter => 'Multi-model routing platform';
 
   @override
+  String get aiProviderDescAimlapi => 'Multi-model AI service aggregator';
+
+  @override
   String get aiProviderDescOllama => 'Local Ollama service';
 
   @override

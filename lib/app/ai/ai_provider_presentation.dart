@@ -29,6 +29,7 @@ String aiProviderDescription(
   'dashscope' => l10n.aiProviderDescDashscope,
   'openai' => l10n.aiProviderDescOpenai,
   'openrouter' => l10n.aiProviderDescOpenrouter,
+  'aimlapi' => l10n.aiProviderDescAimlapi,
   'ollama' => l10n.aiProviderDescOllama,
   _ => l10n.aiProviderDescCustom,
 };

@@ -48,10 +48,11 @@ Future<List<AiModelInfo>> fetchAiModels({
       (uri.scheme != 'https' && uri.scheme != 'http')) {
     throw AiException(AiErrorCode.badUrl, detail: 'invalid model list url');
   }
+  final modelTypeFilter = _normalizeModelType(provider.modelTypeFilter);
 
   final client = HttpClient()..connectionTimeout = timeout;
   try {
-    var current = uri;
+    var current = _withModelTypeFilter(uri, modelTypeFilter);
     HttpClientResponse? response;
     for (var redirect = 0; redirect <= _maxRedirects; redirect += 1) {
       final request = await client.getUrl(current).timeout(timeout);
@@ -81,7 +82,7 @@ Future<List<AiModelInfo>> fetchAiModels({
         );
       }
       await response.drain<void>();
-      current = next;
+      current = _withModelTypeFilter(next, modelTypeFilter);
     }
 
     if (response == null) {
@@ -119,7 +120,7 @@ Future<List<AiModelInfo>> fetchAiModels({
     } on FormatException {
       throw AiException(AiErrorCode.badResponse, detail: 'non-JSON model list');
     }
-    return parseAiModelList(decoded);
+    return parseAiModelList(decoded, modelType: modelTypeFilter);
   } catch (error) {
     throw _mapTransportError(error);
   } finally {
@@ -131,7 +132,10 @@ Future<List<AiModelInfo>> fetchAiModels({
 ///
 /// `models` 允许是任意形状；只有 `data` 缺失时才尝试解析它，避免供应商在
 /// 标准 `data` 旁附带无关 `models` 字段时覆盖正确结果。
-List<AiModelInfo> parseAiModelList(Object? decoded) {
+///
+/// 指定 [modelType] 时只保留 `type` 与该 endpoint 类型一致的条目，不区分大小写；
+/// 缺少 `type` 的条目会被排除。`modelType` 为空时不过滤。
+List<AiModelInfo> parseAiModelList(Object? decoded, {String? modelType}) {
   if (decoded is! Map) {
     throw AiException(
       AiErrorCode.badResponse,
@@ -140,13 +144,14 @@ List<AiModelInfo> parseAiModelList(Object? decoded) {
   }
   final root = Map<String, Object?>.from(decoded);
   final data = root['data'];
-  final Iterable<AiModelInfo> candidates;
+  final String? typeFilter = _normalizeModelType(modelType);
+  final Iterable<Map<String, Object?>> rawItems;
+  final AiModelInfo? Function(Map<String, Object?>) toModel;
   if (data is List) {
-    candidates = data
-        .whereType<Map>()
-        .map((raw) => Map<String, Object?>.from(raw))
-        .map(_modelFromData)
-        .whereType<AiModelInfo>();
+    rawItems = data.whereType<Map>().map(
+      (raw) => Map<String, Object?>.from(raw),
+    );
+    toModel = _modelFromData;
   } else if (data == null) {
     final models = root['models'];
     if (models is! List) {
@@ -155,14 +160,17 @@ List<AiModelInfo> parseAiModelList(Object? decoded) {
         detail: 'model list missing data/models',
       );
     }
-    candidates = models
-        .whereType<Map>()
-        .map((raw) => Map<String, Object?>.from(raw))
-        .map(_modelFromCatalog)
-        .whereType<AiModelInfo>();
+    rawItems = models.whereType<Map>().map(
+      (raw) => Map<String, Object?>.from(raw),
+    );
+    toModel = _modelFromCatalog;
   } else {
     throw AiException(AiErrorCode.badResponse, detail: 'invalid model data');
   }
+  final candidates = rawItems
+      .where((raw) => _matchesModelType(raw, typeFilter))
+      .map(toModel)
+      .whereType<AiModelInfo>();
 
   final unique = <String, AiModelInfo>{};
   for (final model in candidates) {
@@ -185,6 +193,28 @@ List<AiModelInfo> parseAiModelList(Object? decoded) {
   final models = unique.values.toList(growable: false)
     ..sort((a, b) => a.id.toLowerCase().compareTo(b.id.toLowerCase()));
   return models;
+}
+
+String? _normalizeModelType(String? value) {
+  final normalized = value?.trim().toLowerCase();
+  return normalized == null || normalized.isEmpty ? null : normalized;
+}
+
+bool _matchesModelType(Map<String, Object?> raw, String? typeFilter) {
+  if (typeFilter == null) {
+    return true;
+  }
+  final type = raw['type'];
+  return type is String && type.trim().toLowerCase() == typeFilter;
+}
+
+Uri _withModelTypeFilter(Uri uri, String? typeFilter) {
+  if (typeFilter == null) {
+    return uri;
+  }
+  final query = Map<String, List<String>>.from(uri.queryParametersAll);
+  query['type'] = <String>[typeFilter];
+  return uri.replace(queryParameters: query);
 }
 
 AiModelInfo? _modelFromData(Map<String, Object?> raw) {

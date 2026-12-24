@@ -6,9 +6,12 @@
   - https://github.com/farion1231/cc-switch
   - 调研提交：`77c6dc793d4fbc13bc96163d55d747b02f887a8b`
   - 许可证：MIT
-- 其中带 `lobe-icons-*` 标识的 SVG 来源于 `lobehub/lobe-icons`
+- `lobehub/lobe-icons`
   - https://github.com/lobehub/lobe-icons
   - 许可证：MIT
+  - `aimlapi.svg` 取自 `packages/static-svg/icons/aimlapi.svg`
+    （提交 `9046e389bf50067adbb4dd794eba2164cac41197`）
+  - 其余带 `lobe-icons-*` 标识的 SVG 来自 cc-switch 的提取结果
 
 这些商标与 Logo 归各厂商所有，仅用于在 Veri Fin 中识别用户主动选择的 AI
 服务渠道，不表示厂商与本项目存在合作、赞助或背书关系。素材不修改颜色、比例或

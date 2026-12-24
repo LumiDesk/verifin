@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../app/ai/ai_provider_presentation.dart';
@@ -88,17 +90,12 @@ class _AiProviderPickerBodyState extends State<_AiProviderPickerBody> {
         .toList(growable: false);
   }
 
-  Widget _gridTile(
-    BuildContext context,
-    AppLocalizations l10n,
-    AiProviderPreset provider,
-  ) {
+  Widget _gridTile(BuildContext context, AiProviderPreset provider) {
     final selected = provider.id == widget.selectedProviderId;
-    final description = aiProviderDescription(l10n, provider);
     return Semantics(
       button: true,
       selected: selected,
-      label: '${provider.brandName}，$description',
+      label: provider.brandName,
       child: Material(
         color: selected
             ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
@@ -131,26 +128,13 @@ class _AiProviderPickerBodyState extends State<_AiProviderPickerBody> {
                       const SizedBox(height: 5),
                       Text(
                         provider.brandName,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: selected
                               ? FontWeight.w800
                               : FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontSize: 9.5,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.55),
                         ),
                       ),
                     ],
@@ -204,19 +188,21 @@ class _AiProviderPickerBodyState extends State<_AiProviderPickerBody> {
         ),
       );
       children.add(
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 120,
-            mainAxisExtent: 112,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
+        LayoutBuilder(
+          builder: (context, constraints) => GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisExtent: _tileExtent(context, constraints.maxWidth),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+            ),
+            itemCount: providers.length,
+            itemBuilder: (context, index) =>
+                _gridTile(context, providers[index]),
           ),
-          itemCount: providers.length,
-          itemBuilder: (context, index) =>
-              _gridTile(context, l10n, providers[index]),
         ),
       );
     }
@@ -224,6 +210,28 @@ class _AiProviderPickerBodyState extends State<_AiProviderPickerBody> {
       padding: const EdgeInsets.only(bottom: 4),
       children: children,
     );
+  }
+
+  /// 四列宫格的高度由真实字体度量决定：名称最多两行，大字号或长名称换行时
+  /// 连同 Logo 一起完整放进格内，避免估算行高导致裁切或溢出。
+  double _tileExtent(BuildContext context, double gridWidth) {
+    final labelStyle =
+        Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800) ??
+        const TextStyle(fontSize: 10, height: 1.2, fontWeight: FontWeight.w800);
+    final tileWidth = (gridWidth - 24) / 4;
+    final painter = TextPainter(
+      text: TextSpan(text: '国\n国', style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textAlign: TextAlign.center,
+      maxLines: 2,
+    )..layout(maxWidth: math.max(0, tileWidth - 14));
+    final labelHeight = painter.height;
+    painter.dispose();
+    // 上下内边距 8 + 6、最大 2dp 边框、36dp Logo、5dp 间距与 4dp 余量。
+    return 61 + labelHeight;
   }
 
   Widget _searchResults(AppLocalizations l10n) {

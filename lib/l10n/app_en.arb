@@ -1249,6 +1249,7 @@
   "aiProviderDescDashscope": "Alibaba Cloud Bailian compatible endpoint",
   "aiProviderDescOpenai": "OpenAI official endpoint",
   "aiProviderDescOpenrouter": "Multi-model routing platform",
+  "aiProviderDescAimlapi": "Multi-model AI service aggregator",
   "aiProviderDescOllama": "Local Ollama service",
   "aiProviderDescCustom": "Any OpenAI-compatible endpoint",
   "aiProviderCustomBaseUrlHint": "Enter through /v1, or a full /chat/completions URL",
