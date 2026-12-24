@@ -3249,6 +3249,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiProviderDescOpenrouter => '多模型聚合与路由平台';
 
   @override
+  String get aiProviderDescAimlapi => '多模型 AI 服务聚合平台';
+
+  @override
   String get aiProviderDescOllama => '本地 Ollama 服务';
 
   @override

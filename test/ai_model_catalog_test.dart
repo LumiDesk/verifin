@@ -76,6 +76,32 @@ void main() {
     ]);
   });
 
+  test('按模型类型筛选时只保留指定 endpoint 类型', () {
+    final models = parseAiModelList(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 'openai/chat',
+          'type': 'openai/chat-completions',
+        },
+        <String, Object?>{
+          'id': 'openai/image',
+          'type': 'openai/image-generations',
+        },
+        <String, Object?>{'id': 'anthropic/chat', 'type': 'anthropic/messages'},
+        <String, Object?>{
+          'id': 'openai/chat-upper',
+          'type': ' OpenAI/Chat-Completions ',
+        },
+        <String, Object?>{'id': 'missing-type'},
+      ],
+    }, modelType: 'openai/chat-completions');
+
+    expect(models.map((model) => model.id), <String>[
+      'openai/chat',
+      'openai/chat-upper',
+    ]);
+  });
+
   test('非法模型列表抛 badResponse', () {
     for (final value in <Object?>[
       null,
@@ -139,6 +165,73 @@ void main() {
       provider: customAiProviderPreset,
     );
     expect(models.single.id, 'private-model');
+  });
+
+  test('带类型筛选的预设请求 type 参数，并在客户端兜底过滤', () async {
+    final settings = await _serve((request) async {
+      expect(request.uri.queryParameters['type'], 'openai/chat-completions');
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode(<String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              'id': 'vendor/chat',
+              'type': 'openai/chat-completions',
+            },
+            <String, Object?>{
+              'id': 'vendor/image',
+              'type': 'openai/image-generations',
+            },
+            <String, Object?>{'id': 'vendor/untyped'},
+          ],
+        }),
+      );
+      await request.response.close();
+    });
+    final provider = AiProviderPreset(
+      id: 'aimlapi-test',
+      brandName: 'AI/ML API',
+      group: AiProviderGroup.aggregator,
+      baseUrl: settings.baseUrl,
+      iconAsset: null,
+      modelTypeFilter: 'openai/chat-completions',
+    );
+
+    final models = await fetchAiModels(settings: settings, provider: provider);
+    expect(models.map((model) => model.id), <String>['vendor/chat']);
+  });
+
+  test('未声明类型筛选的渠道不附加 type 参数，也不过滤类型', () async {
+    final settings = await _serve((request) async {
+      expect(request.uri.queryParameters.containsKey('type'), isFalse);
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode(<String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              'id': 'vendor/chat',
+              'type': 'openai/chat-completions',
+            },
+            <String, Object?>{
+              'id': 'vendor/image',
+              'type': 'openai/image-generations',
+            },
+            <String, Object?>{'id': 'vendor/untyped'},
+          ],
+        }),
+      );
+      await request.response.close();
+    });
+
+    final models = await fetchAiModels(
+      settings: settings,
+      provider: customAiProviderPreset,
+    );
+    expect(models.map((model) => model.id), <String>[
+      'vendor/chat',
+      'vendor/image',
+      'vendor/untyped',
+    ]);
   });
 
   test('404 映射为渠道不支持模型列表', () async {

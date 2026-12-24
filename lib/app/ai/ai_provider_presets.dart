@@ -21,6 +21,7 @@ class AiProviderPreset {
     required this.baseUrl,
     required this.iconAsset,
     this.modelListUrl,
+    this.modelTypeFilter,
     this.searchTerms = const <String>[],
   });
 
@@ -32,6 +33,12 @@ class AiProviderPreset {
   /// 精确模型列表地址；为空时由 [aiModelListUrlFor] 按 Base URL 推导。
   final String? modelListUrl;
 
+  /// 模型列表只保留 `type` 等于该值的条目；为空时不过滤。
+  ///
+  /// 非空时模型发现请求会额外带上 `type` 查询参数，并在客户端再次筛选，
+  /// 避免服务端忽略筛选条件时把图片、视频等非对话模型混入列表。
+  final String? modelTypeFilter;
+
   /// 随 APK 打包的品牌图标；自定义渠道为空。
   final String? iconAsset;
 
@@ -42,7 +49,7 @@ class AiProviderPreset {
 
 const String customAiProviderId = 'custom';
 
-/// 第一版只内置 8 个核心渠道；自定义渠道作为常驻兜底入口。
+/// 内置 9 个核心渠道；自定义渠道作为常驻兜底入口。
 const List<AiProviderPreset> aiProviderPresets = <AiProviderPreset>[
   AiProviderPreset(
     id: 'deepseek',
@@ -109,6 +116,15 @@ const List<AiProviderPreset> aiProviderPresets = <AiProviderPreset>[
     searchTerms: <String>['router', '聚合', '路由'],
   ),
   AiProviderPreset(
+    id: 'aimlapi',
+    brandName: 'AI/ML API',
+    group: AiProviderGroup.aggregator,
+    baseUrl: 'https://api.aimlapi.com/v1',
+    iconAsset: 'assets/ai_providers/aimlapi.svg',
+    modelTypeFilter: 'openai/chat-completions',
+    searchTerms: <String>['aimlapi', 'aiml', 'ai ml', 'ai/ml'],
+  ),
+  AiProviderPreset(
     id: 'ollama',
     brandName: 'Ollama',
     group: AiProviderGroup.local,
@@ -134,7 +150,7 @@ const AiProviderPreset customAiProviderPreset = AiProviderPreset(
   ],
 );
 
-/// 设置页与选择器共用的完整渠道列表（8 个预设 + 自定义）。
+/// 设置页与选择器共用的完整渠道列表（9 个预设 + 自定义）。
 const List<AiProviderPreset> aiProviderChoices = <AiProviderPreset>[
   ...aiProviderPresets,
   customAiProviderPreset,
